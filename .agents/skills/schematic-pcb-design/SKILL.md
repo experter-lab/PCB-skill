@@ -27,11 +27,12 @@ description: >-
 - **PCB 布局分区、2/4 层叠层、DC-DC/LDO/去耦、晶振、差分与总线走线**：阅读 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)。
 - **载流查表、IPC-2221 安规间隙、嘉立创 2/4 层工艺边界、SMT PCBA 与投板输出**：阅读 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md)。
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
+- **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **工程计算与 DFM 自动化校核脚本**：使用 [scripts/pcb_calc.py](./scripts/pcb_calc.py)。
 
 ---
 
-## 标准六阶段工程工作流
+## 标准全流程工作流（设计 6 阶段 + 实板迭代闭环）
 
 **严禁跳过前置阶段直接开始盲目走线。** 每个阶段必须满足对应门禁后方可进入下一阶段。
 
@@ -82,6 +83,16 @@ description: >-
    ```
 3. 输出并复核全套生产包：Gerber + Excellon 钻孔 + BOM（含完整 MPN 与封装）+ CPL 坐标文件 + 3D/装配图，并用独立 Gerber 查看器复查各层对齐与开窗。
 4. **阶段门禁**：`dfm-check` 全部通过，且 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 全部关键项签核完成。
+
+### 阶段 6：实板复盘与 Skill 持续迭代（Post-Board Retro & Skill Evolution）
+每次完成一轮**原理图审图、PCB 布局布线机检（如 `lceda-layout-skill` 的 `route_score.py`/`cli_bridge.py --drc`）、嘉立创 DFM 反馈或实板焊接上电调试**后，执行闭环迭代：
+1. **收集实测证据**：汇总本轮出现的 P0/P1 缺陷、走线反例、板厂工艺打回/加价原因或回板电气/温升/EMC 实测偏差。
+2. **沉淀复盘日志**：按模板在 [references/iteration-log.md](./references/iteration-log.md) 追加一条带版本号与根因分析的记录。
+3. **反向固化到规则与工具**：
+   - 高频或致错率高的问题 → 升级为 [schematic-pcb-design.md](../../rules/schematic-pcb-design.md) 硬红线或 [design-review-checklist.md](./resources/design-review-checklist.md) P0 项；
+   - 领域细节与电路反例 → 补充到对应 `references/*.md`；
+   - 可量化校核的约束 → 写入 [scripts/pcb_calc.py](./scripts/pcb_calc.py) 并补充 `self-test` 断言。
+4. **回归验证与同步**：运行 `python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py self-test` 与 Markdown 链接检查通过后，视用户确认同步推送至 `PCB-skill` 仓库。
 
 ---
 

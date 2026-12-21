@@ -22,7 +22,8 @@
             │   ├── learning-platforms.md                # 国内外精选学习平台清单与四阶段成长路线
             │   ├── schematic-standards.md               # 原理图、符号封装、STM32 最小系统、电平兼容与 ERC 手册
             │   ├── pcb-layout-routing.md                # 布局分区、2/4 层叠构与回流、DC-DC/去耦、晶振、差分与总线手册
-            │   └── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221 查表、嘉立创 2/4 层工艺边界、SMT DFM 与投板清单
+            │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221 查表、嘉立创 2/4 层工艺边界、SMT DFM 与投板清单
+            │   └── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
@@ -69,4 +70,4 @@ python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py drc-template --la
 2. **数据手册优先（Datasheet-First）**：引脚定义、去耦、内核电容（如 `VCAP`）、封装尺寸均以原厂 Datasheet 为唯一依据。
 3. **关键回流不可破坏**：高速信号、时钟线、差分对下方必须保持连续参考平面，严禁跨分割；两层板优先保证底层完整 GND。
 4. **先电容后引脚**：供电路径须先经去耦电容焊盘再进芯片电源引脚，电容地孔紧靠焊盘就近入地。
-5. **六阶段零报错门禁**：`架构与规则前置 → 原理图 ERC 0 Error → 机械与分区布局 → 关键网络优先布线 → 铺铜/丝印/DRC 0 Error → DFM 与 Gerber/BOM/CPL 独立复查`。
+5. **全流程门禁与实板迭代闭环**：`架构与规则前置 → 原理图 ERC 0 Error → 机械与分区布局 → 关键网络优先布线 → 铺铜/丝印/DRC 0 Error → DFM 与 Gerber/BOM/CPL 复查 → 实板复盘反哺规则与脚本升级`。
