@@ -1,0 +1,93 @@
+---
+name: schematic-pcb-design
+description: >-
+  Use this skill when designing, reviewing, or troubleshooting electronic
+  schematics and PCB layouts/routing (KiCad, EasyEDA/嘉立创EDA, Altium Designer),
+  calculating trace width/via current capacity or IPC-2221 clearance, checking
+  JLCPCB DFM rules, planning 2-layer/4-layer stackups, routing MCU/power/crystal/
+  differential/RS485/USB/I2C/SPI circuits, or recommending schematic & PCB
+  learning resources.
+---
+
+# 原理图与 PCB 走线工程设计技能（Schematic & PCB Design）
+
+本技能提供从架构规划、原理图绘制、规则前置、PCB 布局布线到 DFM 投板校验的标准化工程工作流，融合嘉立创EDA/板厂工艺能力、KiCad 官方规范、Altium 高速布局指南、ST/TI 硬件应用笔记及 IPC-2221/IPC-2152 标准。
+
+> 开始执行任何具体设计或评审前，请确保同时遵守工作区硬性规则：
+> [schematic-pcb-design.md](../../rules/schematic-pcb-design.md)
+
+---
+
+## 按需查阅资料（Progressive Disclosure）
+
+仅在当前任务涉及对应领域时读取对应参考文档，避免冗余上下文：
+
+- **学习平台与成长路径**：当用户询问去哪学画原理图/PCB 走线或需要学习路线时，阅读 [references/learning-platforms.md](./references/learning-platforms.md)。
+- **原理图绘制、器件选型、STM32/MCU 最小系统与 ERC**：阅读 [references/schematic-standards.md](./references/schematic-standards.md)。
+- **PCB 布局分区、2/4 层叠层、DC-DC/LDO/去耦、晶振、差分与总线走线**：阅读 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)。
+- **载流查表、IPC-2221 安规间隙、嘉立创 2/4 层工艺边界、SMT PCBA 与投板输出**：阅读 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md)。
+- **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
+- **工程计算与 DFM 自动化校核脚本**：使用 [scripts/pcb_calc.py](./scripts/pcb_calc.py)。
+
+---
+
+## 标准六阶段工程工作流
+
+**严禁跳过前置阶段直接开始盲目走线。** 每个阶段必须满足对应门禁后方可进入下一阶段。
+
+### 阶段 0：需求收敛与规则前置（Architecture & Rule-First）
+1. 明确系统供电树（输入电压、各电源轨电流峰值与散热余量）、关键接口（USB/RS485/I2C/SPI/UART/ADC/传感器）、外壳/机械尺寸与连接器方向。
+2. 确定目标板厂、层数（2 层 vs 4 层）、板厚、铜厚与可靠性等级（默认 IPC Class 2 + 嘉立创常规/免费工艺）。
+3. 运行辅助脚本生成目标 DRC 参数基线，并核算大电流电源线宽、并联过孔数及高压安全间隙：
+   ```bash
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py drc-template --layers 2 --tier free
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py trace --current 2.0 --layer external --copper-oz 1.0 --temp-rise 10
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py via --current 2.0 --via-size 24/12
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py clearance --voltage 24
+   ```
+4. **阶段门禁**：电源预算、板层叠构、DRC 规则表已明确，无拍脑袋估算。
+
+### 阶段 1：原理图绘制与电气检查（Schematic & ERC）
+1. 按 [references/schematic-standards.md](./references/schematic-standards.md) 分模块规划图页、标题栏、信号流向、网络命名与 Net Class。
+2. 逐引脚核对核心芯片（MCU、电源 IC、通信收发器、传感器接口）的 Datasheet：供电引脚去耦、复位、启动模式、调试口、电平兼容性（如 5V 与 3.3V 混接）及极性方向。
+3. 为所有器件绑定已核对的封装与完整型号（MPN/立创编号）；为未用引脚放置 NC 标识。
+4. **阶段门禁**：ERC 0 Error；逐项勾选 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 中的“原理图评审项”。
+
+### 阶段 2：机械约束与功能分区布局（Floorplan & Placement）
+1. 导入板框，优先锁定固定结构件（安装孔、外部接插件、开关、显示/传感器、天线净空区）。
+2. 按“电源区 / 数字核心区 / 模拟敏感区 / 接口与 ESD 防护区”划分区块，核心 IC 居中摆放，旋转器件使飞线交叉最少。
+3. 遵循“核心器件单面优先 + 关键外围紧贴”：去耦电容紧贴电源引脚、晶振紧贴时钟引脚、TVS 紧贴接口焊盘、DC-DC 输入电容/电感/二极管形成最小高频热环路。
+4. **阶段门禁**：无器件机械干涉（3D 检查），飞线流向顺畅，关键敏感区彼此隔离。
+
+### 阶段 3：关键网络优先布线（Critical-First Routing）
+按严格优先级依次布线，详见 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)：
+1. **时钟与晶振**：最短最直、下方禁走无关线、外围包地屏蔽。
+2. **DC-DC 开关电源与大电流主干**：最小 Hot Loop、宽线或铜皮、FB 远离 SW/电感并从输出电容后取样、先经去耦电容再进引脚。
+3. **高速差分与敏感模拟信号**：固定阻抗线宽/间距、对内等长（`±5 mil`）、严禁跨参考面分割、换层必伴回流地过孔、距邻线 `>= 3W`。
+4. **常规数字与低速接口**：45°/圆弧走线、相邻信号层正交、合理配置端接/阻尼/上拉。
+5. **阶段门禁**：所有高优先级网络均具备连续低阻抗回流路径，无跨分割与长 Stub。
+
+### 阶段 4：铺铜、缝合过孔、丝印与 DRC（Copper Pour, Silk & DRC）
+1. 铺设完整参考地平面，清理孤铜（死铜）；在高频区域、板边与地平面空白处补充 GND 缝合过孔（Stitching Vias）。
+2. 对焊盘与过孔合理添加泪滴（Teardrops）；核查片式小封装两侧热对称与热焊盘（Thermal Relief）防立碑。
+3. 整理丝印（位号清晰、不压焊盘、明确极性/1 脚/接口功能/板名版本号）。
+4. 重新灌铜（Refill Zones），执行完整 DRC 与网表一致性检查（Parity Check）。
+5. **阶段门禁**：DRC 0 Error、无未连飞线、无孤立铜皮、无丝印压焊盘。
+
+### 阶段 5：DFM 校验与生产文件交付（DFM & Manufacturing Signoff）
+1. 按 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md) 检查板厂能力上限与 SMT 工艺要求（Mark 点、工艺边、阻焊桥、最小孔径与焊环）。
+2. 使用脚本核查关键几何工艺参数：
+   ```bash
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py dfm-check --layers 2 --tier free --trace-mil 6 --space-mil 6 --via-drill-mm 0.3 --via-pad-mm 0.6 --silk-width-mil 6 --silk-height-mm 0.8 --edge-copper-mm 0.5
+   ```
+3. 输出并复核全套生产包：Gerber + Excellon 钻孔 + BOM（含完整 MPN 与封装）+ CPL 坐标文件 + 3D/装配图，并用独立 Gerber 查看器复查各层对齐与开窗。
+4. **阶段门禁**：`dfm-check` 全部通过，且 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 全部关键项签核完成。
+
+---
+
+## 回答与评审输出要求
+
+当用户让你**设计电路、审查原理图/PCB、制定布线方案或排查硬件问题**时，输出必须：
+1. **先给风险定级**：按 `P0 阻断投板（会导致不工作/烧板/无法制板）`、`P1 严重隐患（EMI/稳定性/良率风险）`、`P2 优化建议` 分级列出问题。
+2. **附可验证数值依据**：涉及线宽、过孔、间距、阻抗、电容容值、终端电阻时，必须给出具体数值与标准来源（如 IPC-2221/2152、嘉立创工艺表或原厂 AN）。
+3. **提供落地修正动作**：明确指出“改哪条网络 / 换什么封装参数 / 怎么重排器件位置 / 怎么设置 EDA 规则”。

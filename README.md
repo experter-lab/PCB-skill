@@ -1,0 +1,72 @@
+# PCB-skill — 原理图与 PCB 走线工程规范（Rules + Skill）
+
+一套面向硬件工程师与 AI Coding Agent 的**原理图绘制、PCB 布局布线、DFM 制板工艺核查与工程计算**标准化规范与技能包。
+
+融合嘉立创EDA/板厂 2 层与 4 层工艺边界、KiCad 10.0 官方规范、Altium 高速布局指南、Sierra Circuits DFM 手册、ST/TI 硬件应用笔记（AN2586/AN4488/AN2867）及 IPC-2221 / IPC-2152 标准。
+
+---
+
+## 目录结构
+
+```text
+.
+├── AGENTS.md                                            # 通用项目级总规则入口（Rule-First 铁律）
+├── README.md
+└── .agents/
+    ├── rules/
+    │   └── schematic-pcb-design.md                      # 原理图与 PCB 硬性工程规则（数值基线与零报错门禁）
+    └── skills/
+        └── schematic-pcb-design/
+            ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
+            ├── references/
+            │   ├── learning-platforms.md                # 国内外精选学习平台清单与四阶段成长路线
+            │   ├── schematic-standards.md               # 原理图、符号封装、STM32 最小系统、电平兼容与 ERC 手册
+            │   ├── pcb-layout-routing.md                # 布局分区、2/4 层叠构与回流、DC-DC/去耦、晶振、差分与总线手册
+            │   └── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221 查表、嘉立创 2/4 层工艺边界、SMT DFM 与投板清单
+            ├── resources/
+            │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
+            └── scripts/
+                └── pcb_calc.py                          # 零依赖 Python 工程计算与嘉立创 DFM 校核工具
+```
+
+---
+
+## 快速使用
+
+### 1. 在硬件项目中直接启用（推荐）
+将本仓库中的 `AGENTS.md` 与 `.agents/` 目录复制到你的硬件项目根目录，Antigravity 等支持 `.agents/` 规范的 Agent 会自动发现规则与 `schematic-pcb-design` 技能。
+
+### 2. 作为全局 Skill 跨项目复用
+将 `.agents/skills/schematic-pcb-design` 复制到你的全局技能目录（例如 `~/.agents/skills/schematic-pcb-design`）。
+
+### 3. 独立运行工程计算与 DFM 校核脚本（Python 3，零第三方依赖）
+
+```bash
+# 运行内置单元测试
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py self-test
+
+# 估算走线载流最小线宽（IPC-2221 + IPC-2152 双重参考）
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py trace --current 2.0 --layer external --copper-oz 1.0 --temp-rise 10
+
+# 估算大电流换层并联过孔数量
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py via --current 1.8 --via-size 24/12
+
+# 查询 IPC-2221 电气间隙（支持 AC RMS 自动转峰值电压）
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py clearance --voltage 230 --ac-rms
+
+# 校核嘉立创 2 层 / 4 层免费或标准打样工艺参数
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py dfm-check --layers 2 --tier free --trace-mil 6 --space-mil 6 --via-drill-mm 0.3 --via-pad-mm 0.6 --silk-width-mil 6 --silk-height-mm 0.8 --edge-copper-mm 0.5
+
+# 一键生成 EDA DRC 规则基线（支持 markdown / json）
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py drc-template --layers 4 --tier standard
+```
+
+---
+
+## 核心工程方法论
+
+1. **规则先于布局（Rule-First）**：先定板厂工艺、层数叠构与 IPC 等级并配置 DRC，再摆件布线。
+2. **数据手册优先（Datasheet-First）**：引脚定义、去耦、内核电容（如 `VCAP`）、封装尺寸均以原厂 Datasheet 为唯一依据。
+3. **关键回流不可破坏**：高速信号、时钟线、差分对下方必须保持连续参考平面，严禁跨分割；两层板优先保证底层完整 GND。
+4. **先电容后引脚**：供电路径须先经去耦电容焊盘再进芯片电源引脚，电容地孔紧靠焊盘就近入地。
+5. **六阶段零报错门禁**：`架构与规则前置 → 原理图 ERC 0 Error → 机械与分区布局 → 关键网络优先布线 → 铺铜/丝印/DRC 0 Error → DFM 与 Gerber/BOM/CPL 独立复查`。

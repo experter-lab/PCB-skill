@@ -1,0 +1,502 @@
+#!/usr/bin/env python3
+"""PCB engineering calculator and JLCPCB DFM checker (zero external dependencies).
+
+Provides:
+- trace: IPC-2221 trace width calculation + IPC-2152 reference comparison
+- via: Redundant parallel via count recommendation for current capacity
+- clearance: IPC-2221 Table 6-1 minimum electrical spacing lookup
+- dfm-check: JLCPCB 2-layer / 4-layer manufacturing capability check
+- drc-template: Ready-to-use DRC rule baseline (Markdown / JSON)
+- self-test: Built-in verification suite
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from typing import Any
+
+MIL_TO_MM = 0.0254
+MM_TO_MIL = 1.0 / MIL_TO_MM
+OZ_TO_MIL = 1.378  # 1 oz copper ~= 35 um ~= 1.378 mil
+
+# IPC-2152 reference points from wiki.lceda.cn (PCB Toolkit V8.46, 25C ambient)
+# Tuple format: (current_A, width_mil)
+IPC2152_EXT_1OZ_10C = [
+    (0.45, 4.0),
+    (0.93, 12.0),
+    (1.34, 22.0),
+    (1.64, 31.0),
+    (1.91, 40.0),
+    (2.65, 70.0),
+    (3.44, 109.0),
+    (3.98, 140.0),
+]
+
+IPC2152_INT_05OZ_5C = [
+    (0.42, 10.0),
+    (0.87, 35.0),
+    (1.28, 67.0),
+    (1.77, 117.0),
+]
+
+# Via specs: (outer_pad_mil, inner_drill_mil, single_limit_A, derated_budget_A)
+VIA_SPECS = {
+    "20/10": (20.0, 10.0, 0.8, 0.40),
+    "24/12": (24.0, 12.0, 1.0, 0.50),
+    "32/16": (32.0, 16.0, 1.3, 0.65),
+}
+
+# IPC-2221 Table 6-1 brackets: (max_peak_V, B1_internal_mm, B2_ext_uncoated_mm, B4_ext_coated_mm)
+IPC2221_CLEARANCE_TABLE = [
+    (15.0, 0.05, 0.10, 0.05),
+    (30.0, 0.05, 0.10, 0.05),
+    (50.0, 0.10, 0.60, 0.13),
+    (100.0, 0.10, 0.60, 0.13),
+    (150.0, 0.20, 0.60, 0.40),
+    (170.0, 0.20, 1.25, 0.40),
+    (250.0, 0.20, 1.25, 0.40),
+    (300.0, 0.20, 1.25, 0.40),
+    (500.0, 0.25, 2.50, 0.80),
+]
+
+
+def _interp_ipc2152(table: list[tuple[float, float]], current_a: float) -> float | None:
+    if current_a < table[0][0] or current_a > table[-1][0]:
+        return None
+    for idx in range(len(table) - 1):
+        i0, w0 = table[idx]
+        i1, w1 = table[idx + 1]
+        if i0 <= current_a <= i1:
+            if i1 == i0:
+                return w0
+            ratio = (current_a - i0) / (i1 - i0)
+            return w0 + ratio * (w1 - w0)
+    return table[-1][1]
+
+
+def calc_trace_width(
+    current_a: float,
+    layer: str = "external",
+    copper_oz: float = 1.0,
+    temp_rise_c: float | None = None,
+) -> dict[str, Any]:
+    if current_a <= 0:
+        raise ValueError("current must be > 0 A")
+    if copper_oz <= 0:
+        raise ValueError("copper_oz must be > 0")
+    if layer not in ("external", "internal"):
+        raise ValueError("layer must be 'external' or 'internal'")
+
+    if temp_rise_c is None:
+        temp_rise_c = 10.0 if layer == "external" else 5.0
+    if temp_rise_c <= 0:
+        raise ValueError("temp_rise must be > 0 C")
+
+    k = 0.048 if layer == "external" else 0.024
+    b = 0.44
+    c = 0.725
+
+    area_mil2 = (current_a / (k * (temp_rise_c**b))) ** (1.0 / c)
+    thickness_mil = copper_oz * OZ_TO_MIL
+    width_mil = area_mil2 / thickness_mil
+    width_mm = width_mil * MIL_TO_MM
+
+    ipc2152_mil: float | None = None
+    ipc2152_note = "N/A (仅内置外层 1oz/10℃ 与内层 0.5oz/5℃ IPC-2152 参考表)"
+    if layer == "external" and math.isclose(copper_oz, 1.0, rel_tol=1e-3) and math.isclose(temp_rise_c, 10.0, rel_tol=1e-3):
+        ipc2152_mil = _interp_ipc2152(IPC2152_EXT_1OZ_10C, current_a)
+        ipc2152_note = (
+            f"IPC-2152 外层 1oz/10℃ 插值参考: {ipc2152_mil:.1f} mil ({ipc2152_mil * MIL_TO_MM:.3f} mm)"
+            if ipc2152_mil is not None
+            else "电流超出内置 IPC-2152 外层表范围 (0.45A–3.98A)，大电流请优先采用多边形覆铜或加厚铜厚"
+        )
+    elif layer == "internal" and math.isclose(copper_oz, 0.5, rel_tol=1e-3) and math.isclose(temp_rise_c, 5.0, rel_tol=1e-3):
+        ipc2152_mil = _interp_ipc2152(IPC2152_INT_05OZ_5C, current_a)
+        ipc2152_note = (
+            f"IPC-2152 内层 0.5oz/5℃ 插值参考: {ipc2152_mil:.1f} mil ({ipc2152_mil * MIL_TO_MM:.3f} mm)"
+            if ipc2152_mil is not None
+            else "电流超出内置 IPC-2152 内层表范围 (0.42A–1.77A)，请改走外层宽铜皮或增加铜厚"
+        )
+
+    conservative_mil = max(width_mil, ipc2152_mil or 0.0)
+    recommended_mil = max(6.0, math.ceil(conservative_mil / 2.0) * 2.0)
+
+    advisories: list[str] = []
+    if conservative_mil < 6.0:
+        advisories.append("理论最小线宽小于 6 mil，工程推荐至少采用 6–10 mil 以提高良率。")
+    if current_a >= 3.0:
+        advisories.append("电流 >= 3 A：建议优先使用多边形覆铜区域、顶底双层并联或选用 2 oz 铜厚，并做温升验证。")
+
+    return {
+        "current_A": current_a,
+        "layer": layer,
+        "copper_oz": copper_oz,
+        "temp_rise_C": temp_rise_c,
+        "area_mil2": round(area_mil2, 2),
+        "ipc2221_min_width_mil": round(width_mil, 2),
+        "ipc2221_min_width_mm": round(width_mm, 3),
+        "ipc2152_ref_width_mil": round(ipc2152_mil, 2) if ipc2152_mil is not None else None,
+        "ipc2152_note": ipc2152_note,
+        "recommended_width_mil": recommended_mil,
+        "recommended_width_mm": round(recommended_mil * MIL_TO_MM, 3),
+        "advisories": advisories,
+    }
+
+
+def calc_vias(current_a: float, via_size: str = "24/12") -> dict[str, Any]:
+    if current_a <= 0:
+        raise ValueError("current must be > 0 A")
+    if via_size not in VIA_SPECS:
+        raise ValueError(f"via_size must be one of {list(VIA_SPECS.keys())}")
+
+    pad_mil, drill_mil, single_limit_a, derated_budget_a = VIA_SPECS[via_size]
+    # Matches wiki.lceda.cn table for 24/12: <0.5A -> 1, 0.5-1A -> 2, 1-1.5A -> 3, etc.
+    # For exact boundaries like 0.5A, 1.0A, use conservative >= boundary -> next tier if >= budget
+    ratio = current_a / derated_budget_a
+    if math.isclose(ratio, round(ratio), abs_tol=1e-9):
+        # e.g. 0.5A sits on 0.5-1A boundary -> conservatively recommend 2 vias; 1.0A -> 2 vias
+        count = max(1, int(round(ratio)) if current_a >= 1.0 else int(round(ratio)) + 1)
+    else:
+        count = max(1, math.ceil(ratio))
+
+    pad_mm = pad_mil * MIL_TO_MM
+    drill_mm = drill_mil * MIL_TO_MM
+    annular_ring_mm = (pad_mm - drill_mm) / 2.0
+
+    advisories: list[str] = []
+    if drill_mm < 0.30:
+        advisories.append("钻孔小于 0.30 mm：双面板免费打样建议改用 24/12 mil (0.6/0.3 mm) 以避免额外工艺费。")
+    if count >= 2:
+        advisories.append("并联过孔请均匀分布并在大电流地/电源覆铜上采用全连接（取消热焊盘）以降低热阻与压降。")
+
+    return {
+        "current_A": current_a,
+        "via_size_mil": via_size,
+        "pad_mm": round(pad_mm, 3),
+        "drill_mm": round(drill_mm, 3),
+        "annular_ring_mm": round(annular_ring_mm, 3),
+        "single_via_limit_A": single_limit_a,
+        "recommended_parallel_vias": count,
+        "advisories": advisories,
+    }
+
+
+def calc_clearance(voltage_v: float, ac_rms: bool = False) -> dict[str, Any]:
+    if voltage_v < 0:
+        raise ValueError("voltage must be >= 0 V")
+    peak_v = voltage_v * math.sqrt(2.0) if ac_rms else voltage_v
+
+    if peak_v <= 500.0:
+        b1 = b2 = b4 = 0.0
+        bracket = ""
+        prev = 0.0
+        for max_v, c_b1, c_b2, c_b4 in IPC2221_CLEARANCE_TABLE:
+            if peak_v <= max_v:
+                b1, b2, b4 = c_b1, c_b2, c_b4
+                bracket = f"{int(prev)}–{int(max_v)} V"
+                break
+            prev = max_v + 1
+    else:
+        excess = peak_v - 500.0
+        b1 = 0.25 + 0.0025 * excess
+        b2 = 2.50 + 0.0050 * excess
+        b4 = 0.80 + 0.00305 * excess
+        bracket = "> 500 V (线性外推)"
+
+    advisories: list[str] = [
+        "间距按相邻两条网络之间的最大峰值电位差计算，而非整板最高电压。",
+    ]
+    if peak_v > 60.0:
+        advisories.append(
+            "峰值电压 > 60 V：若产品涉及市电或需通过 UL / IEC 60664-1 / IEC 62368-1 安规认证，必须额外按污染等级与 CTI 校核更严格的爬电距离，必要时加开绝缘槽。"
+        )
+
+    return {
+        "input_voltage_V": voltage_v,
+        "is_ac_rms": ac_rms,
+        "peak_voltage_V": round(peak_v, 2),
+        "ipc2221_bracket": bracket,
+        "B1_internal_mm": round(b1, 3),
+        "B1_internal_mil": round(b1 * MM_TO_MIL, 2),
+        "B2_external_uncoated_mm": round(b2, 3),
+        "B2_external_uncoated_mil": round(b2 * MM_TO_MIL, 2),
+        "B4_external_coated_mm": round(b4, 3),
+        "B4_external_coated_mil": round(b4 * MM_TO_MIL, 2),
+        "advisories": advisories,
+    }
+
+
+def check_dfm(
+    layers: int,
+    tier: str,
+    trace_mil: float,
+    space_mil: float,
+    via_drill_mm: float,
+    via_pad_mm: float,
+    solder_bridge_mm: float | None = None,
+    silk_width_mil: float | None = None,
+    silk_height_mm: float | None = None,
+    edge_copper_mm: float | None = None,
+) -> dict[str, Any]:
+    if layers not in (2, 4):
+        raise ValueError("layers must be 2 or 4")
+    if tier not in ("free", "standard"):
+        raise ValueError("tier must be 'free' or 'standard'")
+
+    if layers == 2:
+        min_trace = 4.0
+        min_space = 4.0
+        min_drill = 0.30
+        min_via_pad = 0.45
+        min_ring = 0.075
+    else:
+        min_trace = 3.5
+        min_space = 3.5
+        min_drill = 0.30 if tier == "free" else 0.15
+        min_via_pad = 0.45 if tier == "free" else 0.25
+        min_ring = 0.075 if tier == "free" else 0.05
+
+    rec_trace = 6.0
+    rec_space = 6.0
+    rec_drill = 0.30
+    rec_via_pad = 0.50
+    rec_ring = 0.10
+
+    ring_mm = (via_pad_mm - via_drill_mm) / 2.0
+    checks: list[dict[str, Any]] = []
+
+    def eval_min(name: str, val: float, hard_min: float, rec_min: float, unit: str) -> None:
+        if val < hard_min - 1e-9:
+            status = "FAIL"
+            msg = f"低于工艺极限 {hard_min} {unit}"
+        elif val < rec_min - 1e-9:
+            status = "WARN"
+            msg = f"满足极限 (>={hard_min} {unit})，但低于工程推荐值 {rec_min} {unit}"
+        else:
+            status = "PASS"
+            msg = f"满足工艺极限与推荐余量 (>={rec_min} {unit})"
+        checks.append({"item": name, "value": f"{val:.3f} {unit}", "status": status, "detail": msg})
+
+    eval_min("最小线宽", trace_mil, min_trace, rec_trace, "mil")
+    eval_min("最小线距", space_mil, min_space, rec_space, "mil")
+    eval_min("过孔钻孔内径", via_drill_mm, min_drill, rec_drill, "mm")
+    eval_min("过孔焊盘外径", via_pad_mm, min_via_pad, rec_via_pad, "mm")
+    eval_min("单边焊环 (Annular Ring)", ring_mm, min_ring, rec_ring, "mm")
+
+    if solder_bridge_mm is not None:
+        eval_min("阻焊桥宽度", solder_bridge_mm, 0.10, 0.10, "mm")
+    if silk_width_mil is not None:
+        eval_min("丝印线宽", silk_width_mil, 6.0, 6.0, "mil")
+    if silk_height_mm is not None:
+        eval_min("丝印字高", silk_height_mm, 0.80, 0.80, "mm")
+    if edge_copper_mm is not None:
+        eval_min("铜皮/走线距板边", edge_copper_mm, 0.20, 0.30, "mm")
+
+    overall = "PASS"
+    if any(c["status"] == "FAIL" for c in checks):
+        overall = "FAIL"
+    elif any(c["status"] == "WARN" for c in checks):
+        overall = "WARN"
+
+    return {
+        "profile": f"JLCPCB {layers}-Layer ({tier})",
+        "overall": overall,
+        "checks": checks,
+    }
+
+
+def build_drc_template(layers: int, tier: str) -> dict[str, Any]:
+    if layers not in (2, 4):
+        raise ValueError("layers must be 2 or 4")
+    if tier not in ("free", "standard"):
+        raise ValueError("tier must be 'free' or 'standard'")
+
+    return {
+        "target_profile": f"JLCPCB {layers}-Layer ({tier}) — IPC Class 2 安全余量基线",
+        "stackup": (
+            "L1(Top Signal/Power) / L2(Bottom Solid GND)"
+            if layers == 2
+            else "L1(Top Signal) / L2(Inner Solid GND) / L3(Inner PWR/Signal) / L4(Bottom Signal)"
+        ),
+        "copper_weight": "外层 1 oz (35 um)" if layers == 2 else "外层 1 oz (35 um) / 内层 0.5 oz (17.5 um)",
+        "rules": {
+            "min_trace_width_mil": 6.0,
+            "fab_limit_trace_width_mil": 4.0 if layers == 2 else 3.5,
+            "default_signal_width_mil": 8.0,
+            "min_clearance_mil": 6.0,
+            "fab_limit_clearance_mil": 4.0 if layers == 2 else 3.5,
+            "default_via_drill_mm": 0.30,
+            "default_via_pad_mm": 0.60,
+            "min_via_drill_mm": 0.30 if (layers == 2 or tier == "free") else 0.15,
+            "min_annular_ring_mm": 0.10,
+            "copper_to_board_edge_mm": 0.40,
+            "vcut_copper_clearance_mm": 0.60,
+            "solder_mask_bridge_min_mm": 0.10,
+            "silkscreen_line_width_mil": 6.0,
+            "silkscreen_text_height_mm": 0.80,
+            "differential_intra_pair_skew_mil": 5.0,
+            "high_speed_spacing_rule": ">= 3W",
+            "inner_power_plane_pullback_mil": 20.0 if layers == 4 else None,
+        },
+    }
+
+
+def _print_result(data: dict[str, Any], as_json: bool = False) -> None:
+    if as_json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return
+    for key, val in data.items():
+        if isinstance(val, list):
+            print(f"{key}:")
+            for item in val:
+                if isinstance(item, dict):
+                    print(f"  - [{item['status']}] {item['item']}: {item['value']} -> {item['detail']}")
+                else:
+                    print(f"  - {item}")
+        elif isinstance(val, dict):
+            print(f"{key}:")
+            for k2, v2 in val.items():
+                if v2 is not None:
+                    print(f"  - {k2}: {v2}")
+        else:
+            print(f"{key}: {val}")
+
+
+def run_self_test() -> int:
+    # 1. IPC-2221 known benchmark: 2A, external, 1oz, 10C -> ~30.5 mil / 0.775 mm
+    t = calc_trace_width(2.0, "external", 1.0, 10.0)
+    assert 30.0 <= t["ipc2221_min_width_mil"] <= 31.0, f"Unexpected trace mil: {t}"
+    assert 0.76 <= t["ipc2221_min_width_mm"] <= 0.79, f"Unexpected trace mm: {t}"
+    assert t["ipc2152_ref_width_mil"] is not None, "IPC-2152 interpolation missing"
+
+    # 2. IPC-2221 internal 0.5oz 5C
+    ti = calc_trace_width(0.87, "internal", 0.5, 5.0)
+    assert math.isclose(ti["ipc2152_ref_width_mil"], 35.0, abs_tol=0.1), f"Unexpected internal ref: {ti}"
+
+    # 3. Via count check (24/12): 0.4A -> 1, 0.8A -> 2, 1.4A -> 3, 2.0A -> 4, 2.6A -> 6
+    assert calc_vias(0.4, "24/12")["recommended_parallel_vias"] == 1
+    assert calc_vias(0.8, "24/12")["recommended_parallel_vias"] == 2
+    assert calc_vias(1.4, "24/12")["recommended_parallel_vias"] == 3
+    assert calc_vias(2.0, "24/12")["recommended_parallel_vias"] == 4
+    assert calc_vias(2.6, "24/12")["recommended_parallel_vias"] == 6
+
+    # 4. Clearance check: 230V AC RMS -> ~325.27V peak -> B2 = 2.50 mm, B4 = 0.80 mm
+    c230 = calc_clearance(230.0, ac_rms=True)
+    assert 325.0 <= c230["peak_voltage_V"] <= 325.5
+    assert c230["B2_external_uncoated_mm"] == 2.50
+    assert c230["B4_external_coated_mm"] == 0.80
+
+    # 5. Clearance >500V check: 600V DC -> B1 = 0.50, B2 = 3.00, B4 = 1.105
+    c600 = calc_clearance(600.0, ac_rms=False)
+    assert math.isclose(c600["B1_internal_mm"], 0.50, abs_tol=1e-3)
+    assert math.isclose(c600["B2_external_uncoated_mm"], 3.00, abs_tol=1e-3)
+    assert math.isclose(c600["B4_external_coated_mm"], 1.105, abs_tol=1e-3)
+
+    # 6. DFM checks
+    d_pass = check_dfm(2, "free", 6.0, 6.0, 0.30, 0.60, 0.10, 6.0, 0.80, 0.50)
+    assert d_pass["overall"] == "PASS", f"Expected PASS: {d_pass}"
+
+    d_warn = check_dfm(2, "free", 4.5, 5.0, 0.30, 0.50)
+    assert d_warn["overall"] == "WARN", f"Expected WARN: {d_warn}"
+
+    d_fail = check_dfm(2, "free", 3.5, 4.0, 0.20, 0.35)
+    assert d_fail["overall"] == "FAIL", f"Expected FAIL: {d_fail}"
+
+    print("SELF-TEST PASSED: trace, via, clearance, and JLCPCB DFM checks all verified.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    parser = argparse.ArgumentParser(description="PCB engineering calculator and JLCPCB DFM checker")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_trace = sub.add_parser("trace", help="Calculate trace width (IPC-2221 & IPC-2152)")
+    p_trace.add_argument("--current", type=float, required=True, help="Current in Amps (A)")
+    p_trace.add_argument("--layer", choices=["external", "internal"], default="external")
+    p_trace.add_argument("--copper-oz", type=float, default=1.0, help="Copper weight in oz (e.g. 0.5, 1.0, 2.0)")
+    p_trace.add_argument("--temp-rise", type=float, default=None, help="Allowed temp rise in C (default 10 outer / 5 inner)")
+    p_trace.add_argument("--json", action="store_true", help="Output JSON")
+
+    p_via = sub.add_parser("via", help="Recommend parallel via count")
+    p_via.add_argument("--current", type=float, required=True, help="Current in Amps (A)")
+    p_via.add_argument("--via-size", choices=list(VIA_SPECS.keys()), default="24/12")
+    p_via.add_argument("--json", action="store_true")
+
+    p_clr = sub.add_parser("clearance", help="Lookup IPC-2221 Table 6-1 electrical clearance")
+    p_clr.add_argument("--voltage", type=float, required=True, help="Voltage difference between adjacent nets (V)")
+    p_clr.add_argument("--ac-rms", action="store_true", help="Treat input voltage as AC RMS (converts to peak * sqrt(2))")
+    p_clr.add_argument("--json", action="store_true")
+
+    p_dfm = sub.add_parser("dfm-check", help="Validate design rules against JLCPCB capabilities")
+    p_dfm.add_argument("--layers", type=int, choices=[2, 4], required=True)
+    p_dfm.add_argument("--tier", choices=["free", "standard"], default="free")
+    p_dfm.add_argument("--trace-mil", type=float, required=True)
+    p_dfm.add_argument("--space-mil", type=float, required=True)
+    p_dfm.add_argument("--via-drill-mm", type=float, required=True)
+    p_dfm.add_argument("--via-pad-mm", type=float, required=True)
+    p_dfm.add_argument("--solder-bridge-mm", type=float, default=None)
+    p_dfm.add_argument("--silk-width-mil", type=float, default=None)
+    p_dfm.add_argument("--silk-height-mm", type=float, default=None)
+    p_dfm.add_argument("--edge-copper-mm", type=float, default=None)
+    p_dfm.add_argument("--json", action="store_true")
+
+    p_drc = sub.add_parser("drc-template", help="Generate starter EDA DRC rules")
+    p_drc.add_argument("--layers", type=int, choices=[2, 4], default=2)
+    p_drc.add_argument("--tier", choices=["free", "standard"], default="free")
+    p_drc.add_argument("--format", choices=["markdown", "json"], default="markdown")
+
+    sub.add_parser("self-test", help="Run built-in unit checks")
+
+    args = parser.parse_args(argv)
+
+    if args.command == "self-test":
+        return run_self_test()
+    if args.command == "trace":
+        _print_result(calc_trace_width(args.current, args.layer, args.copper_oz, args.temp_rise), args.json)
+        return 0
+    if args.command == "via":
+        _print_result(calc_vias(args.current, args.via_size), args.json)
+        return 0
+    if args.command == "clearance":
+        _print_result(calc_clearance(args.voltage, args.ac_rms), args.json)
+        return 0
+    if args.command == "dfm-check":
+        res = check_dfm(
+            args.layers,
+            args.tier,
+            args.trace_mil,
+            args.space_mil,
+            args.via_drill_mm,
+            args.via_pad_mm,
+            args.solder_bridge_mm,
+            args.silk_width_mil,
+            args.silk_height_mm,
+            args.edge_copper_mm,
+        )
+        _print_result(res, args.json)
+        return 1 if res["overall"] == "FAIL" else 0
+    if args.command == "drc-template":
+        tpl = build_drc_template(args.layers, args.tier)
+        if args.format == "json":
+            print(json.dumps(tpl, ensure_ascii=False, indent=2))
+        else:
+            print(f"# {tpl['target_profile']}\n")
+            print(f"- **推荐叠层**: {tpl['stackup']}")
+            print(f"- **铜厚**: {tpl['copper_weight']}\n")
+            print("| 规则项 | 推荐设定值 |")
+            print("| :--- | :--- |")
+            for k, v in tpl["rules"].items():
+                if v is not None:
+                    print(f"| `{k}` | `{v}` |")
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
