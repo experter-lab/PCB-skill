@@ -4,8 +4,9 @@
 Provides:
 - trace: IPC-2221 trace width calculation + IPC-2152 reference comparison
 - via: Redundant parallel via count recommendation for current capacity
+- via-pitch: Minimum legal center-to-center via pitch & L18 <=1.0mm return-via window
 - clearance: IPC-2221 Table 6-1 minimum electrical spacing lookup
-- dfm-check: JLCPCB 2-layer / 4-layer manufacturing capability check
+- dfm-check: JLCPCB 2-layer / 4-layer manufacturing capability & free-tier board size check
 - drc-template: Ready-to-use DRC rule baseline (Markdown / JSON)
 - self-test: Built-in verification suite
 """
@@ -229,6 +230,37 @@ def calc_clearance(voltage_v: float, ac_rms: bool = False) -> dict[str, Any]:
     }
 
 
+def calc_via_pitch(
+    via_drill_mm: float = 0.30,
+    via_pad_mm: float = 0.60,
+    copper_clr_mil: float = 6.0,
+    hole_wall_clr_mm: float = 0.254,
+    l18_limit_mm: float = 1.00,
+) -> dict[str, Any]:
+    """Calculate minimum legal diff-net via center-to-center pitch and L18 <=1.0mm companion return-via window."""
+    if via_drill_mm <= 0 or via_pad_mm <= via_drill_mm:
+        raise ValueError("via_pad_mm must be > via_drill_mm > 0")
+    copper_clr_mm = copper_clr_mil * MIL_TO_MM
+    min_by_copper = via_pad_mm + copper_clr_mm
+    min_by_hole = via_drill_mm + hole_wall_clr_mm
+    min_center_mm = max(min_by_copper, min_by_hole)
+    feasible_l18 = min_center_mm <= l18_limit_mm
+    rec_min_mm = round(min_center_mm + 0.02, 3)
+    rec_max_mm = round(min(l18_limit_mm - 0.02, max(rec_min_mm + 0.08, l18_limit_mm - 0.02)), 3)
+    return {
+        "via_drill_mm": via_drill_mm,
+        "via_pad_mm": via_pad_mm,
+        "copper_clearance_mm": round(copper_clr_mm, 4),
+        "hole_wall_clearance_mm": hole_wall_clr_mm,
+        "min_center_by_copper_mm": round(min_by_copper, 4),
+        "min_center_by_hole_wall_mm": round(min_by_hole, 4),
+        "min_legal_diff_net_pitch_mm": round(min_center_mm, 4),
+        "l18_limit_mm": l18_limit_mm,
+        "l18_window_feasible": feasible_l18,
+        "recommended_l18_ring_mm": [rec_min_mm, rec_max_mm] if feasible_l18 else None,
+    }
+
+
 def check_dfm(
     layers: int,
     tier: str,
@@ -240,6 +272,8 @@ def check_dfm(
     silk_width_mil: float | None = None,
     silk_height_mm: float | None = None,
     edge_copper_mm: float | None = None,
+    board_w_mm: float | None = None,
+    board_h_mm: float | None = None,
 ) -> dict[str, Any]:
     if layers not in (2, 4):
         raise ValueError("layers must be 2 or 4")
@@ -294,6 +328,21 @@ def check_dfm(
         eval_min("丝印字高", silk_height_mm, 0.80, 0.80, "mm")
     if edge_copper_mm is not None:
         eval_min("铜皮/走线距板边", edge_copper_mm, 0.20, 0.30, "mm")
+    if board_w_mm is not None and board_h_mm is not None:
+        if tier == "free" and (board_w_mm > 100.0 + 1e-9 or board_h_mm > 100.0 + 1e-9):
+            checks.append({
+                "item": "板框尺寸 (免费打样限制)",
+                "value": f"{board_w_mm:.1f}x{board_h_mm:.1f} mm",
+                "status": "FAIL",
+                "detail": "超出嘉立创 2/4 层免费打样 <= 100x100 mm 尺寸限制",
+            })
+        else:
+            checks.append({
+                "item": "板框尺寸 (免费打样限制)",
+                "value": f"{board_w_mm:.1f}x{board_h_mm:.1f} mm",
+                "status": "PASS",
+                "detail": "满足 <= 100x100 mm 免费打样尺寸上限" if tier == "free" else "常规尺寸档位通过",
+            })
 
     overall = "PASS"
     if any(c["status"] == "FAIL" for c in checks):
@@ -395,9 +444,15 @@ def run_self_test() -> int:
     assert math.isclose(c600["B2_external_uncoated_mm"], 3.00, abs_tol=1e-3)
     assert math.isclose(c600["B4_external_coated_mm"], 1.105, abs_tol=1e-3)
 
-    # 6. DFM checks
-    d_pass = check_dfm(2, "free", 6.0, 6.0, 0.30, 0.60, 0.10, 6.0, 0.80, 0.50)
+    # 6. DFM checks (2-layer & 4-layer free tier + board size limit)
+    d_pass = check_dfm(2, "free", 6.0, 6.0, 0.30, 0.60, 0.10, 6.0, 0.80, 0.50, 95.0, 75.0)
     assert d_pass["overall"] == "PASS", f"Expected PASS: {d_pass}"
+
+    d4_pass = check_dfm(4, "free", 6.0, 6.0, 0.30, 0.60, 0.10, 6.0, 0.86, 0.40, 95.0, 75.0)
+    assert d4_pass["overall"] == "PASS", f"Expected 4L PASS: {d4_pass}"
+
+    d4_oversize = check_dfm(4, "free", 6.0, 6.0, 0.30, 0.60, board_w_mm=105.0, board_h_mm=80.0)
+    assert d4_oversize["overall"] == "FAIL", f"Expected >100mm free-tier FAIL: {d4_oversize}"
 
     d_warn = check_dfm(2, "free", 4.5, 5.0, 0.30, 0.50)
     assert d_warn["overall"] == "WARN", f"Expected WARN: {d_warn}"
@@ -405,7 +460,11 @@ def run_self_test() -> int:
     d_fail = check_dfm(2, "free", 3.5, 4.0, 0.20, 0.35)
     assert d_fail["overall"] == "FAIL", f"Expected FAIL: {d_fail}"
 
-    print("SELF-TEST PASSED: trace, via, clearance, and JLCPCB DFM checks all verified.")
+    # 7. L18 companion return-via spacing window (0.30/0.60mm via, 6mil copper clr -> min 0.7524mm, <=1.0mm feasible!)
+    vp = calc_via_pitch(0.30, 0.60, 6.0, 0.254, 1.00)
+    assert vp["l18_window_feasible"] is True and 0.75 <= vp["min_legal_diff_net_pitch_mm"] <= 0.76, f"Unexpected via pitch: {vp}"
+
+    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, and 2L/4L JLCPCB DFM checks all verified.")
     return 0
 
 
@@ -428,6 +487,14 @@ def main(argv: list[str] | None = None) -> int:
     p_via.add_argument("--via-size", choices=list(VIA_SPECS.keys()), default="24/12")
     p_via.add_argument("--json", action="store_true")
 
+    p_vp = sub.add_parser("via-pitch", help="Compute min legal diff-net via pitch & L18 <=1.0mm return-via window")
+    p_vp.add_argument("--via-drill-mm", type=float, default=0.30)
+    p_vp.add_argument("--via-pad-mm", type=float, default=0.60)
+    p_vp.add_argument("--copper-clr-mil", type=float, default=6.0)
+    p_vp.add_argument("--hole-wall-clr-mm", type=float, default=0.254)
+    p_vp.add_argument("--l18-limit-mm", type=float, default=1.00)
+    p_vp.add_argument("--json", action="store_true")
+
     p_clr = sub.add_parser("clearance", help="Lookup IPC-2221 Table 6-1 electrical clearance")
     p_clr.add_argument("--voltage", type=float, required=True, help="Voltage difference between adjacent nets (V)")
     p_clr.add_argument("--ac-rms", action="store_true", help="Treat input voltage as AC RMS (converts to peak * sqrt(2))")
@@ -444,6 +511,8 @@ def main(argv: list[str] | None = None) -> int:
     p_dfm.add_argument("--silk-width-mil", type=float, default=None)
     p_dfm.add_argument("--silk-height-mm", type=float, default=None)
     p_dfm.add_argument("--edge-copper-mm", type=float, default=None)
+    p_dfm.add_argument("--board-w-mm", type=float, default=None)
+    p_dfm.add_argument("--board-h-mm", type=float, default=None)
     p_dfm.add_argument("--json", action="store_true")
 
     p_drc = sub.add_parser("drc-template", help="Generate starter EDA DRC rules")
@@ -463,6 +532,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "via":
         _print_result(calc_vias(args.current, args.via_size), args.json)
         return 0
+    if args.command == "via-pitch":
+        _print_result(calc_via_pitch(args.via_drill_mm, args.via_pad_mm, args.copper_clr_mil, args.hole_wall_clr_mm, args.l18_limit_mm), args.json)
+        return 0
     if args.command == "clearance":
         _print_result(calc_clearance(args.voltage, args.ac_rms), args.json)
         return 0
@@ -478,6 +550,8 @@ def main(argv: list[str] | None = None) -> int:
             args.silk_width_mil,
             args.silk_height_mm,
             args.edge_copper_mm,
+            args.board_w_mm,
+            args.board_h_mm,
         )
         _print_result(res, args.json)
         return 1 if res["overall"] == "FAIL" else 0

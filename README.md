@@ -52,11 +52,14 @@ python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py trace --current 2
 # 估算大电流换层并联过孔数量
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py via --current 1.8 --via-size 24/12
 
+# 计算换层信号过孔的最小合法异网中心距与 L18 (<=1.0 mm) 伴随回流地孔窗口
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py via-pitch --via-drill-mm 0.30 --via-pad-mm 0.60 --copper-clr-mil 6.0
+
 # 查询 IPC-2221 电气间隙（支持 AC RMS 自动转峰值电压）
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py clearance --voltage 230 --ac-rms
 
-# 校核嘉立创 2 层 / 4 层免费或标准打样工艺参数
-python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py dfm-check --layers 2 --tier free --trace-mil 6 --space-mil 6 --via-drill-mm 0.3 --via-pad-mm 0.6 --silk-width-mil 6 --silk-height-mm 0.8 --edge-copper-mm 0.5
+# 校核嘉立创 2 层 / 4 层免费或标准打样工艺参数（含免费打样 <=100x100 mm 板框核查）
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py dfm-check --layers 4 --tier free --trace-mil 6 --space-mil 6 --via-drill-mm 0.3 --via-pad-mm 0.6 --silk-width-mil 6 --silk-height-mm 0.86 --edge-copper-mm 0.4 --board-w-mm 95 --board-h-mm 75
 
 # 一键生成 EDA DRC 规则基线（支持 markdown / json）
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py drc-template --layers 4 --tier standard
