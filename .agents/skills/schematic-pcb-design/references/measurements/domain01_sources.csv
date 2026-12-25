@@ -1,0 +1,18 @@
+﻿case_id,board,format,filename,bytes,sha256,origin_url
+D1-01,TI_ADS1299EEG-FE,TI_EVM_PDF,TI_ADS1299_SLAU443B.pdf,3119485,6fd26141fe2d0f740c82a4de860d9c14e893a3297ce8c9860b55a044f4a666fa,https://www.ti.com/lit/pdf/slau443
+D1-02,TI_DEM-OPA-RGV-EVM,TI_EVM_PDF,TI_INA849EVM_SBOU281.pdf,780548,780c6e6b7fbf6ed30ac85dea65e01f855264d209ecacc0ff4ecbb63372333978,https://www.ti.com/lit/pdf/sbou281
+D1-03,TI_ADS1256EVM,TI_EVM_PDF,TI_ADS1256EVM_SBAU090.pdf,3229775,1d5a17540e48f0739cb56687babc7b62d1e2d5058bcbd7ce4cba4268a51385df,https://www.ti.com/lit/pdf/sbau090
+D1-04,TI_INA826EVM,TI_EVM_PDF,TI_INA826EVM_SBOU115.pdf,449173,32c4bfdb84bd13c6126d07cf2d98a180be93626b13de9fba6241c66da04d9d95,https://www.ti.com/lit/pdf/sbou115
+D1-06,TI_LMP7721_EVM,TI_EVM_PDF,Case6_TI_LMP7721_SNOU004.pdf,398251,71209c048f73075821f22f805172ec58df16b9491b995bad3a5df8779f587fb0,https://www.ti.com/lit/pdf/snou004
+D1-07,TI_INA241EVM,TI_EVM_PDF,Case7_TI_INA241EVM_SBOU279.pdf,875124,97336fde61212a5d187a80f6bc06433774e990a264c7298ab3ccb54a97e4d729,https://www.ti.com/lit/pdf/sbou279
+D1-08,TI_REF70EVM,TI_EVM_PDF,Case8_TI_REF70EVM_SNVU699.pdf,865541,9e2d40b06f2dc1dd6843dd2b991c01e8e2440fbc721a5a255f8fc19206fd1d51,https://www.ti.com/lit/pdf/snvu699
+D1-09,TI_REF6025EVM-PDK,TI_EVM_PDF,Case9_TI_REF6025EVM_SBAU258.pdf,15847641,4a0ac8043c40771f9c197e23b7ac51eab9987b85e5083a6b6cb2a7ddc7a3bfce,https://www.ti.com/lit/pdf/sbau258
+D1-10A,TI_ADS1261EVM,TI_EVM_PDF,Case10b_TI_ADS1261EVM_SBAU293.pdf,1549413,c3086d555b6fcf80f8485eb4829c44c42613e78706624b7fc9161b45ac743868,https://www.ti.com/lit/pdf/sbau293
+D1-10B,TI_THS4551DGKEVM,TI_EVM_PDF,Case10_TI_THS4551EVM_SLOU447.pdf,424329,3628fbe35c4f3f2ada70c4a5881297cfa82d7887146055e552ec9531b22caa36,https://www.ti.com/lit/pdf/slou447
+D1-05,OpenBCI_Ganglion,kicad_pcb,Ganglion_01.kicad_pcb,811016,f9eaa1b347229e0f03d692d4786f64d0d9cf909b37c302af974bc0683f2a0d7a,https://github.com/OpenBCI/Ganglion_Hardware_Design_Files
+D1-R1,benchpod_analog,kicad_pcb,vbench-pod.kicad_pcb,3801808,d28d5e728af563b73834bd3570de611438269155bfdaf2e8a0882b887bd53f1a,https://github.com/embeddedci-com/benchpod
+D1-R2,jfe150_searchcoil,kicad_pcb,ampli jfe150 searchcoil.kicad_pcb,1122389,d58826c58567d5395e564a1471dc4c50911b27fbe8e99e8799c94a7b14b24749,https://github.com/Jiajing-Li-2003/ampli-jfe150-searchcoil
+D1-R3,uCurrent_Gold,kicad_pcb,ucurrent.kicad_pcb,125174,29dcc471fefb9a555949b9e696b5b4610ceec7c4a6226ffd058a0392a67472cf,https://github.com/NerdyProjects/ucurrent-clone
+D1-R4,GeoMCU_INA333,kicad_pcb,GeoMCU.kicad_pcb,1199755,ea7c931e3b8812f3d1c5791e937f07dd7ea3912222b87e51683b1d3933ab9aaa,https://github.com/NohPei/GeoMCU
+D1-R5,open_covg_daq,kicad_pcb,covg_daq_v2.kicad_pcb,13640379,0067495b8aa1bcdc1e05ad4d20c4b828c775b93b661b8ddfb97498e69593909c,https://github.com/lucask07/open_covg_daq_pcb
+SELF-01,AD8231_Redesign_4L,easyeda_board_json,board_final.json,564116,12aaae2a6ca2daeb330a3484cef591048339e4d3d5286ec63be716453a49ebe4,workspace:hardware/AD8231_2Stage_Filter_4L

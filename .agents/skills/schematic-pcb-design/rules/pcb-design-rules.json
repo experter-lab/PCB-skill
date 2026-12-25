@@ -1,0 +1,253 @@
+{
+  "schema_version": "3.0.0",
+  "skill_version": "v3.0",
+  "updated_at": "2026-12-26",
+  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, and JLCPCB DFM/PCBA signoff.",
+  "source_priority": [
+    "1_project_safety_and_mechanical_constraints",
+    "2_fab_house_process_capabilities_jlcpcb",
+    "3_ic_vendor_datasheet_and_evm_reference",
+    "4_eda_native_drc_and_erc_engine",
+    "5_industry_standards_ipc_2221_2152_7351b_iso7089",
+    "6_measured_open_source_and_master_board_statistics"
+  ],
+  "rules": [
+    {
+      "id": "SCH-ERC-001",
+      "domain": "schematic",
+      "title": "Zero ERC errors plus two-terminal short and polarity visual audit",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["SmartParking_6Slot_4L_retro", "lceda-sch-rules"],
+      "quantitative_gate": {
+        "erc_errors": 0,
+        "two_pin_same_net_shorts": 0,
+        "polarity_visual_verified": true
+      },
+      "rationale": "Same-net wire pass-through across 2-pin passives (e.g. C8 feed-forward cap) and inverted Y-axis polarity are missed by ERC alone."
+    },
+    {
+      "id": "SCH-ANA-001",
+      "domain": "domain01_precision_analog",
+      "title": "In-Amp REF pin source impedance < 1 Ohm and C0G/NP0 signal-path capacitors",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["ADI_AD8231_DS", "TI_INA826EVM_SBOU115", "TI_ADS1299_SLAU443B_Fig61", "OpenBCI_Ganglion"],
+      "quantitative_gate": {
+        "ref_source_impedance_max_ohm": 1.0,
+        "rfi_cdiff_to_ccm_min_ratio": 10.0,
+        "signal_path_dielectric": "C0G_NP0"
+      },
+      "check_entrypoint": "scripts/pcb_calc.py ref-cmrr",
+      "rationale": "Series open-loop R_ISO (e.g. 100 Ohm) collapses AD8231 CMRR to ~43 dB and induces inter-channel crosstalk; X7R causes DC-bias distortion and microphonics."
+    },
+    {
+      "id": "SCH-ANA-002",
+      "domain": "domain01_precision_analog",
+      "title": "Precision ADC digital boundary series damping resistors (47-100 Ohm)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_ADS1256EVM_SBAU090", "TI_ADS1261EVM_SBAU293", "TI_REF6025EVM_SBAU258"],
+      "quantitative_gate": {
+        "series_damping_min_ohm": 33,
+        "series_damping_max_ohm": 100,
+        "placement_max_distance_mm": 5.0
+      },
+      "rationale": "3/3 independent TI 18-24 bit ADC EVMs place 47-100 Ohm series resistors right at ADC SPI/control pins to slow dV/dt and prevent digital switching coupling."
+    },
+    {
+      "id": "STK-4L-001",
+      "domain": "stackup_return_path",
+      "title": "4-Layer precision/mixed-signal stackup selection (S-G-G-S vs L1-dominant S-G-P-S)",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["Rick_Hartley_Stackup", "TI_REF6025EVM_SBAU258", "PhilLab_STM32F4", "benchpod_analog"],
+      "quantitative_gate": {
+        "sgps_min_l1_signal_pct": 95.0,
+        "sggs_preferred_stackup": "JLC04161H-3313",
+        "inner_plane_signal_contamination_max_pct": 2.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "S-G-P-S is only clean when >=95% of routing stays on L1 (REF6025: 99.5%, PhilLab STM32F4: 98.1%). If L4 carries substantial signals/power, use S-G-G-S (benchpod-analog: 0% inner signal contamination)."
+    },
+    {
+      "id": "STK-POUR-001",
+      "domain": "stackup_return_path",
+      "title": "Outer-layer pour restraint on 4-layer boards with solid inner GND",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["Eric_Bogatin_Pour", "TI_ADS1299_SLAU443B", "TI_ADS1261EVM_SBAU293", "TI_REF6025EVM_SBAU258", "PhilLab_STM32F4"],
+      "quantitative_gate": {
+        "high_z_pour_pullback_min_mm": 0.508,
+        "unwanted_peninsula_copper": 0
+      },
+      "rationale": "4/4 multi-chip 4-layer precision EVMs omit blind outer GND pours; outer copper is reserved for controlled CPWG with via fences or thermal polygons."
+    },
+    {
+      "id": "RTR-ANGLE-001",
+      "domain": "micro_routing",
+      "title": "Zero unexplained free-space 90-degree bends and zero acute foldbacks",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["FOC_LL_Board2", "benchpod_analog", "D_PCB_board_atlas"],
+      "quantitative_gate": {
+        "free_space_right_angles_max": 0,
+        "acute_foldbacks_max": 0,
+        "angle_tolerance_deg": 0.5,
+        "pad_center_exemption_mm": 0.05
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Free-space right angles and acute foldbacks cause acid traps, impedance spikes, and messy routing; every non-pad 90-degree bend must be chamfered to 45 deg or smooth tangent arc with verified edge clearance."
+    },
+    {
+      "id": "RTR-OFFAXIS-001",
+      "domain": "micro_routing",
+      "title": "Strictly orthogonal and 45-degree straight segments (or true arcs)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["FOC_LL_Board2", "benchpod_analog", "uCurrent_Gold", "PhilLab_STM32F4"],
+      "quantitative_gate": {
+        "off_axis_segments_max": 0,
+        "angle_tolerance_deg": 1.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Master precision boards consistently hit 0 non-45 straight segments."
+    },
+    {
+      "id": "RTR-JOG-001",
+      "domain": "micro_routing",
+      "title": "Eliminate micro-jogs (< 1.0x width) and grid-router staircase fragments",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["FOC_LL_Board2", "PhilLab_STM32F4", "AD8231_Redesign_4L_retro"],
+      "quantitative_gate": {
+        "short_jog_ratio_to_width_max": 1.0,
+        "fragment_lt_0_5mm_pct_target": 15.0,
+        "fragment_lt_0_5mm_pct_block": 30.0,
+        "dangling_stubs_max": 0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "A* grid routers create 40%+ micro-fragments and 0.01-0.2 mm doglegs; corridor-planned routing plus surgeon fusion eliminates staircase artifacts."
+    },
+    {
+      "id": "RTR-EXIT-001",
+      "domain": "micro_routing",
+      "title": "SMD pad-exit axial centerline alignment and semantic trace-width neck-down",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["benchpod_analog", "TI_ADS1299_SLAU443B", "TI_ADS1256EVM_SBAU090"],
+      "quantitative_gate": {
+        "smd_off_angle_exit_pct_max": 0.0,
+        "smd_axial_exit_pct_min": 70.0,
+        "ref_trunk_min_width_mm": 0.4,
+        "power_trunk_min_width_mm": 0.6
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "benchpod-analog achieves 76.3% axial pad-exit, 23.7% clean 45 deg, 0.0% off-angle across 912 pad exits, with clear width hierarchy (1.0-1.5 mm power, 1.0 mm AREF, 0.359 mm 50-Ohm analog, 0.20 mm digital)."
+    },
+    {
+      "id": "RTR-DETOUR-001",
+      "domain": "micro_routing",
+      "title": "Direct routing discipline — flag 2-pad chains with detour ratio > 1.50 or >= 3 vias",
+      "severity": "P1_GATE",
+      "status": "conditional",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["D_PCB_board_atlas", "TI_REF6025EVM_SBAU258"],
+      "quantitative_gate": {
+        "review_detour_ratio_max": 1.5,
+        "review_vias_per_2pad_net_max": 2,
+        "baseline_formula": "max(dx,dy) + (sqrt(2)-1)*min(dx,dy)"
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "High detour ratio indicates suboptimal component orientation/placement or needless detouring; length-matched differential pairs and intentional obstacles are documented exemptions."
+    },
+    {
+      "id": "RTR-RETURN-001",
+      "domain": "micro_routing",
+      "title": "Return GND via coupling (<= 1.0-1.5 mm) and per-pad decoupling GND via",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["SmartParking_6Slot_4L_retro", "benchpod_analog", "Lee_Ritchey_Decoupling"],
+      "quantitative_gate": {
+        "return_via_max_dist_mm": 1.5,
+        "return_via_target_dist_mm": 1.0,
+        "decoupling_via_to_pad_max_mm": 0.8
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Every signal layer transition needs a nearby return via; every bypass capacitor GND pad gets its own tight side-exit GND via instead of daisy-chained ground tracks."
+    },
+    {
+      "id": "ANA-GUARD-001",
+      "domain": "domain01_precision_analog",
+      "title": "Sub-nA / fA active driven guard ring, bare FR4 mask removal, and no-clean flux ban",
+      "severity": "P0_BLOCK",
+      "status": "conditional",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_LMP7721_SNOU004", "TI_REF6025EVM_SBAU258_ZZ3"],
+      "quantitative_gate": {
+        "applies_when_bias_current_lt_na": 1.0,
+        "solder_mask_in_guard_zone": false,
+        "no_clean_flux_allowed": false,
+        "guard_buffer_gain_lt": 1.0
+      },
+      "rationale": "Solder mask and no-clean flux absorb moisture and create MOhm-GOhm surface leakage paths; active guard and shield cans must be driven at GUARD potential (not GND)."
+    },
+    {
+      "id": "ANA-KELVIN-001",
+      "domain": "domain01_precision_analog",
+      "title": "4-Wire Kelvin shunt inner-corner tap & HV bottom-plane clearance",
+      "severity": "P0_BLOCK",
+      "status": "conditional",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_INA241EVM_SBOU279", "TI_REF70EVM_SNVU699", "TI_REF6025EVM_SBAU258", "uCurrent_Gold"],
+      "quantitative_gate": {
+        "sense_tap_location": "inner_pad_corners_perpendicular_to_current",
+        "hv_cm_bottom_gnd_removed": true
+      },
+      "rationale": "Inner-corner Kelvin taps reject solder and copper IR drops; removing bottom GND under 110V shunt regions prevents HV creepage/clearance failure."
+    },
+    {
+      "id": "PWR-POLY-001",
+      "domain": "power_and_thermal",
+      "title": "Power copper polygons (zero thin supply wires) and QFN/LFCSP EP thermal via array",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["ADI_AN772", "TI_TPS7A8801_SBVU027", "TI_TPS7H3301_SLVUAK2B", "TI_DEM_OPA_RGV_SBOU281", "FOC_LL_Board2"],
+      "quantitative_gate": {
+        "lfcsp_ep_min_vias": 4,
+        "lfcsp_ep_via_drill_mm": 0.3,
+        "lfcsp_ep_stencil_coverage_pct_min": 50,
+        "lfcsp_ep_stencil_coverage_pct_max": 70
+      },
+      "rationale": "Exposed pads require >=2x2 (4x4 mm) or 3x3 (>=5x5 mm) thermal/GND vias and 50-70% window-pane stencil; LDO/SMPS main power paths use solid copper polygons."
+    },
+    {
+      "id": "DFM-MECH-001",
+      "domain": "dfm_mechanical_dft",
+      "title": "ISO 7089 M3 keepout (>= 8.0 mm), edge-flush connectors, 0/90 silkscreen, DFT TPs",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "standard",
+      "source_refs": ["ISO_7089", "IPC_7351B", "FOC_LL_Board2", "TI_TPS7H3301_SLVUAK2B", "PhilLab_STM32F4"],
+      "quantitative_gate": {
+        "m3_keepout_diameter_min_mm": 8.0,
+        "silkscreen_pad_clearance_min_mm": 0.15,
+        "silkscreen_allowed_angles_deg": [0, 90],
+        "global_fiducials_asymmetric_min": 3
+      },
+      "check_entrypoint": "scripts/pcb_calc.py mounting-hole",
+      "rationale": "Prevents screw washer shorts, connector collision, unreadable overlapping silkscreen, and unmeasurable prototype boards."
+    }
+  ]
+}

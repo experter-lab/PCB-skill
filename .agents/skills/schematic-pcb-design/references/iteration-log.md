@@ -116,3 +116,49 @@
   - 新增 `references/layout-patterns-cookbook.md`（可直接查表复用的 8 大工程级几何布局与走线配方）。
   - 升级 `SKILL.md` 与 `resources/design-review-checklist.md`：接入图鉴与几何范式索引，新增零细线功率铜皮、禁止排针插队模拟通道、4 层外层默认留白、L2 高阻挖空与铜箔层标检核项。
 - **迭代验证**：通过 `pcb_calc.py self-test` 与全目录 Markdown 断链零错误核验，并完成对 `AD8231_Redesign_4L` 的视觉母本逐项对标复审与下一代重构蓝图输出（暂不改板，待用户指示开工）。
+
+---
+
+### v2.2 — 2026-12-26 | 8 大领域 × 10 经典实板计划 — 领域 1（精密模拟与低噪声前端）10/10 全通关
+
+- **领域范围与 10 大实板母本**：在已有 5 块精密模拟实板（`ADS1299EEG-FE`、`DEM-OPA-RGV-EVM`、`ADS1256EVM`、`INA826EVM`、`OpenBCI Ganglion`）基础上，新增深度逐层视觉拆解 **5+1 块顶级原厂精密模拟 EVM**：
+  - **1-06 TI/NS `LMP7721` Multi-Function EVM**（`SNOU004`）：3 fA 飞安级光电跨阻与主动等电位 Guard 环、敏感区剥离绿色阻焊层（裸 FR4）、N/C 脚与屏蔽罩统一接 GUARD（非 GND）、Triax PTFE 接头、IPA + 200 °C 深度清洗。
+  - **1-07 TI `INA241EVM`**（`SBOU279`）：±110 V / 10 A 高边电流检测、`2512` 分流器正对内角垂直 4 线开尔文抽头、110 V 高共模区下方底层地平面整片清空、`4×4` 大电流过孔阵。
+  - **1-08 TI `REF70EVM`**（`SNVU699`）：`2 ppm/°C` 陶瓷 `LCCC-8` 基准、`OUTF/OUTS` 开尔文反馈、等温顶底地包裹、小容值优先紧贴、居中远离四角减应力、3 非对称 Mark 点。
+  - **1-09 TI `REF6025EVM-PDK`**（`SBAU258`）：`REF6025` + `THS4521` + `ADS8881` 18-bit 1-MSPS SAR ADC，L1/L4 零地铜且 **99.5% 走线锁 L1（L4 全板仅 2 条短线）**、Boost+LDO+ADC 单一片不分割 L2 GND、双端 `OUT_F/S`+`GND_F/S` 开尔文、SAR `4.99 Ω + 10 nF` 反冲桶、`47 Ω` SPI 阻尼、装配注 `ZZ3` 禁免洗助焊剂。
+  - **1-10 TI `ADS1261EVM`**（`SBAU293`）+ **副案例 `THS4551DGKEVM`**（`SLOU447`）：24-bit 40-kSPS ΔΣ ADC + 120 MHz TM4C MCU + 高速 USB 2.0 统一不分割 L2 GND + 互不重叠 L3 电源岛 + 5 对 10:1 RFI 滤波 + 9× `47 Ω` SPI 边界串阻；对照 `THS4551` 精准划定“低阻 50 Ω 保留完整 L2 vs 高阻反相端局部挖空 L2”定量边界与底面 `10 nF → 100 nF → 10 µF` 阶梯去耦。
+- **反向固化到 Skill 的改动**：
+  - 新增 `references/domain-01-precision-analog-10cases.md`（领域 1 完整 10/10 拆解专著与 5 条跨板统计铁律）。
+  - 扩充 `references/precision-analog-inamp-layout.md`（新增第五章：10 块实板共识铁律）。
+  - 更新 `SKILL.md` 与 `resources/design-review-checklist.md`（纳入 ADC 边界 `47–100 Ω` 串阻、4 线开尔文抽头与高压挖地、主动保护环去阻焊、禁免洗助焊剂）。
+- **迭代验证**：`pcb_calc.py self-test` 全通过，全目录 Markdown 相对链接 0 断链。下一站进入 **领域 2：开关电源与电源完整性（10 大经典实板）**。
+
+---
+
+### v2.3 — 2026-12-26 | 领域 1 微观走线逐线工艺补强（建立全 8 领域“四维强制拆解”标尺）
+
+- **用户关键纠偏**：一针见血指出前轮分析偏重原理图、叠层与布局分区，对“微观走线工艺（出线、线宽分级与颈缩、消交叉、差分对称、过孔排布、每线坐标量化）”挖掘不够深。
+- **本轮微观走线实测母本（新增 5 套真实精密模拟 `.kicad_pcb` 源码 + TI EVM 铜箔逐线放大）**：
+  - 编写支持 KiCad 5–9 的纯标准库微观走线显微镜脚本 `analyze_micro_routing.py`，对 **`benchpod-analog`**（`THS4551+TPS7A2050`，4L `S-G-G-S`）、**`jfe150_searchcoil`**（`JFE150+THS4551`）、**`uCurrent Gold`**（2L）、**`GeoMCU`**（`INA333+REF2033`）与 **`open_covg_daq`**（6L `AD7961`）执行逐段坐标量化并渲染 1200–1440 px 高清局部微距走线图，同时逐线精读 TI `ADS1299` Fig. 64 & `ADS1256` Fig. 38 铜箔细节。
+- **核心微观走线收获**：
+  1. **`benchpod-analog` 示范顶级 `S-G-G-S` 走线分工**：`F.Cu 58.8%`（精致模拟瀑布总线）+ `B.Cu 41.2%`（`1.0–1.5 mm` 宽电源干线）+ `In1/In2 = 0.0%`（零信号污染双实心 GND）；`non45=0`、焊盘轴向直出 `76.3%` / 歪角 `0.0%`、颈缩 `31` 网、`AREF_4V096` 用 `1.0 mm` 粗线、50 Ω 模拟用 `0.359 mm`、电源过孔加大至 `1.0/0.5 mm`、GND 孔与信号孔比达 `6:1`（`723:122`）、每颗去耦电容独立贴盘地孔。
+  2. **`jfe150_searchcoil` & `open_covg_daq` 差分量化实证**：`THS4551` 输出差分对实测误差低至 **`0.02 mm`**（`24.72 vs 24.70 mm`），`open_covg_daq` 多通道克隆精度达 `0.01 mm`。
+  3. **单层无交叉三大秘技**：`TI ADS1299` 的 Pad-Through 穿焊盘 + 16 路同步 45° 手风琴收敛；`TI ADS1256` 20 mil 宽输入线末端颈缩进 SSOP-28；`uCurrent Gold` `96.0%` 单层配 1 条 3 mm 45° 底层正交过桥。
+- **反向固化到 Skill 的改动**：
+  - 扩充 `references/domain-01-precision-analog-10cases.md`（新增第三章：微观走线量化对照表、7 项微观走线铁律与“全 8 领域四维强制拆解标准”）。
+  - 扩充 `references/layout-patterns-cookbook.md`（新增范式 9：微观走线工艺 7 步法）。
+- **迭代验证**：`pcb_calc.py self-test` 通过，全目录 Markdown 断链 0 错误。后续领域 2–8 的每一个案例均强制落地“原理图 + 布局 + 叠层平面 + 微观走线逐线工艺”四维拆解。
+
+---
+
+### v3.0 — 2026-12-26 | 工程级可执行引擎跃迁（结构化规则 Schema + 多格式坐标审查器 + 净空验证拐角试改器 + 可视化实测图集）
+
+- **对标与深层根因反思**：对标同期 `D:\PCB\research\notes\board-atlas.md` 与 `jlc-eda-engineering-design` 后，直面自身此前的核心短板——我们的模拟物理深度虽然扎实，但**缺少机器可执行的走线几何审查与净空试改代码、缺少带 SHA-256 的网络/拐角坐标实测表、缺少白底高清前后试改可视化图集**，导致此前画出的 `AD8231_Redesign_4L` 虽过官方 DRC 却仍留有 `9` 处自由直角、`41` 处盘内直角与 `109` 处微碎折（仅 60 分及格线）。
+- **核心工程基建升级（全部零第三方依赖、纯标准库实现）**：
+  1. **结构化规则库与校验器**：新增 `rules/pcb-design-rules.json`（15 条带 `id / severity / status / evidence_level / source_refs / quantitative_gate / check_entrypoint` 的工程硬规则）与 `scripts/validate_rules.py`。
+  2. **多格式坐标级走线审查器**：新增 `scripts/route_auditor.py`，原生解析 KiCad 5–9 `.kicad_pcb`（含精确 3 点圆弧长公式）、EasyEDA Pro `board.json` 及 `.epcb/.epcb2/.epro2`，精准分离“自由空间直角 vs 焊盘中心直角”，输出锐角折返、歪角、微碎折（`<1×`线宽）、死端、SMD 轴向出盘率、回流孔耦合与 2 焊盘空场绕行比（`L / (max(a,b)+(√2-1)min(a,b))`）。
+  3. **净空验证几何拐角试改器**：新增 `scripts/route_surgeon.py`，实现共线归并、前向射线微碎折删除与 90°→45° 斜切试改——**每处修改均与同层全部异网线段、焊盘与过孔做精确边到边铜距校验（`>= 0.14 mm`）且确保零新增锐角**。
+  4. **自动化回归单测**：新增 `scripts/test_route_tools.py`（9 项单测 `0.002s` 全绿，覆盖弧长、绕行比、盘内豁免、净空拦截与微碎折消除）。
+  5. **领域 1 可复现 CSV 实测库与出版级白底图集**：沉淀 `measurements/domain01_sources.csv`（17 份原件 SHA-256）、`domain01_nets.csv`（444 条网）、`domain01_turns_and_surgery.csv`（87 处真实试改）与 2 张高清白底中文字注矢量渲染图（`figures/domain01_corner_surgery.png`、`figures/domain01_routing_atlas.png`）。
+- **实板离线验证战绩**：在 `uCurrent_Gold`（自由直角 `5→0`）、`GeoMCU_INA333`（自由直角 `6→0`）、`benchpod_analog`（自由直角 `13→5`、碎折 `154→141`、锐角零回退 `7→7`）及 `AD8231_Redesign_4L`（自由直角 `9→5`、碎折 `109→97`，并成功拦截 `5` 处过密违例斜切）上完成实测闭环。
+- **迭代验证**：`validate_rules.py`、`test_route_tools.py`（9/9）、`pcb_calc.py self-test` 与全目录 Markdown 相对链接检查全绿通过。后续领域 2–8 全部沿用此 `v3.0` 实测+图集+可复现 CSV 标准推进。

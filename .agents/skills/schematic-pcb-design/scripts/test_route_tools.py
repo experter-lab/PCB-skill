@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Automated unit test suite for validate_rules.py, route_auditor.py, and route_surgeon.py."""
+import math
+import os
+import sys
+import unittest
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+SKILL_ROOT = os.path.dirname(SCRIPT_DIR)
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import route_auditor as ra
+import route_surgeon as rs
+import validate_rules as vr
+
+
+def make_board(segments, pads=None, vias=None, arcs=None, zones=None):
+    return {
+        "format": "synthetic",
+        "source_path": "<memory>",
+        "sha256": "0" * 64,
+        "segments": segments,
+        "arcs": arcs or [],
+        "vias": vias or [],
+        "pads": pads or [],
+        "zones": zones or [],
+    }
+
+
+class TestRouteTools(unittest.TestCase):
+    def test_rules_schema_valid(self):
+        rules_path = os.path.join(SKILL_ROOT, "rules", "pcb-design-rules.json")
+        self.assertEqual(vr.validate_rules_file(rules_path), [])
+
+    def test_exact_arc_length_45deg(self):
+        r = 25.4
+        # Arc from angle 0 to 45 deg
+        x1, y1 = r, 0.0
+        xm, ym = r * math.cos(math.radians(22.5)), r * math.sin(math.radians(22.5))
+        x2, y2 = r * math.cos(math.radians(45.0)), r * math.sin(math.radians(45.0))
+        arc_len = ra.arc_length_3pt(x1, y1, xm, ym, x2, y2)
+        self.assertAlmostEqual(arc_len, r * math.pi / 4.0, places=5)
+
+    def test_octilinear_detour_ratio(self):
+        # dx=10, dy=10 -> baseline = 10*sqrt(2) = 14.1421356
+        self.assertAlmostEqual(ra.octilinear_baseline(10.0, 10.0), 10.0 * math.sqrt(2.0), places=5)
+        # dx=10, dy=0 -> baseline = 10.0
+        self.assertAlmostEqual(ra.octilinear_baseline(10.0, 0.0), 10.0, places=5)
+
+    def test_seg_seg_clearance_and_intersection(self):
+        # Parallel segments 0.5 mm apart, width 0.2 each -> edge clearance = 0.3 mm
+        d = ra.seg_seg_dist(0, 0, 10, 0, 0, 0.5, 10, 0.5)
+        self.assertAlmostEqual(d, 0.5, places=6)
+        # Crossing segments -> distance 0
+        self.assertAlmostEqual(ra.seg_seg_dist(0, 0, 10, 10, 0, 10, 10, 0), 0.0, places=6)
+
+    def test_free_space_vs_pad_center_right_angle(self):
+        segs = [
+            {"id": "s1", "net": "SIG1", "layer": "F.Cu", "x1": 0.0, "y1": 0.0, "x2": 5.0, "y2": 0.0, "width": 0.25},
+            {"id": "s2", "net": "SIG1", "layer": "F.Cu", "x1": 5.0, "y1": 0.0, "x2": 5.0, "y2": 5.0, "width": 0.25},
+            {"id": "s3", "net": "SIG2", "layer": "F.Cu", "x1": 10.0, "y1": 0.0, "x2": 15.0, "y2": 0.0, "width": 0.25},
+            {"id": "s4", "net": "SIG2", "layer": "F.Cu", "x1": 15.0, "y1": 0.0, "x2": 15.0, "y2": 5.0, "width": 0.25},
+        ]
+        # Pad at (15.0, 0.0) exempts SIG2's right angle, leaving SIG1 as 1 free-space right angle
+        pads = [{"ref": "R1", "pad": "1", "net": "SIG2", "layer": "F.Cu", "type": "SMD", "x": 15.0, "y": 0.0, "w": 0.8, "h": 0.8}]
+        rep = ra.audit_board(make_board(segs, pads=pads))
+        self.assertEqual(rep["summary"]["free_space_right_angles"], 1)
+        self.assertEqual(rep["summary"]["pad_center_right_angles"], 1)
+        self.assertFalse(rep["summary"]["gate_passed"])
+
+    def test_acute_foldback_detection(self):
+        segs = [
+            {"id": "s1", "net": "SIG", "layer": "F.Cu", "x1": 0.0, "y1": 0.0, "x2": 5.0, "y2": 0.0, "width": 0.25},
+            {"id": "s2", "net": "SIG", "layer": "F.Cu", "x1": 5.0, "y1": 0.0, "x2": 3.0, "y2": 2.0, "width": 0.25},
+        ]
+        rep = ra.audit_board(make_board(segs))
+        self.assertEqual(rep["summary"]["free_space_acute_foldbacks"], 1)
+        self.assertEqual(rep["findings"]["acute_foldbacks_free"][0]["turn_deg"], 135.0)
+
+    def test_surgeon_chamfers_clean_right_angle(self):
+        segs = [
+            {"id": "s1", "net": "SCL", "layer": "F.Cu", "x1": 0.0, "y1": 0.0, "x2": 5.0, "y2": 0.0, "width": 0.254},
+            {"id": "s2", "net": "SCL", "layer": "F.Cu", "x1": 5.0, "y1": 0.0, "x2": 5.0, "y2": 5.0, "width": 0.254},
+            # Neighbor SDA safely 0.8 mm away
+            {"id": "n1", "net": "SDA", "layer": "F.Cu", "x1": 5.8, "y1": -1.0, "x2": 5.8, "y2": 6.0, "width": 0.254},
+        ]
+        res = rs.run_surgery(make_board(segs), min_clr_mm=0.15)
+        self.assertEqual(res["before_summary"]["free_space_right_angles"], 1)
+        self.assertEqual(res["after_summary"]["free_space_right_angles"], 0)
+        self.assertEqual(res["operations"]["right_angles_chamfered"], 1)
+        self.assertGreaterEqual(res["edits"][0]["min_clearance_after_mm"], 0.5)
+
+    def test_surgeon_rejects_clearance_violating_chamfer(self):
+        # Right angle at (5,0) with an obstacle foreign pad sitting right at inner diagonal (4.5, 0.5)
+        segs = [
+            {"id": "s1", "net": "SIG", "layer": "F.Cu", "x1": 0.0, "y1": 0.0, "x2": 5.0, "y2": 0.0, "width": 0.2},
+            {"id": "s2", "net": "SIG", "layer": "F.Cu", "x1": 5.0, "y1": 0.0, "x2": 5.0, "y2": 5.0, "width": 0.2},
+        ]
+        # Foreign via hugging inner corner at (4.7, 0.3) with dia 0.4 -> chamfer would collide!
+        vias = [{"id": "v1", "net": "OTHER", "x": 4.7, "y": 0.3, "diameter": 0.4, "hole": 0.2}]
+        res = rs.run_surgery(make_board(segs, vias=vias), min_clr_mm=0.15)
+        self.assertEqual(res["operations"]["right_angles_chamfered"], 0)
+        self.assertEqual(res["operations"]["right_angles_skipped_for_clearance"], 1)
+
+    def test_surgeon_eliminates_micro_jog_and_fuses_collinear(self):
+        # Collinear split on horizontal + 0.02 mm vertical micro-jog into 45 deg diagonal
+        segs = [
+            {"id": "s1", "net": "DP", "layer": "B.Cu", "x1": 0.0, "y1": 0.0, "x2": 2.0, "y2": 0.0, "width": 0.2},
+            {"id": "s2", "net": "DP", "layer": "B.Cu", "x1": 2.0, "y1": 0.0, "x2": 5.0, "y2": 0.0, "width": 0.2},
+            {"id": "s3", "net": "DP", "layer": "B.Cu", "x1": 5.0, "y1": 0.0, "x2": 5.0, "y2": 0.02, "width": 0.2},
+            {"id": "s4", "net": "DP", "layer": "B.Cu", "x1": 5.0, "y1": 0.02, "x2": 7.0, "y2": 2.02, "width": 0.2},
+        ]
+        res = rs.run_surgery(make_board(segs), min_clr_mm=0.15)
+        self.assertEqual(res["operations"]["collinear_merges"], 1)
+        self.assertEqual(res["operations"]["micro_jogs_eliminated"], 1)
+        self.assertEqual(res["after_summary"]["free_space_right_angles"], 0)
+        self.assertEqual(res["after_summary"]["short_jogs"], 0)
+        self.assertEqual(res["after_summary"]["total_segments"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

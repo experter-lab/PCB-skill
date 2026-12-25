@@ -18,18 +18,27 @@
     └── skills/
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
+            ├── rules/
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 3.0.0，15 条带证据等级与量化门禁）
             ├── references/
-            │   ├── reference-board-teardowns.md         # 9 块真实大师 PCB/TI 官方 EVM + 1 块反例板逐层拆解图鉴与设计意图
-            │   ├── layout-patterns-cookbook.md          # 8 大模块工程级几何布局与走线范式图谱（直接查表复用）
-            │   ├── precision-analog-inamp-layout.md     # 精密模拟、仪表放大器 CMRR/RFI/C0G/REF<1Ω、Sallen-Key 与 LFCSP 工艺
+            │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
+            │   ├── reference-board-teardowns.md         # 跨领域真实大师 PCB/TI 官方 EVM + 反例板逐层拆解图鉴
+            │   ├── layout-patterns-cookbook.md          # 9 大工程级几何布局与微观走线范式图谱（直接查表复用）
+            │   ├── precision-analog-inamp-layout.md     # 精密模拟、仪表放大器 CMRR/RFI/C0G/REF<1Ω、保护环、开尔文与 LFCSP 工艺
             │   ├── learning-platforms.md                # 国内外权威大师与原厂学习平台清单与四阶段成长路线
             │   ├── schematic-standards.md               # 原理图、符号封装、STM32 最小系统、电平兼容与 ERC 手册
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B、ISO 7089 安装孔、0°/90° 丝印、DFT 与嘉立创 DFM
-            │   └── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v2.1）
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v3.0）
+            │   ├── measurements/                        # SHA-256 校验的原始工程来源、逐网坐标量测与试改 CSV 数据库
+            │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
+                ├── validate_rules.py                    # 规则库 JSON Schema 校验器
+                ├── route_auditor.py                     # 多格式坐标级走线审查器（KiCad 5–9 / EasyEDA Pro .epcb/.epro2/board.json）
+                ├── route_surgeon.py                     # 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）
+                ├── test_route_tools.py                  # 规则与走线引擎自动化回归单元测试
                 └── pcb_calc.py                          # 零依赖 Python 工程计算与嘉立创 DFM 校核工具
 ```
 
@@ -46,8 +55,16 @@
 ### 3. 独立运行工程计算与 DFM 校核脚本（Python 3，零第三方依赖）
 
 ```bash
-# 运行内置单元测试
+# 校验规则库 Schema + 运行走线审查/试改单元测试 + 计算器自测
+python .agents/skills/schematic-pcb-design/scripts/validate_rules.py
+python .agents/skills/schematic-pcb-design/scripts/test_route_tools.py
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py self-test
+
+# 多格式坐标级走线审查（支持 KiCad 5-9 .kicad_pcb / EasyEDA .epcb/.epcb2/.epro2 / board.json）
+python .agents/skills/schematic-pcb-design/scripts/route_auditor.py board.kicad_pcb --compact
+
+# 离线净空验证几何拐角试改（90°→45° 斜切 + 微碎折消除 + 共线归并，重算边到边铜距）
+python .agents/skills/schematic-pcb-design/scripts/route_surgeon.py board.kicad_pcb --min-clearance-mm 0.14
 
 # 估算走线载流最小线宽（IPC-2221 + IPC-2152 双重参考）
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py trace --current 2.0 --layer external --copper-oz 1.0 --temp-rise 10

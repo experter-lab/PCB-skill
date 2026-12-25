@@ -22,7 +22,8 @@ description: >-
 
 仅在当前任务涉及对应领域时读取对应参考文档，避免冗余上下文：
 
-- **真实大师板与官方 EVM 视觉拆解图鉴（TI/Phil's Lab/FOC/OpenBCI）**：需要对比原厂实板铜皮、过孔阵、外层留白与识别反例时，阅读 [references/reference-board-teardowns.md](./references/reference-board-teardowns.md)。
+- **领域 1（精密模拟 10/10 经典实板专著）**：查阅 10 块原厂/开源精密模拟实板拆解与 5 条统计铁律，阅读 [references/domain-01-precision-analog-10cases.md](./references/domain-01-precision-analog-10cases.md)。
+- **真实大师板与官方 EVM 视觉拆解图鉴（跨领域母本总览）**：需要对比原厂实板铜皮、过孔阵、外层留白与识别反例时，阅读 [references/reference-board-teardowns.md](./references/reference-board-teardowns.md)。
 - **工程级布局与走线几何范式图谱（Layout Patterns Cookbook）**：动手布局和走线前，按模块直接查表套用经实板验证的 8 大几何配方，阅读 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md)。
 - **高精度模拟、仪表放大器（AD8231/INA）、有源滤波与 LFCSP 工艺**：阅读 [references/precision-analog-inamp-layout.md](./references/precision-analog-inamp-layout.md)。
 - **学习平台与成长路径**：当用户询问去哪学画原理图/PCB 走线或需要学习路线时，阅读 [references/learning-platforms.md](./references/learning-platforms.md)。
@@ -31,7 +32,12 @@ description: >-
 - **载流查表、IPC-2221 安规间隙、嘉立创 2/4 层工艺边界、SMT PCBA 与投板输出**：阅读 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md)。
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
-- **工程计算与 DFM 自动化校核脚本**：使用 [scripts/pcb_calc.py](./scripts/pcb_calc.py)。
+- **结构化可机检规则库与自动化校验脚本**：
+  - 规则 Schema（含证据等级、来源追溯与量化门禁）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 多格式坐标级走线审查器（支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epro2` 与 `board.json`）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
+  - 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
+  - 自动化回归单元测试：[scripts/test_route_tools.py](./scripts/test_route_tools.py)；
+  - 工程计算与 DFM 自动化校核脚本：[scripts/pcb_calc.py](./scripts/pcb_calc.py)。
 
 ---
 
@@ -75,8 +81,12 @@ description: >-
 1. 铺设完整参考地平面，清理孤铜（死铜）；在高频区域、板边与地平面空白处补充 GND 缝合过孔（Stitching Vias）。
 2. 对焊盘与过孔合理添加泪滴（Teardrops）；核查片式小封装两侧热对称与热焊盘（Thermal Relief）防立碑。
 3. 整理丝印（位号清晰、不压焊盘、明确极性/1 脚/接口功能/板名版本号）。
-4. 重新灌铜（Refill Zones），执行完整 DRC 与网表一致性检查（Parity Check）。
-5. **阶段门禁**：DRC 0 Error、无未连飞线、无孤立铜皮、无丝印压焊盘。
+4. 重新灌铜（Refill Zones），执行完整 DRC、网表一致性检查（Parity Check）及**坐标级走线几何门禁**：
+   ```bash
+   python .agents/skills/schematic-pcb-design/scripts/route_auditor.py <board.epcb2|board.json|board.kicad_pcb> --compact
+   python .agents/skills/schematic-pcb-design/scripts/route_surgeon.py <board.epcb2|board.json|board.kicad_pcb> --min-clearance-mm 0.14
+   ```
+5. **阶段门禁**：DRC 0 Error、**`free_space_right_angles == 0` 且 `free_space_acute_foldbacks == 0`**（`route_auditor.py` 退出码 `0`）、无未连飞线、无孤立铜皮、无丝印压焊盘。
 
 ### 阶段 5：DFM 校验与生产文件交付（DFM & Manufacturing Signoff）
 1. 按 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md) 检查板厂能力上限与 SMT 工艺要求（Mark 点、工艺边、阻焊桥、最小孔径与焊环）。
@@ -95,7 +105,7 @@ description: >-
    - 高频或致错率高的问题 → 升级为 [schematic-pcb-design.md](../../rules/schematic-pcb-design.md) 硬红线或 [design-review-checklist.md](./resources/design-review-checklist.md) P0 项；
    - 领域细节与电路反例 → 补充到对应 `references/*.md`；
    - 可量化校核的约束 → 写入 [scripts/pcb_calc.py](./scripts/pcb_calc.py) 并补充 `self-test` 断言。
-4. **回归验证与同步**：运行 `python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py self-test` 与 Markdown 链接检查通过后，视用户确认同步推送至 `PCB-skill` 仓库。
+4. **回归验证与同步**：运行 `validate_rules.py`、`test_route_tools.py`、`pcb_calc.py self-test` 与 Markdown 链接检查全绿通过后，视用户确认同步推送至 `PCB-skill` 仓库。
 
 ---
 
