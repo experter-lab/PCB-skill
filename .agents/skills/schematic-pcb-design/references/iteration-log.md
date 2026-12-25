@@ -162,3 +162,22 @@
   5. **领域 1 可复现 CSV 实测库与出版级白底图集**：沉淀 `measurements/domain01_sources.csv`（17 份原件 SHA-256）、`domain01_nets.csv`（444 条网）、`domain01_turns_and_surgery.csv`（87 处真实试改）与 2 张高清白底中文字注矢量渲染图（`figures/domain01_corner_surgery.png`、`figures/domain01_routing_atlas.png`）。
 - **实板离线验证战绩**：在 `uCurrent_Gold`（自由直角 `5→0`）、`GeoMCU_INA333`（自由直角 `6→0`）、`benchpod_analog`（自由直角 `13→5`、碎折 `154→141`、锐角零回退 `7→7`）及 `AD8231_Redesign_4L`（自由直角 `9→5`、碎折 `109→97`，并成功拦截 `5` 处过密违例斜切）上完成实测闭环。
 - **迭代验证**：`validate_rules.py`、`test_route_tools.py`（9/9）、`pcb_calc.py self-test` 与全目录 Markdown 相对链接检查全绿通过。后续领域 2–8 全部沿用此 `v3.0` 实测+图集+可复现 CSV 标准推进。
+
+---
+
+### v3.1 — 2026-12-26 | 8 大领域 × 10 经典实板计划 — 领域 2（开关电源与电源完整性 SMPS & PI）10/10 全通关
+
+- **10 大实板母本（覆盖 SMPS 全拓扑 + 源码坐标实测）**：
+  - `2-01` TI `TPS54302EVM-716`（SOT-23-6 同步 Buck，`SW` 多孔下沉底层换 `<1.5 mm` 输入热环）
+  - `2-02` TI `LMQ61460EVM-400K`（车规 CISPR-25 HotRod™ 对称双 `CIN` 磁场抵消、L2 完整地贴屏蔽电感、EMI 滤波器上方清铜、L3 双地夹心采样）
+  - `2-03` TI `LMR23625CFPDRREVM`（2.1 MHz WSON-12、`NT1/NT2` Net-Tie 开尔文采样与 49.9 Ω 波特注入）
+  - `2-04` TI `TPS61291EVM-569`（同步 Boost 输出侧热环示范）
+  - `2-05` TI `TPS55288EVM-045`（36V/16A 4 开关升降压双热环、双 Snubber 焊位、10 mΩ 采样走 Inner2 全屏蔽）
+  - `2-06` TI `LM5180EVM-S05`（65V 1500V 隔离 PSR 反激、顶底全层无铜隔离带、紧贴变压器的 2 kV Y 电容、双环吸收）
+  - `2-07` TI `TPS546D24AEVM-2PH`（80A 8 层双相堆叠 POL、像素级 Room Copy、多层过孔农场与远端差分采样）
+  - `2-08` TI `TPS62913-IBB-EVM`（`<10 µVrms` 环内磁珠二次滤波反相升降压 + `EN/PG` 双管电平移位）
+  - `2-09` 3 套开源 KiCad Buck 源码实测（`TPS54308` 抓出高阻 `FB=17.45 mm` 反例 vs `MP1584EN` `FB=3.93 mm` 正例 vs `Phil's Lab STM32F4` `98.1% F.Cu`）
+  - `2-10` `SmartParking_6Slot_4L` 已投板 `TPS54302` 实板自审（抓出 `42` 处自由直角，净空验证自动斜切 `31` 处）+ PI 对照 `TPS7A8801/TPS7H3301`
+- **引擎修 Bug 与进化**：修复 `route_auditor.py` 解析 KiCad 5 无引号网络名 `(net 2 +3V3)` 缺陷；新增 3 条 SMPS 量化规则（`SMPS-LOOP-001`、`SMPS-FB-001`、`SMPS-FLYBACK-001`，规则总数升至 `18` 条）。
+- **可复现证据库与图集**：新增 `domain-02-smps-power-integrity-10cases.md`、`measurements/domain02_sources.csv`（14 份原件 SHA-256）、`domain02_nets.csv`（117 网）、`domain02_turns_and_surgery.csv`（36 处试改）与 2 张白底抗锯齿出版级图集（`figures/domain02_corner_surgery.png`、`figures/domain02_routing_atlas.png`）。
+- **迭代验证**：`validate_rules.py`（18 条）、`test_route_tools.py`、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 3：高速数字与差分串行总线（10 大经典实板）**。

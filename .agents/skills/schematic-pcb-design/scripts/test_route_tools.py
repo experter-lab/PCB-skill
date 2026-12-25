@@ -118,6 +118,12 @@ class TestRouteTools(unittest.TestCase):
         self.assertEqual(res["after_summary"]["short_jogs"], 0)
         self.assertEqual(res["after_summary"]["total_segments"], 2)
 
+    def test_rect_pad_clearance_and_nested_paren_net(self):
+        # Fine-pitch LQFP pad (0.3 x 1.6 mm) at (0,0), trace running parallel at x=0.5 mm (w=0.2 mm)
+        # Edge-to-edge gap = (0.5 - 0.15 - 0.10) = 0.25 mm (NOT negative!)
+        d = ra.seg_rect_dist(0.5, -1.0, 0.5, 1.0, 0.0, 0.0, 0.3, 1.6) - 0.1
+        self.assertAlmostEqual(d, 0.25, places=6)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

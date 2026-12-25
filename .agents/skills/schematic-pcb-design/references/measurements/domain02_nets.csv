@@ -1,0 +1,118 @@
+﻿case_id,board,net,class,pad_count,layers,seg_count,total_len_mm,arc_len_mm,vias,detour_ratio
+D2-09A,TPS54308_Buck_5V,Net-(C6-Pad2),OTHER,2,F.Cu,2,2.3921,0.0,0,1.0
+D2-09A,TPS54308_Buck_5V,Net-(R1-Pad2),OTHER,3,F.Cu,4,4.1527,0.0,0,
+D2-09A,TPS54308_Buck_5V,Net-(U1-BOOT),OTHER,2,F.Cu,1,2.09,0.0,0,1.0
+D2-09A,TPS54308_Buck_5V,Net-(U1-EN),OTHER,3,F.Cu,7,7.2307,0.0,0,
+D2-09A,TPS54308_Buck_5V,Net-(U1-FB),OTHER,4,F.Cu,10,17.4486,0.0,0,
+D2-09A,TPS54308_Buck_5V,Net-(U1-SW),OTHER,3,F.Cu,5,4.2015,0.0,0,
+D2-09A,TPS54308_Buck_5V,VOUT,POWER,5,F.Cu,5,9.1566,0.0,0,
+D2-09B,MP1584EN_Buck_Module,+3.3V,OTHER,5,B.Cu+F.Cu,14,36.9763,0.0,2,
+D2-09B,MP1584EN_Buck_Module,/MP1584EN Buck module/Feedback,OTHER,3,F.Cu,5,3.9319,0.0,0,
+D2-09B,MP1584EN_Buck_Module,/VIN,POWER,5,B.Cu+F.Cu,10,24.6377,0.0,2,
+D2-09B,MP1584EN_Buck_Module,Net-(C3-Pad2),OTHER,2,F.Cu,2,1.7207,0.0,0,
+D2-09B,MP1584EN_Buck_Module,Net-(D1-K),OTHER,4,F.Cu,6,14.593,0.0,0,
+D2-09B,MP1584EN_Buck_Module,Net-(U1-BST),OTHER,2,F.Cu,2,2.1277,0.0,0,1.0
+D2-09B,MP1584EN_Buck_Module,Net-(U1-COMP),OTHER,2,F.Cu,2,2.5215,0.0,0,1.0
+D2-09B,MP1584EN_Buck_Module,Net-(U1-EN),OTHER,3,F.Cu,3,4.2916,0.0,0,
+D2-09B,MP1584EN_Buck_Module,Net-(U1-FREQ),OTHER,2,F.Cu,2,2.4618,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,+12V,POWER,2,F.Cu,2,8.7175,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,+3.3VA,OTHER,4,F.Cu,7,5.4007,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,+3V3,POWER,25,F.Cu,45,52.6805,0.0,23,
+D2-09C,PhilLab_STM32F4_Buck,+5V,POWER,3,F.Cu,8,15.7673,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,BOOT0,OTHER,2,F.Cu,7,14.8388,0.0,0,1.204
+D2-09C,PhilLab_STM32F4_Buck,BUCK_BST,OTHER,2,F.Cu,2,2.1794,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,BUCK_EN,OTHER,3,F.Cu,2,4.0485,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,BUCK_FB,OTHER,3,F.Cu,3,3.8621,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,BUCK_IN,OTHER,4,F.Cu,7,8.7831,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,BUCK_SW,OTHER,4,F.Cu,5,9.6524,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,HSE_IN,OTHER,3,F.Cu,5,9.4747,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,HSE_OUT,OTHER,2,F.Cu,2,2.1786,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,I2C1_SCL,DIGITAL,3,F.Cu,5,16.3857,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,I2C1_SDA,DIGITAL,3,F.Cu,3,16.075,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,LED_STATUS,DIGITAL,2,F.Cu,2,2.3042,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,NRST,DIGITAL,2,B.Cu+F.Cu,7,28.4541,0.0,2,1.119
+D2-09C,PhilLab_STM32F4_Buck,Net-(C13-Pad1),OTHER,2,F.Cu,2,2.5321,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,Net-(C14-Pad1),OTHER,2,F.Cu,2,2.5541,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,Net-(C16-Pad1),OTHER,3,F.Cu,4,4.1262,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,Net-(D1-Pad1),OTHER,3,F.Cu,3,4.8036,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,Net-(D3-Pad1),OTHER,2,F.Cu,2,2.2104,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,Net-(D4-Pad1),OTHER,2,F.Cu,1,2.0,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,Net-(F1-Pad1),OTHER,2,F.Cu,1,2.625,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,Net-(J5-Pad6),OTHER,6,F.Cu,5,11.5828,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,Net-(R4-Pad2),OTHER,2,F.Cu,2,1.7552,0.0,0,
+D2-09C,PhilLab_STM32F4_Buck,Net-(R7-Pad1),OTHER,2,F.Cu,1,2.07,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,SWCLK,DIGITAL,2,F.Cu,3,18.1719,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,SWDIO,DIGITAL,2,F.Cu,7,23.0479,0.0,0,1.107
+D2-09C,PhilLab_STM32F4_Buck,SWO,OTHER,2,F.Cu,3,18.8885,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,USART3_RX,DIGITAL,2,F.Cu,3,13.7141,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,USART3_TX,DIGITAL,2,F.Cu,3,14.0247,0.0,0,1.0
+D2-09C,PhilLab_STM32F4_Buck,USB_CONN_D+,DIGITAL,2,F.Cu,5,5.1608,0.0,0,1.015
+D2-09C,PhilLab_STM32F4_Buck,USB_CONN_D-,DIGITAL,2,F.Cu,5,5.1608,0.0,0,1.015
+D2-09C,PhilLab_STM32F4_Buck,USB_D+,DIGITAL,2,F.Cu,6,22.8909,0.0,0,1.001
+D2-09C,PhilLab_STM32F4_Buck,USB_D-,DIGITAL,2,F.Cu,6,22.8909,0.0,0,1.027
+D2-10,SmartParking_6Slot_4L,$2N216,OTHER,2,Top Layer,5,3.0252,0.0,0,1.154
+D2-10,SmartParking_6Slot_4L,$3N43,OTHER,2,Top Layer,1,3.447,0.0,0,1.0
+D2-10,SmartParking_6Slot_4L,$3N47,OTHER,2,Top Layer,7,11.0994,0.0,0,2.131
+D2-10,SmartParking_6Slot_4L,$3N49,OTHER,3,Top Layer,5,10.8311,0.0,0,
+D2-10,SmartParking_6Slot_4L,$3N50,OTHER,2,Top Layer,3,2.9883,0.0,0,1.054
+D2-10,SmartParking_6Slot_4L,$3N73,OTHER,2,Bottom Layer+Top Layer,5,6.9563,0.0,2,2.872
+D2-10,SmartParking_6Slot_4L,$3N76,OTHER,2,Bottom Layer+Top Layer,5,6.7556,0.0,2,2.789
+D2-10,SmartParking_6Slot_4L,$3N83,OTHER,4,Top Layer,3,5.9429,0.0,0,
+D2-10,SmartParking_6Slot_4L,$3N84,OTHER,2,Top Layer,3,5.0868,0.0,0,1.06
+D2-10,SmartParking_6Slot_4L,$4N121,OTHER,2,Top Layer,2,5.4969,0.0,0,1.027
+D2-10,SmartParking_6Slot_4L,$4N123,OTHER,2,Top Layer,1,5.2479,0.0,0,0.996
+D2-10,SmartParking_6Slot_4L,$4N128,OTHER,2,Top Layer,2,5.4968,0.0,0,1.027
+D2-10,SmartParking_6Slot_4L,$4N130,OTHER,2,Top Layer,1,5.2479,0.0,0,0.996
+D2-10,SmartParking_6Slot_4L,$4N135,OTHER,2,Top Layer,2,5.4989,0.0,0,1.028
+D2-10,SmartParking_6Slot_4L,$4N137,OTHER,2,Top Layer,2,5.2989,0.0,0,1.006
+D2-10,SmartParking_6Slot_4L,$4N142,OTHER,2,Top Layer,2,5.4999,0.0,0,1.028
+D2-10,SmartParking_6Slot_4L,$4N144,OTHER,2,Top Layer,1,5.2479,0.0,0,0.996
+D2-10,SmartParking_6Slot_4L,$4N149,OTHER,2,Top Layer,2,5.4968,0.0,0,1.027
+D2-10,SmartParking_6Slot_4L,$4N151,OTHER,2,Top Layer,1,5.2479,0.0,0,0.996
+D2-10,SmartParking_6Slot_4L,$4N156,OTHER,2,Top Layer,2,5.4959,0.0,0,1.027
+D2-10,SmartParking_6Slot_4L,$4N158,OTHER,2,Top Layer,1,5.2479,0.0,0,0.996
+D2-10,SmartParking_6Slot_4L,$4N169,OTHER,5,Top Layer,14,17.0644,0.0,0,
+D2-10,SmartParking_6Slot_4L,$4N170,OTHER,2,Top Layer,3,7.3434,0.0,0,1.039
+D2-10,SmartParking_6Slot_4L,$4N171,OTHER,5,Top Layer,11,20.1689,0.0,0,
+D2-10,SmartParking_6Slot_4L,$4N172,OTHER,2,Top Layer,3,7.1096,0.0,0,1.024
+D2-10,SmartParking_6Slot_4L,$4N175,OTHER,2,Top Layer,14,19.4262,0.0,0,3.001
+D2-10,SmartParking_6Slot_4L,$4N189,OTHER,2,Top Layer,5,3.0596,0.0,0,1.167
+D2-10,SmartParking_6Slot_4L,$4N191,OTHER,2,Top Layer,5,3.0603,0.0,0,1.167
+D2-10,SmartParking_6Slot_4L,$4N195,OTHER,3,Bottom Layer+Top Layer,7,19.3751,0.0,2,
+D2-10,SmartParking_6Slot_4L,$4N196,OTHER,3,Top Layer,4,5.227,0.0,0,
+D2-10,SmartParking_6Slot_4L,BOOT0,OTHER,3,Bottom Layer+Top Layer,7,14.8289,0.0,1,
+D2-10,SmartParking_6Slot_4L,BOOT1,OTHER,2,Top Layer,9,10.7458,0.0,0,1.288
+D2-10,SmartParking_6Slot_4L,BUZZER_EN,OTHER,2,Bottom Layer+Top Layer,9,33.4191,0.0,2,1.407
+D2-10,SmartParking_6Slot_4L,KEY1,OTHER,5,Bottom Layer+Top Layer,22,55.7112,0.0,4,
+D2-10,SmartParking_6Slot_4L,KEY2,OTHER,5,Bottom Layer+Top Layer,22,42.8015,0.0,2,
+D2-10,SmartParking_6Slot_4L,LED_GREEN,DIGITAL,3,Bottom Layer+Top Layer,20,41.8138,0.0,2,
+D2-10,SmartParking_6Slot_4L,LED_RED,DIGITAL,3,Bottom Layer+Top Layer,14,48.3781,0.0,2,
+D2-10,SmartParking_6Slot_4L,LED_SYS,DIGITAL,2,Bottom Layer+Top Layer,9,17.3338,0.0,2,1.347
+D2-10,SmartParking_6Slot_4L,NRST,DIGITAL,6,Bottom Layer+Top Layer,33,74.6579,0.0,7,
+D2-10,SmartParking_6Slot_4L,OLED_SCL,DIGITAL,3,Bottom Layer+Top Layer,9,35.6038,0.0,2,
+D2-10,SmartParking_6Slot_4L,OLED_SDA,DIGITAL,3,Bottom Layer+Top Layer,10,34.1654,0.0,2,
+D2-10,SmartParking_6Slot_4L,OSC_IN,OTHER,3,Top Layer,6,8.4616,0.0,0,
+D2-10,SmartParking_6Slot_4L,OSC_OUT,OTHER,3,Top Layer,10,11.281,0.0,0,
+D2-10,SmartParking_6Slot_4L,PWR_3V3,POWER,32,Bottom Layer+Top Layer,68,95.7519,0.0,21,
+D2-10,SmartParking_6Slot_4L,PWR_3V3_A,POWER,4,Top Layer,13,14.056,0.0,0,
+D2-10,SmartParking_6Slot_4L,PWR_5V,POWER,19,Bottom Layer+Top Layer,41,111.2415,0.0,7,
+D2-10,SmartParking_6Slot_4L,RS485_DE,OTHER,4,Bottom Layer+Top Layer,15,23.4971,0.0,2,
+D2-10,SmartParking_6Slot_4L,RS485_RX,DIGITAL,2,Bottom Layer+Top Layer,5,25.3032,0.0,2,1.883
+D2-10,SmartParking_6Slot_4L,RS485_TX,DIGITAL,2,Bottom Layer+Top Layer,10,14.4884,0.0,2,1.32
+D2-10,SmartParking_6Slot_4L,SWCLK,DIGITAL,2,Top Layer,9,53.3284,0.0,0,1.353
+D2-10,SmartParking_6Slot_4L,SWDIO,DIGITAL,2,Top Layer,9,57.621,0.0,0,1.39
+D2-10,SmartParking_6Slot_4L,UART1_RX,DIGITAL,2,Bottom Layer+Top Layer,6,41.1453,0.0,1,1.208
+D2-10,SmartParking_6Slot_4L,UART1_TX,DIGITAL,2,Bottom Layer+Top Layer,6,42.3444,0.0,1,1.189
+D2-10,SmartParking_6Slot_4L,US1_ECHO,ANALOG,3,Bottom Layer+Top Layer,10,53.9893,0.0,2,
+D2-10,SmartParking_6Slot_4L,US1_TRIG,OTHER,2,Bottom Layer+Top Layer,7,58.9122,0.0,2,1.233
+D2-10,SmartParking_6Slot_4L,US2_ECHO,ANALOG,3,Bottom Layer+Top Layer,12,47.0691,0.0,2,
+D2-10,SmartParking_6Slot_4L,US2_TRIG,OTHER,2,Top Layer,5,45.1121,0.0,0,1.327
+D2-10,SmartParking_6Slot_4L,US3_ECHO,ANALOG,3,Bottom Layer+Top Layer,6,24.7507,0.0,2,
+D2-10,SmartParking_6Slot_4L,US3_TRIG,OTHER,2,Bottom Layer+Top Layer,9,34.484,0.0,4,1.383
+D2-10,SmartParking_6Slot_4L,US4_ECHO,ANALOG,3,Bottom Layer+Top Layer,8,41.6112,0.0,2,
+D2-10,SmartParking_6Slot_4L,US4_TRIG,OTHER,2,Bottom Layer+Top Layer,5,21.9,0.0,2,1.054
+D2-10,SmartParking_6Slot_4L,US5_ECHO,ANALOG,3,Bottom Layer+Top Layer,11,47.6185,0.0,2,
+D2-10,SmartParking_6Slot_4L,US5_TRIG,OTHER,2,Bottom Layer+Top Layer,5,35.406,0.0,2,1.336
+D2-10,SmartParking_6Slot_4L,US6_ECHO,ANALOG,3,Bottom Layer+Top Layer,10,65.9756,0.0,2,
+D2-10,SmartParking_6Slot_4L,US6_TRIG,OTHER,2,Bottom Layer+Top Layer,9,49.4161,0.0,2,1.308
+D2-10,SmartParking_6Slot_4L,VIN_12V,POWER,8,Top Layer,32,59.5714,0.0,0,

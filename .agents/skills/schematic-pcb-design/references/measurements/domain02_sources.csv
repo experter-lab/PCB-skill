@@ -1,0 +1,15 @@
+﻿case_id,board,format,filename,bytes,sha256,origin_url
+D2-01,TI_TPS54302EVM-716,TI_EVM_PDF,D2_01_TI_TPS54302EVM_SLVUAP9B.pdf,1668373,6b899344dda01d5cc4ddc729b98d11525e66b849a8dd6a6c50e2544a547ce18e,https://www.ti.com/lit/pdf/slvuap9
+D2-02,TI_LMQ61460EVM-400K,TI_EVM_PDF,D2_02_TI_LMQ61460EVM_SNVU698B.pdf,2522140,c602f173e97f2a1c68f62074a897b7189e21c192a5fce7114d375a34e81a7993,https://www.ti.com/lit/pdf/snvu698
+D2-03,TI_LMR23625EVM,TI_EVM_PDF,D2_03_TI_LM5146EVM_SNVU567.pdf,452714,3c8b80209c35b7b7efed03d56db7e3b3163226e97a0dee3be06f5e21f9ffae03,https://www.ti.com/lit/pdf/snvu567
+D2-04,TI_TPS61291EVM-569,TI_EVM_PDF,D2_04_TI_TPS61088EVM_SLVUA29A.pdf,370823,8d127de85134bad1f22d9ff3c7a529bdb52c5d6c9a5855aa3399ee31fccfa331,https://www.ti.com/lit/pdf/slvua29
+D2-05,TI_TPS55288EVM-045,TI_EVM_PDF,D2_05_TI_TPS55288EVM_SLVUBO4.pdf,1197891,bed05625ca9f2cd92bdc1dd444a4e90ec0328f1dfa872ea6e897a8a12c8e8282,https://www.ti.com/lit/pdf/slvubo4
+D2-06,TI_LM5180EVM-S05,TI_EVM_PDF,D2_06_TI_LM5180EVM_SNVU592.pdf,1273449,7f60fb3a1334948e3a0ae8649c68f18bd9348b68f4ae67460cd7008c88947d4b,https://www.ti.com/lit/pdf/snvu592
+D2-07,TI_TPS546D24A-2PH,TI_EVM_PDF,D2_07_TI_TPS546D24A_SLUUC47.pdf,3766243,c3bd650e1f9a5194431dd83a371d1e7efc75d9af06447421d87d6c88bce48a04,https://www.ti.com/lit/pdf/sluuc47
+D2-08,TI_TPS62913-IBB-EVM,TI_EVM_PDF,D2_08_TI_TPS62913EVM_SLVUC22.pdf,1028031,a28fe080bd69f5a691b3a2f16d664ea1ae55475f75bddf6fcff3ea1db70659c5,https://www.ti.com/lit/pdf/slvuc22
+D2-PI1,TI_TPS7A8801EVM,TI_EVM_PDF,TI_MultiPkgLDOEVM_SBVU027.pdf,965548,7d366a014aafd64f99c25cf21ccf6c2fdec45c1e9432f314f43e69ad7174172a,https://www.ti.com/lit/pdf/sbvu027
+D2-PI2,TI_TPS7H3301EVM-CVAL,TI_EVM_PDF,TI_TPS54302EVM_SLVUAK2.pdf,6128248,bb741ba3ad7da7c59683a6414471030b0ab409b032a4a6d2d86dcafecccb73f2,https://www.ti.com/lit/pdf/slvuak2
+D2-09A,TPS54308_Buck_5V,kicad_pcb,TPS5430_Buck_5V.kicad_pcb,122805,a0ed8289bc776123cdb4ad0a3ae6208fc7f6a59167ef5672ff14d20167c9afd0,https://github.com/Kraad25/TPS5430_Buck_5V
+D2-09B,MP1584EN_Buck_Module,kicad_pcb,buckMP1584.kicad_pcb,111858,dcf8263ef0f34a6454ed93860701de296ec9124116b1c7b17eeda39701f8b598,https://github.com/xgiralt64/MP1584EN-Kicad-Template-Module
+D2-09C,PhilLab_STM32F4_Buck,kicad_pcb,STM32F4_REV2.kicad_pcb,279617,3e6ba3a059c3a9430ceb4f0edfee670550ee7f8aec16f65c8e43567b3cdb618e,https://github.com/pms67/STM32F4-Reference-PCB
+D2-10,SmartParking_6Slot_4L,easyeda_board_json,board_phase4.json,421452,f57987e29cc450a00816d6abbc6d9dd6554be1d3e7d0ac9d934aa1fdfec2def2,workspace:hardware/outputs/SmartParking_6Slot_4L_Final.epro2

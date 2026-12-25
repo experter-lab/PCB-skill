@@ -22,7 +22,8 @@ description: >-
 
 仅在当前任务涉及对应领域时读取对应参考文档，避免冗余上下文：
 
-- **领域 1（精密模拟 10/10 经典实板专著）**：查阅 10 块原厂/开源精密模拟实板拆解与 5 条统计铁律，阅读 [references/domain-01-precision-analog-10cases.md](./references/domain-01-precision-analog-10cases.md)。
+- **领域 1（精密模拟 10/10 经典实板专著）**：查阅 10 块原厂/开源精密模拟实板拆解、微观走线实测与前后试改图集，阅读 [references/domain-01-precision-analog-10cases.md](./references/domain-01-precision-analog-10cases.md)。
+- **领域 2（开关电源与电源完整性 10/10 经典实板专著）**：查阅 Buck / HotRod / Boost / 4 开关升降压 / 隔离反激 / 80A 双相 / 磁珠滤波超低纹波 10 大实板四维拆解与图集，阅读 [references/domain-02-smps-power-integrity-10cases.md](./references/domain-02-smps-power-integrity-10cases.md)。
 - **真实大师板与官方 EVM 视觉拆解图鉴（跨领域母本总览）**：需要对比原厂实板铜皮、过孔阵、外层留白与识别反例时，阅读 [references/reference-board-teardowns.md](./references/reference-board-teardowns.md)。
 - **工程级布局与走线几何范式图谱（Layout Patterns Cookbook）**：动手布局和走线前，按模块直接查表套用经实板验证的 8 大几何配方，阅读 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md)。
 - **高精度模拟、仪表放大器（AD8231/INA）、有源滤波与 LFCSP 工艺**：阅读 [references/precision-analog-inamp-layout.md](./references/precision-analog-inamp-layout.md)。

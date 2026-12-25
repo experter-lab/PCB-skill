@@ -1,6 +1,6 @@
 {
-  "schema_version": "3.0.0",
-  "skill_version": "v3.0",
+  "schema_version": "3.1.0",
+  "skill_version": "v3.1",
   "updated_at": "2026-12-26",
   "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, and JLCPCB DFM/PCBA signoff.",
   "source_priority": [
@@ -248,6 +248,54 @@
       },
       "check_entrypoint": "scripts/pcb_calc.py mounting-hole",
       "rationale": "Prevents screw washer shorts, connector collision, unreadable overlapping silkscreen, and unmeasurable prototype boards."
+    },
+    {
+      "id": "SMPS-LOOP-001",
+      "domain": "domain02_smps_pi",
+      "title": "Topology-specific Hot Loop capacitor placement and L2 solid GND under shielded inductor",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_TPS54302_SLVUAP9B", "TI_LMQ61460_SNVU698B", "TI_TPS61291_SLVUA29", "TI_TPS55288_SLVUBO4"],
+      "quantitative_gate": {
+        "buck_hot_loop_side": "input_CIN_to_VIN_PGND",
+        "boost_hot_loop_side": "output_COUT_to_VOUT_PGND",
+        "buck_boost_hot_loop_side": "both_input_and_output",
+        "hf_bypass_cap_max_dist_mm": 2.0,
+        "solid_l2_gnd_under_shielded_inductor": true
+      },
+      "rationale": "Buck pulsating di/dt sits at input CIN, Boost at output COUT, 4-switch Buck-Boost at both; keeping unbroken L2 GND under shielded inductors suppresses radiated EMI via image currents."
+    },
+    {
+      "id": "SMPS-FB-001",
+      "domain": "domain02_smps_pi",
+      "title": "High-Z FB divider adjacent to IC (< 5 mm), long Kelvin sense on low-Z VOUT + 49.9 Ohm Bode resistor",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["TI_TPS54302_SLVUAP9B", "TI_LMR23625_SNVU567", "MP1584EN_Buck", "TPS54308_AntiPattern"],
+      "quantitative_gate": {
+        "fb_node_max_len_mm": 5.0,
+        "bode_injection_resistor_ohm": 49.9,
+        "agnd_pgnd_single_point_net_tie": true
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Placing FB divider near VOUT stretches high-Z FB trace to 17+ mm (antenna); divider must hug FB pin while low-Z VOUT sense returns from output cap/terminal on a shielded inner layer or quiet edge."
+    },
+    {
+      "id": "SMPS-FLYBACK-001",
+      "domain": "domain02_smps_pi",
+      "title": "Isolated Flyback copper-free moat under transformer + adjacent Y-cap + clamp/snubber",
+      "severity": "P0_BLOCK",
+      "status": "conditional",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_LM5180_SNVU592D", "TI_TPS62913_SLVUC22"],
+      "quantitative_gate": {
+        "copper_under_isolation_moat": false,
+        "y_cap_adjacent_to_transformer": true,
+        "emi_filter_opposing_layer_cleared": true
+      },
+      "rationale": "Full-layer copper removal under the isolation transformer preserves HV creepage; placing the Y-cap directly beside the transformer closes the CM current loop for CISPR-25 compliance."
     }
   ]
 }

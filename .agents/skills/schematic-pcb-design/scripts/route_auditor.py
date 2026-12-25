@@ -123,14 +123,37 @@ def octilinear_baseline(dx: float, dy: float) -> float:
     return max(a, b) + (math.sqrt(2.0) - 1.0) * min(a, b)
 
 
+def pt_rect_dist(px: float, py: float, rx: float, ry: float, rw: float, rh: float) -> float:
+    dx = max(0.0, abs(px - rx) - 0.5 * rw)
+    dy = max(0.0, abs(py - ry) - 0.5 * rh)
+    return math.hypot(dx, dy)
+
+
+def seg_rect_dist(x1: float, y1: float, x2: float, y2: float, rx: float, ry: float, rw: float, rh: float) -> float:
+    """Exact minimum Euclidean distance from segment (x1,y1)-(x2,y2) to axis-aligned rectangle centered at (rx,ry)."""
+    xlo, xhi = rx - 0.5 * rw, rx + 0.5 * rw
+    ylo, yhi = ry - 0.5 * rh, ry + 0.5 * rh
+    # If either endpoint is inside or segment crosses any of the 4 rectangle edges -> distance 0
+    if (xlo <= x1 <= xhi and ylo <= y1 <= yhi) or (xlo <= x2 <= xhi and ylo <= y2 <= yhi):
+        return 0.0
+    edges = (
+        (xlo, ylo, xhi, ylo),
+        (xhi, ylo, xhi, yhi),
+        (xhi, yhi, xlo, yhi),
+        (xlo, yhi, xlo, ylo),
+    )
+    return min(seg_seg_dist(x1, y1, x2, y2, ex1, ey1, ex2, ey2) for ex1, ey1, ex2, ey2 in edges)
+
+
 def load_kicad(path: str) -> dict:
     txt = open(path, encoding="utf-8", errors="ignore").read()
     nets = {}
-    for m in re.finditer(r'\(net\s+(\d+)\s+"([^"]*)"\)', txt):
-        nets[int(m.group(1))] = m.group(2).strip()
-    if not nets:
-        for m in re.finditer(r'\(net\s+(\d+)\s+([^\s\)]+)\)', txt):
-            nets[int(m.group(1))] = m.group(2).strip('"')
+    # Support quoted KiCad 6-9 (net 2 "Net-(D1-Pad1)") AND unquoted KiCad 5 (net 2 +3V3)
+    for m in re.finditer(r'\(net\s+(\d+)\s+(?:"([^"]*)"|([^\s\)]+))\)', txt):
+        nid = int(m.group(1))
+        name = (m.group(2) if m.group(2) is not None else m.group(3)).strip()
+        if nid not in nets or (not nets[nid] and name):
+            nets[nid] = name
 
     def resolve_net(tok):
         tok = tok.strip().strip('"')
@@ -218,12 +241,12 @@ def load_kicad(path: str) -> dict:
             wx = fx + px * ca - py * sa
             wy = fy + px * sa + py * ca
             sub = blk[pm.end():pm.end() + 260]
-            mn = re.search(r'\(net\s+(\d+)\s+"?([^"\)]*)"?\)', sub)
-            nname = mn.group(2).strip() if mn else ""
-            if not nname:
+            mn = re.search(r'\(net\s+(\d+)\s+(?:"([^"]*)"|([^\s\)]+))\)', sub)
+            if mn:
+                nname = (mn.group(2) if mn.group(2) is not None else mn.group(3)).strip()
+            else:
                 mn2 = re.search(r'\(net\s+"([^"]*)"\)', sub)
-                if mn2:
-                    nname = mn2.group(1).strip()
+                nname = mn2.group(1).strip() if mn2 else ""
             ml = re.search(r'\(layers\s+([^\)]+)\)', sub)
             ly_txt = ml.group(1) if ml else ""
             layer = "ALL" if ("*.Cu" in ly_txt or ptype == "thru_hole") else ("B.Cu" if "B.Cu" in ly_txt and "F.Cu" not in ly_txt else "F.Cu")
@@ -295,6 +318,10 @@ def load_board_json(path: str) -> dict:
     for p in bj.get("pads", []):
         ptype = str(p.get("pad_type", "SMD")).upper()
         layer = "ALL" if ptype != "SMD" else lname(p.get("layer_id", 1))
+        pw, ph = float(p.get("width_mm", 0.8)), float(p.get("height_mm", 0.8))
+        ang = int(round(float(p.get("angle_deg", 0.0)))) % 180
+        if 45 < ang < 135:
+            pw, ph = ph, pw
         pads.append(
             {
                 "ref": str(p.get("designator", "?")),
@@ -304,8 +331,8 @@ def load_board_json(path: str) -> dict:
                 "type": "SMD" if ptype == "SMD" else "THT",
                 "x": float(p["x_mm"]),
                 "y": float(p["y_mm"]),
-                "w": float(p.get("width_mm", 0.8)),
-                "h": float(p.get("height_mm", 0.8)),
+                "w": pw,
+                "h": ph,
             }
         )
     zones = []
@@ -456,8 +483,7 @@ def min_edge_clearance(seg: dict, all_segs: list, all_pads: list, all_vias: list
             continue
         if not (minx <= p["x"] <= maxx and miny <= p["y"] <= maxy):
             continue
-        pr = 0.5 * max(p["w"], p["h"])
-        d = pt_seg_dist(p["x"], p["y"], x1, y1, x2, y2) - 0.5 * w - pr
+        d = seg_rect_dist(x1, y1, x2, y2, p["x"], p["y"], p["w"], p["h"]) - 0.5 * w
         if d < best:
             best = d
             nearest_net = f"PAD:{p['ref']}.{p['pad']}({p['net']})"
