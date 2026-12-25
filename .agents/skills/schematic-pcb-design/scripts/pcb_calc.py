@@ -6,6 +6,8 @@ Provides:
 - via: Redundant parallel via count recommendation for current capacity
 - via-pitch: Minimum legal center-to-center via pitch & L18 <=1.0mm return-via window
 - clearance: IPC-2221 Table 6-1 minimum electrical spacing lookup
+- ref-cmrr: Instrumentation amplifier REF pin impedance & CMRR degradation check (ADI <1 ohm)
+- mounting-hole: ISO 7089 screw-head/washer keepout diameter check (M2/M2.5/M3/M4)
 - dfm-check: JLCPCB 2-layer / 4-layer manufacturing capability & free-tier board size check
 - drc-template: Ready-to-use DRC rule baseline (Markdown / JSON)
 - self-test: Built-in verification suite
@@ -261,6 +263,89 @@ def calc_via_pitch(
     }
 
 
+# ISO 7089 standard mounting hole & washer keepout specs: (drill_mm, head_mm, washer_od_mm, rec_keepout_mm)
+MOUNTING_HOLE_SPECS = {
+    "M2": (2.2, 4.0, 5.0, 6.0),
+    "M2.5": (2.7, 4.8, 6.0, 7.0),
+    "M3": (3.2, 6.0, 7.0, 8.0),
+    "M4": (4.3, 7.6, 9.0, 10.0),
+}
+
+
+def calc_ref_cmrr(
+    r_series_ohm: float = 0.0,
+    trace_length_mm: float = 0.0,
+    trace_width_mm: float = 0.254,
+    copper_oz: float = 1.0,
+    r_internal_ohm: float = 14000.0,
+    channels_shared: int = 1,
+) -> dict[str, Any]:
+    """Calculate In-Amp REF pin source impedance (external R + copper trace) & CMRR degradation (ADI < 1 ohm rule)."""
+    if r_series_ohm < 0 or trace_length_mm < 0 or trace_width_mm <= 0 or r_internal_ohm <= 0:
+        raise ValueError("invalid resistance or trace geometry")
+    # Copper resistivity ~1.724e-8 ohm*m = 0.01724 ohm*mm^2/m -> per mm: 0.01724e-3 ohm*mm
+    t_mm = copper_oz * 0.035
+    r_trace_ohm = (1.724e-5 * trace_length_mm) / (trace_width_mm * t_mm) if trace_length_mm > 0 else 0.0
+    r_total_ohm = r_series_ohm + r_trace_ohm
+    # Effective mismatch on internal subtractor resistor string: CMRR_limit ~= 20*log10(R_int / R_total)
+    cmrr_limit_db = 20.0 * math.log10(r_internal_ohm / r_total_ohm) if r_total_ohm > 1e-6 else 140.0
+    status = "PASS" if r_total_ohm < 1.0 else ("WARN" if r_total_ohm <= 2.0 else "FAIL")
+    advisories: list[str] = []
+    if r_total_ohm >= 1.0:
+        advisories.append(
+            f"REF 源阻抗 {r_total_ohm:.3f} Ω 超过 ADI 推荐上限 (< 1.0 Ω)，仪表放大器 CMRR 上限被拉低至约 {cmrr_limit_db:.1f} dB！"
+        )
+    if r_series_ohm >= 1.0:
+        advisories.append(
+            "严禁在缓冲运放反馈环外直接串联隔离电阻驱动 REF！驱动容性负载时须改用环内双反馈补偿（In-the-Loop Dual Feedback）。"
+        )
+    if channels_shared > 1 and r_total_ohm > 0.2:
+        advisories.append(
+            f"{channels_shared} 个通道共享同一 REF 阻抗路径（{r_total_ohm:.2f} Ω），会引发通道间串扰，须改为宽线星形拓扑或每通道独立缓冲。"
+        )
+    return {
+        "r_series_ohm": round(r_series_ohm, 4),
+        "r_trace_ohm": round(r_trace_ohm, 4),
+        "r_total_ref_ohm": round(r_total_ohm, 4),
+        "adi_limit_ohm": 1.0,
+        "r_internal_ohm": r_internal_ohm,
+        "cmrr_ceiling_dB": round(cmrr_limit_db, 1),
+        "channels_shared": channels_shared,
+        "status": status,
+        "advisories": advisories,
+    }
+
+
+def calc_mounting_hole(size: str = "M3", actual_keepout_diameter_mm: float | None = None) -> dict[str, Any]:
+    key = size.upper()
+    if key not in MOUNTING_HOLE_SPECS:
+        raise ValueError(f"size must be one of {list(MOUNTING_HOLE_SPECS.keys())}")
+    drill, head, washer, rec_ko = MOUNTING_HOLE_SPECS[key]
+    status = "INFO"
+    detail = f"按 ISO 7089 {key} 垫片外径 {washer:.1f} mm，建议铜皮/器件禁布圆直径 >= {rec_ko:.1f} mm（半径 >= {rec_ko/2:.2f} mm）。"
+    if actual_keepout_diameter_mm is not None:
+        if actual_keepout_diameter_mm < washer - 1e-6:
+            status = "FAIL"
+            detail = f"实测禁布直径 {actual_keepout_diameter_mm:.2f} mm 小于 ISO 7089 垫片外径 {washer:.1f} mm，锁螺丝会压伤阻焊/导致短路！"
+        elif actual_keepout_diameter_mm < rec_ko - 1e-6:
+            status = "WARN"
+            detail = f"实测禁布直径 {actual_keepout_diameter_mm:.2f} mm 略大于垫片（{washer:.1f} mm）但小于推荐裕量 {rec_ko:.1f} mm。"
+        else:
+            status = "PASS"
+            detail = f"实测禁布直径 {actual_keepout_diameter_mm:.2f} mm 满足 >= {rec_ko:.1f} mm 安全要求。"
+    return {
+        "screw_size": key,
+        "drill_mm": drill,
+        "screw_head_mm": head,
+        "iso7089_washer_od_mm": washer,
+        "recommended_keepout_diameter_mm": rec_ko,
+        "recommended_keepout_radius_mm": round(rec_ko / 2.0, 2),
+        "actual_keepout_diameter_mm": actual_keepout_diameter_mm,
+        "status": status,
+        "detail": detail,
+    }
+
+
 def check_dfm(
     layers: int,
     tier: str,
@@ -368,7 +453,7 @@ def build_drc_template(layers: int, tier: str) -> dict[str, Any]:
         "stackup": (
             "L1(Top Signal/Power) / L2(Bottom Solid GND)"
             if layers == 2
-            else "L1(Top Signal) / L2(Inner Solid GND) / L3(Inner PWR/Signal) / L4(Bottom Signal)"
+            else "L1(Sig+PWR) / L2(Solid GND) / L3(Solid GND) / L4(Sig+PWR) [优先 JLC04161H-3313；精密模拟/混合信号首选]"
         ),
         "copper_weight": "外层 1 oz (35 um)" if layers == 2 else "外层 1 oz (35 um) / 内层 0.5 oz (17.5 um)",
         "rules": {
@@ -464,7 +549,19 @@ def run_self_test() -> int:
     vp = calc_via_pitch(0.30, 0.60, 6.0, 0.254, 1.00)
     assert vp["l18_window_feasible"] is True and 0.75 <= vp["min_legal_diff_net_pitch_mm"] <= 0.76, f"Unexpected via pitch: {vp}"
 
-    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, and 2L/4L JLCPCB DFM checks all verified.")
+    # 8. In-Amp REF pin impedance & CMRR degradation check (AD8231 R_int=14k, R34=100 ohm -> FAIL, ~42.9 dB!)
+    ref_bad = calc_ref_cmrr(r_series_ohm=100.0, trace_length_mm=90.0, trace_width_mm=0.26, copper_oz=1.0, r_internal_ohm=14000.0, channels_shared=3)
+    assert ref_bad["status"] == "FAIL" and 42.5 <= ref_bad["cmrr_ceiling_dB"] <= 43.2, f"Unexpected ref_bad: {ref_bad}"
+    ref_ok = calc_ref_cmrr(r_series_ohm=0.0, trace_length_mm=50.0, trace_width_mm=0.50, copper_oz=1.0, r_internal_ohm=14000.0, channels_shared=1)
+    assert ref_ok["status"] == "PASS" and ref_ok["r_total_ref_ohm"] < 0.1, f"Unexpected ref_ok: {ref_ok}"
+
+    # 9. ISO 7089 M3 mounting hole keepout check (6.2mm < 7.0mm washer -> FAIL; 8.0mm -> PASS)
+    mh_fail = calc_mounting_hole("M3", actual_keepout_diameter_mm=6.2)
+    assert mh_fail["status"] == "FAIL", f"Expected M3 6.2mm FAIL: {mh_fail}"
+    mh_pass = calc_mounting_hole("M3", actual_keepout_diameter_mm=8.0)
+    assert mh_pass["status"] == "PASS", f"Expected M3 8.0mm PASS: {mh_pass}"
+
+    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, and 2L/4L JLCPCB DFM checks all verified.")
     return 0
 
 
@@ -499,6 +596,20 @@ def main(argv: list[str] | None = None) -> int:
     p_clr.add_argument("--voltage", type=float, required=True, help="Voltage difference between adjacent nets (V)")
     p_clr.add_argument("--ac-rms", action="store_true", help="Treat input voltage as AC RMS (converts to peak * sqrt(2))")
     p_clr.add_argument("--json", action="store_true")
+
+    p_ref = sub.add_parser("ref-cmrr", help="Calculate In-Amp REF pin impedance & CMRR degradation (ADI < 1 ohm)")
+    p_ref.add_argument("--r-series-ohm", type=float, default=0.0, help="External series resistance on REF (ohms)")
+    p_ref.add_argument("--trace-length-mm", type=float, default=0.0, help="PCB trace length to REF pin (mm)")
+    p_ref.add_argument("--trace-width-mm", type=float, default=0.254, help="PCB trace width (mm)")
+    p_ref.add_argument("--copper-oz", type=float, default=1.0)
+    p_ref.add_argument("--r-internal-ohm", type=float, default=14000.0, help="In-Amp internal REF string resistance (AD8231=14000)")
+    p_ref.add_argument("--channels-shared", type=int, default=1)
+    p_ref.add_argument("--json", action="store_true")
+
+    p_mh = sub.add_parser("mounting-hole", help="Check ISO 7089 mounting hole washer keepout diameter")
+    p_mh.add_argument("--size", choices=list(MOUNTING_HOLE_SPECS.keys()), default="M3")
+    p_mh.add_argument("--actual-keepout-mm", type=float, default=None)
+    p_mh.add_argument("--json", action="store_true")
 
     p_dfm = sub.add_parser("dfm-check", help="Validate design rules against JLCPCB capabilities")
     p_dfm.add_argument("--layers", type=int, choices=[2, 4], required=True)
@@ -538,6 +649,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "clearance":
         _print_result(calc_clearance(args.voltage, args.ac_rms), args.json)
         return 0
+    if args.command == "ref-cmrr":
+        res = calc_ref_cmrr(args.r_series_ohm, args.trace_length_mm, args.trace_width_mm, args.copper_oz, args.r_internal_ohm, args.channels_shared)
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
+    if args.command == "mounting-hole":
+        res = calc_mounting_hole(args.size, args.actual_keepout_mm)
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
     if args.command == "dfm-check":
         res = check_dfm(
             args.layers,

@@ -22,6 +22,7 @@ description: >-
 
 仅在当前任务涉及对应领域时读取对应参考文档，避免冗余上下文：
 
+- **高精度模拟、仪表放大器（AD8231/INA）、有源滤波与 LFCSP 工艺**：阅读 [references/precision-analog-inamp-layout.md](./references/precision-analog-inamp-layout.md)。
 - **学习平台与成长路径**：当用户询问去哪学画原理图/PCB 走线或需要学习路线时，阅读 [references/learning-platforms.md](./references/learning-platforms.md)。
 - **原理图绘制、器件选型、STM32/MCU 最小系统与 ERC**：阅读 [references/schematic-standards.md](./references/schematic-standards.md)。
 - **PCB 布局分区、2/4 层叠层、DC-DC/LDO/去耦、晶振、差分与总线走线**：阅读 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)。

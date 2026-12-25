@@ -67,3 +67,23 @@
   - 签核表更新（`resources/design-review-checklist.md`）：新增二端阻容异网与极性渲染核对（P0）、DRC 叶子归零与零穿器件/零死端（P0）、`L18` 伴随地孔覆盖率（P1）及 Gerber 交付一致性校验（P0）。
   - 脚本更新（`scripts/pcb_calc.py`）：新增 `via-pitch` 子命令（核算 `L18 <= 1.0 mm` 伴随回流过孔最小合法中心距与安全窗口），为 `dfm-check` 增加板框尺寸免费档（`<= 100×100 mm`）自动核验，并扩展 `self-test` 覆盖 4 层免费档与 `via-pitch` 断言。
 - **迭代验证**：已对本板 4 层参数执行 `pcb_calc.py dfm-check`（`PASS`）、`via-pitch` 与 `self-test`（全绿通过），且待回板焊接上电后补充实测纹波、温升与 RS-485/超声波实机数据（计划 `v1.2`）。
+
+---
+
+### v2.0 — 2026-12-25 | 大师级深度学习与 `AD8231_Redesign_4L` 深度自审升级（突破“0 DRC 即合格”初级局限）
+
+- **板卡与载体**：`AD8231_Redesign_4L`（4 层 3 通道二级可编程仪表放大与 Sallen-Key 滤波板，`96.0 × 64.0 mm`，128 颗器件 / 85 网络，虽通过官方严格 DRC `totalCount=0` 与 `gerber_gate=True`，但在大师级标准深度审板下暴露出 10 项系统性差距）。
+- **深度学习权威来源**：Analog Devices（`AD8231` 官方手册、`AN-772`、`MT-031`、`MT-070`、`MT-101`）、Texas Instruments（`SLOA089`、`TPS7A20`/`REF3025`/`OPA365` 手册、环内双反馈容性补偿）、Rick Hartley（1.6 mm 4 层 `S-G-G-S` vs `S-G-P-S` 电磁场回流）、Eric Bogatin（信号层盲目铺铜误区与去耦安装电感）、Henry Ott（*EMC Engineering* 统一地平面分区与机壳孔）、Lee Ritchey（侧出过孔低电感去耦）、Robert Feranec (FEDEVEL) & Phil's Lab（商业级手工走线/审板工艺）、IPC-7351B / ISO 7089 与嘉立创 `JLC04161H-3313/7628` + DFM 实战规范。
+- **自审暴露的核心问题与根因（P0/P1/P2）**：
+  1. **`[P0]` 差分输入对对称性被毁**：`2.5V` 竖向走线穿插在模拟输入前端（`x=19.6`），迫使 `CH2 (+INA)` 与 `CH3 (-INA)` 单腿换层到 L4（2 颗过孔、长出 `2.37 mm` 且参考 `5V` 电源层），破坏高频 CMRR 与通道一致性。
+  2. **`[P0]` 原理图级模拟精度隐患漏审**：`1.65V` 路径在 `OPA365` 环外开环串联 `R34=100 Ω` 驱动 3 颗 `AD8231 REF` 引脚（违背 `< 1 Ω` 铁律，`pcb_calc.py ref-cmrr` 核算 CMRR 天花板坍塌至 `42.9 dB` 并引发三通道串扰）；前端耦合/滤波电容 `C1/C2/C11/C13/C22/C23`（3.3 nF）与 `C5/C16/C39`（1 µF）误用 X7R 铁电陶瓷而非 C0G/NP0；`1.65V` 由 5V LDO 分压而非 `REF3025` 派生。
+  3. **`[P0]` 4 层叠层回流误区（Rick Hartley）**：采用 `S-G-P-S`（`L3=5V`）却在 L4 走 `244.21 mm`（58 段）基准与模拟线，L4 实际参考 `5V` 电源层，伴随 GND 过孔无法桥接 `L2(GND)` 与 `L3(5V)` 间回流。
+  4. **`[P0]` LFCSP-16 底部散热焊盘 `EP` 零过孔（ADI `AN-772`）**：6 颗 `AD8231` 底部 EP 内 `0` 颗散热/接地过孔，仅拉一根 `10 mil` 细线连至 Pin 11，且未校核 50%–70% 窗格分割钢网。
+  5. **`[P1]` 机械人机与 M3 垫片禁布不足**：`DC1`（`rot=180°` 倒置）与 `SW1` 深藏板内腹地不齐边；M3 孔禁布脚本仅设半径 `3.1 mm`（直径 `6.2 mm < 7.0 mm` ISO 7089 垫片外径）且顶层地铜未设 8 mm 净空环。
+  6. **`[P1]` 斩波芯片去耦电感过高 & 外层盲目满铺地铜（Eric Bogatin / TI `SLOA089`）**：`AD8231` 去耦电容距 Pin 11/12 达 `3.42–4.27 mm` 且用端部狗骨头过孔；4 层板外层无脑满铺 GND 铜贴近 `49.9 kΩ` Sallen-Key 高阻滤波节点，产生大量未缝合细长铜刺且无通道间地孔栅栏。
+  7. **`[P1]` A* 网格自动布线碎线僵化与全板位号丝印未整理**：`< 0.5 mm` 碎线率高达 `40.85%`（442 段）、745 噪点、电源区用细线未用铜皮、`2.5V/1.65V` 细线长链串联（176 mm / 153 mm）；仅加 11 个大标题，128 颗器件原始位号大量压焊盘/重叠/倒置；无测试点（DFT=0）。
+- **反向固化到 Skill 的改动**：
+  - 新增权威手册 `references/precision-analog-inamp-layout.md`（仪表放大器 CMRR/RFI/C0G/`REF < 1 Ω` 双反馈、Sallen-Key 反相端挖空、多通道 Room Copy + Via Fence、`AN-772` LFCSP 工艺）。
+  - 升级 `.agents/rules/schematic-pcb-design.md`、`references/pcb-layout-routing.md`、`references/dfm-manufacturing-jlcpcb.md`、`references/learning-platforms.md` 与 `resources/design-review-checklist.md`：写入 `S-G-G-S` 4 层首选叠层与嘉立创 `3313` vs `7628`、Eric Bogatin 外层铺铜克制、Lee Ritchey 侧出过孔低电感、碎线率 `< 20%` 工艺红线、M3 `8 mm` 垫片禁布、全板逐颗 `0°/90°` 丝印与 DFT 测试点门禁。
+  - 升级 `scripts/pcb_calc.py`：新增 `ref-cmrr`（核算仪表放大器 `REF` 阻抗与 CMRR 劣化）与 `mounting-hole`（核验 ISO 7089 垫片禁布区），更新 `drc-template` 4 层首选叠层为 `S-G-G-S / JLC04161H-3313`，扩展 `self-test` 至 9 组断言。
+- **迭代验证**：`pcb_calc.py self-test` 全部通过，已用新标准完成 `AD8231_Redesign_4L` 全维度深度复审，待用户确认后按 v2.0 标准重塑工程。

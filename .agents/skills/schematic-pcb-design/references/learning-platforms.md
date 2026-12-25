@@ -15,7 +15,11 @@
 | **Sierra Circuits PCB Guides & Blog** | https://www.protoexpress.com/pcb-design-guides/ | 英文 / 博客免费（手册需填表） | 制造端 DFM / 高可靠 | **DFM 与制板工艺深度参考**。25+ 专题手册覆盖 DFM、Controlled Impedance、Via Design、Trace & Space、High-Power、IPC Class 3、Differential Pair。 |
 | **Cadence PCB Resource Center** | https://resources.pcb.cadence.com/layout-and-routing-page | 英文 / 公开阅读 | OrCAD X / Allegro X / 通用高速 | **企业级高速布线专题库**。144 页专题索引，涵盖电源地回流禁忌、低层板配电、差分对高级布线等（建议常规浏览器直接阅读正文）。 |
 | **GitHub `weypro/pcb-design-tutorial`** | https://github.com/weypro/pcb-design-tutorial | 中文 / 免费开源 | Altium Designer / 通用流程 | **大学生竞赛与毕设零到一指南**。串起“立创查 Datasheet → IPC 封装 → 电源/下载电路 → 原理图 → PCB → 焊接调试”完整闭环。 |
-| **ST / TI 原厂硬件应用笔记** | ST AN2586 / AN4488 / AN2867；TI PCB Layout Guides | 英文 / 免费 | STM32 / DC-DC / 工业接口 | **芯片级绝对权威依据**。掌握 MCU 去耦/VDDA/VCAP/晶振起振计算、DC-DC 热环路与反馈布线、RS-485/USB/ESD 防护电路原厂标准。 |
+| **ST / TI / ADI 原厂硬件应用笔记** | ADI `MT-031`/`MT-070`/`MT-101`/`AN-772`/`AN-1142`；TI `SLOA089`/`SBOA092`/Precision Labs；ST `AN2586`/`AN2867` | 英文 / 免费 | 精密模拟 / 仪表放大器 / MCU / 电源 / LFCSP | **芯片级与模拟前端绝对权威依据**。覆盖仪表放大器 CMRR/RFI（$C_{\text{diff}}\ge 10 C_{\text{cm}}$、C0G 介质、`REF < 1 Ω` 与环内双反馈）、Sallen-Key 反相端地挖空、LFCSP 50–70% 窗格钢网与散热孔阵列、统一地平面分区。 |
+| **Rick Hartley & Eric Bogatin（SI/EMI 泰斗）** | AltiumLive 公开大师课 / Signal Integrity Journal（https://www.signalintegrityjournal.com/） | 英文 / 公开演讲与文章免费 | 4/6 层叠层 / 电磁场回流 / 铺铜误区 / PDN | **从“画通线”跃升为“掌控电磁场”的必修课**。深入讲透 1.6 mm 四层板 `Sig-GND-GND-Sig` 为何优于 `S-G-P-S`、外层盲目铺地铜的弊端（悬臂铜刺与寄生电容）、去耦电容侧出过孔低安装电感（0.5 nH vs 4 nH）。 |
+| **Henry Ott & Lee Ritchey（经典工程圣经）** | 《*Electromagnetic Compatibility Engineering*》/《*Right The First Time*》 | 英文 / 专著与公开论文 | 混合信号接地 / 机壳安装孔 / 高速 PDN | **工业级 EMC 与一次成功法则**。系统阐述“统一地平面 + 拓扑分区”、I/O 端机壳接地与安装孔避槽、去耦电容几何电感定量计算。 |
+| **Robert Feranec (FEDEVEL) & Phil's Lab** | https://fedevel.com/ / Phil's Lab（YouTube & GitHub 开源审板清单） | 英文 / 免费实战视频 + 课程 | 商业级手工布局布线工艺 / 审板方法论 | **向资深 PCB 专家看齐的最佳视觉与工艺标杆**。深入示范人机接插件齐边、扇出与总线走廊规划、多通道 Room Copy、拒绝自动布线碎线、逐颗位号丝印规范与测试点 DFT 实战。 |
+| **IPC 标准体系与嘉立创 DFM 实战** | `IPC-2221` / `IPC-2152` / `IPC-7351B` / `IPC-A-610`；JLCPCB 叠层（`3313` vs `7628`）与嘉立创 DFM 客户端 | 中/英文 | 可制造性与组装良率（DFM/DFA） | **消除生产打回与焊接不良的硬标准**。掌握 M3 垫片 7.5–8.0 mm 禁布、0°/90° 丝印朝向、阻焊桥 0.10 mm、QFN 窗格钢网、防立碑热对称与 `JLC04161H-3313` 低串扰叠层。 |
 
 ---
 
@@ -49,5 +53,6 @@
 3. **阶段 3：4 层板与信号/电源完整性（1–2 个月）**
    - 系统精读 Altium Learning Hub（布局、回流路径、高速串扰、阻抗）与嘉立创 4 层标准叠层阻抗模板。
    - 掌握 4 层板 `Sig-GND-PWR-Sig` 叠构、USB 90Ω 差分、高速 SPI/SDIO 等长与 3W/20H 规则。
-4. **阶段 4：DFM / PCBA 制造与可靠性深化（长期）**
-   - 研读 Sierra Circuits DFM 手册与 IPC-2221/2152/6012 标准，掌握焊环、阻焊桥、热对称防立碑、Mark 点、拼板工艺边、BOM/CPL 一致性与 Gerber 复查。
+4. **阶段 4：DFM / PCBA 制造、精密模拟与大师级工艺深化（长期）**
+   - 精读 ADI `MT-031`/`MT-070`/`AN-772`、TI `SLOA089`、Rick Hartley《How to Achieve Proper Grounding》、Eric Bogatin 铺铜与 PDN 专题、Robert Feranec/Phil's Lab 真实审板录像与 `IPC-7351B` / 嘉立创 DFM 工艺红线。
+   - 树立“**DRC 归零只是地板，不是终点**”的审板标准：逐一严苛复核 4 层叠层回流闭环、精密模拟对称与 `REF < 1 Ω`、去耦侧出低电感、外层铺铜退让与铜刺清理、碎线率 `< 20%`、板边接插件人机与 M3 垫片禁布、全板逐颗 `0°/90°` 丝印整理以及调试测试点（DFT）。

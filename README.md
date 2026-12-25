@@ -2,7 +2,7 @@
 
 一套面向硬件工程师与 AI Coding Agent 的**原理图绘制、PCB 布局布线、DFM 制板工艺核查与工程计算**标准化规范与技能包。
 
-融合嘉立创EDA/板厂 2 层与 4 层工艺边界、KiCad 10.0 官方规范、Altium 高速布局指南、Sierra Circuits DFM 手册、ST/TI 硬件应用笔记（AN2586/AN4488/AN2867）及 IPC-2221 / IPC-2152 标准。
+融合嘉立创EDA/板厂 2 层与 4 层工艺边界（含 `JLC04161H-3313` vs `7628`）、Analog Devices（`MT-031`/`MT-070`/`MT-101`/`AN-772`）、TI（`SLOA089`/双反馈容性补偿）、ST（`AN2586`/`AN2867`）、Rick Hartley / Eric Bogatin / Henry Ott / Lee Ritchey 电磁场回流与去耦理论、Robert Feranec (FEDEVEL) & Phil's Lab 商业级手工工艺、KiCad 10.0、Altium、Sierra Circuits 及 IPC-2221 / IPC-2152 / IPC-7351B / ISO 7089 标准。
 
 ---
 
@@ -19,11 +19,12 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── references/
-            │   ├── learning-platforms.md                # 国内外精选学习平台清单与四阶段成长路线
+            │   ├── precision-analog-inamp-layout.md     # 精密模拟、仪表放大器 CMRR/RFI/C0G/REF<1Ω、Sallen-Key 与 LFCSP 工艺
+            │   ├── learning-platforms.md                # 国内外权威大师与原厂学习平台清单与四阶段成长路线
             │   ├── schematic-standards.md               # 原理图、符号封装、STM32 最小系统、电平兼容与 ERC 手册
-            │   ├── pcb-layout-routing.md                # 布局分区、2/4 层叠构与回流、DC-DC/去耦、晶振、差分与总线手册
-            │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221 查表、嘉立创 2/4 层工艺边界、SMT DFM 与投板清单
-            │   └── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志
+            │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
+            │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B、ISO 7089 安装孔、0°/90° 丝印、DFT 与嘉立创 DFM
+            │   └── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v2.0）
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
@@ -57,6 +58,12 @@ python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py via-pitch --via-d
 
 # 查询 IPC-2221 电气间隙（支持 AC RMS 自动转峰值电压）
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py clearance --voltage 230 --ac-rms
+
+# 核算仪表放大器 REF 基准引脚源阻抗与 CMRR 劣化（ADI < 1 Ω 铁律）
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py ref-cmrr --r-series-ohm 0 --trace-length-mm 50 --trace-width-mm 0.50 --r-internal-ohm 14000
+
+# 校核 ISO 7089 螺丝/垫片安装孔禁布直径（M2 / M2.5 / M3 / M4）
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py mounting-hole --size M3 --actual-keepout-mm 8.0
 
 # 校核嘉立创 2 层 / 4 层免费或标准打样工艺参数（含免费打样 <=100x100 mm 板框核查）
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py dfm-check --layers 4 --tier free --trace-mil 6 --space-mil 6 --via-drill-mm 0.3 --via-pad-mm 0.6 --silk-width-mil 6 --silk-height-mm 0.86 --edge-copper-mm 0.4 --board-w-mm 95 --board-h-mm 75
