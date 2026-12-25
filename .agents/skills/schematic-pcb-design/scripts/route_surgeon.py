@@ -47,17 +47,20 @@ def fuse_collinear(segs: list, pads: list, vias: list) -> tuple:
     """Merge degree-2 collinear segments of same net, layer, and width (not crossing a pad/via)."""
     pad_pts = collections.defaultdict(list)
     for p in pads:
-        pad_pts[p["net"]].append((p["x"], p["y"], p["layer"]))
+        pad_pts[p["net"]].append((p["x"], p["y"], p["layer"], p["w"], p["h"]))
     via_pts = collections.defaultdict(list)
     for v in vias:
-        via_pts[v["net"]].append((v["x"], v["y"]))
+        via_pts[v["net"]].append((v["x"], v["y"], v["diameter"]))
 
     def pinned(net, ly, x, y):
-        for px, py, ply in pad_pts.get(net, ()):
-            if (ply == "ALL" or ply == ly) and math.hypot(px - x, py - y) <= 0.15:
+        for px, py, ply, pw, ph in pad_pts.get(net, ()):
+            if (ply == "ALL" or ply == ly) and (
+                math.hypot(px - x, py - y) <= 0.15
+                or (abs(px - x) <= 0.5 * pw + 0.02 and abs(py - y) <= 0.5 * ph + 0.02)
+            ):
                 return True
-        for vx, vy in via_pts.get(net, ()):
-            if math.hypot(vx - x, vy - y) <= 0.15:
+        for vx, vy, vd in via_pts.get(net, ()):
+            if math.hypot(vx - x, vy - y) <= max(0.15, 0.5 * vd + 0.02):
                 return True
         return False
 
@@ -208,11 +211,17 @@ def chamfer_right_angles(segs: list, pads: list, vias: list, min_clr_mm: float =
         vias_by_net[v["net"]].append(v)
 
     def near_pad_or_via(net, ly, x, y):
+        """Protect vertices inside same-net pad copper body or via annular ring from chamfer disconnection."""
         for p in pads_by_net.get(net, ()):
-            if (p["layer"] == "ALL" or p["layer"] == ly) and math.hypot(p["x"] - x, p["y"] - y) <= pad_exempt_mm:
+            if p["layer"] != "ALL" and p["layer"] != ly:
+                continue
+            if (
+                math.hypot(p["x"] - x, p["y"] - y) <= pad_exempt_mm
+                or (abs(p["x"] - x) <= 0.5 * p["w"] + 0.02 and abs(p["y"] - y) <= 0.5 * p["h"] + 0.02)
+            ):
                 return True
         for v in vias_by_net.get(net, ()):
-            if math.hypot(v["x"] - x, v["y"] - y) <= 0.12:
+            if math.hypot(v["x"] - x, v["y"] - y) <= max(0.12, 0.5 * v["diameter"] + 0.02):
                 return True
         return False
 

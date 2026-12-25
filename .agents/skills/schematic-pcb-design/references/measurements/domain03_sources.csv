@@ -1,0 +1,13 @@
+﻿case_id,board,format,filename,bytes,sha256,origin_url
+D3-01,TI_DP83867ERGZ_RGMII,TI_EVM_PDF,D3_01_TI_DP83867_RGMII_SNLU190.pdf,1323980,338df7470f07d3447351d283b0677e110bc388c0a748abf570720aa536f024fe,https://www.ti.com/lit/pdf/snlu190
+D3-02,TI_DP83867E_SGMII,TI_EVM_PDF,D3_02_TI_DP83867_SGMII_SNLU209.pdf,2030820,ce7586e0b4c45cfa2b0a6f16f4a77bf3938f6ff0d731cd148149cd7179324845,https://www.ti.com/lit/pdf/snlu209
+D3-03,TI_TUSB8041_USB3_Hub,TI_EVM_PDF,D3_03_TI_TUSB8041_USB3_SLLU198.pdf,550601,50ec48f83d5e9adb894a67ba797338f1dc3436324b2fa60591e04b8e999e07d5,https://www.ti.com/lit/pdf/sllu198
+D3-04,TI_TUSB1046_USBC_10G,TI_EVM_PDF,D3_05b_TI_TUSB1046_USBC10G_SLLU255.pdf,1800997,e74b45e61a301b423f5d345e8250ca842558d352a2e1fe612d9683c0ac0f7a4c,https://www.ti.com/lit/pdf/sllu255
+D3-05,TI_TPD12S016_HDMI_ESD,TI_AN_PDF,D3_05c_TI_TPD12S016_HDMI_SLLA324.pdf,750060,0bda55643b27b7d649aec183a30aef78d6e58a43aa17ed756f22f7f61ca730ab,https://www.ti.com/lit/pdf/slla324
+D3-05B,TI_DP83822_RMII,TI_EVM_PDF,D3_05_TI_DP83822_RMII_SNLU207.pdf,1394130,f25f19ae46a16f357ff5f3d803f3e6784b25ed4937d72f396b0d83c500c3c03f,https://www.ti.com/lit/pdf/snlu207
+D3-05C,TI_TUSB320_USBC,TI_EVM_PDF,D3_04_TI_TUSB320_USBC_SLLU222.pdf,473114,f98ac1e372c45a09613a008fa2b33415d830d916d9b2fbe1c7f10f030d23f4b8,https://www.ti.com/lit/pdf/sllu222
+D3-06,Antmicro_Artix7_DCSCM,kicad_pcb,artix-dc-scm.kicad_pcb,47582313,c0cffaf52c698eaa30f43c8454a373b3feac08cf73998908d784b1bc86f0a0be,https://github.com/antmicro/artix-dc-scm
+D3-07,Antmicro_ECP5_DCSCM,kicad_pcb,ecp5-dc-scm.kicad_pcb,44157851,d8e1159c1558d4c7bd40ace6ef4dde0830f0c4920a5949384cae4c009b7c7ac4,https://github.com/antmicro/ecp5-dc-scm
+D3-08,Zynq7000_8L_DDR3_HDMI,kicad_pcb,DFTBoard.kicad_pcb,6712973,47de818404869c9907b4abd017d671519739c747d1cd0543d7c4bc5f8279d892,https://github.com/juliancoy/zynqPCB
+D3-09,Zynq7010_4L_DDR3,kicad_pcb,7z010_ddr.kicad_pcb,815323,b6d65f5472188335e53532fce473f12593d22751b75afc8eb6e4f6d558ee7c4f,https://github.com/Stanlazy/7z010_ddr
+D3-10,Logicbone_ECP5_DDR3,kicad_pcb,logicbone.kicad_pcb,5014241,e4fe3abff56eaa5753bcf61c2c077c1d5d13397f4c386f5219a1ea82fa61db22,https://github.com/oskirby/logicbone

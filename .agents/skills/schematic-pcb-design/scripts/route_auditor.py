@@ -595,6 +595,21 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
                 return True
         return False
 
+    def inside_same_net_pad_or_via(net, ly, x, y):
+        """True if vertex lies inside same-net pad copper body or via annular ring."""
+        for p in pads_by_net.get(net, ()):
+            if p["layer"] != "ALL" and p["layer"] != ly:
+                continue
+            if (
+                math.hypot(p["x"] - x, p["y"] - y) <= pad_exempt_mm
+                or (abs(p["x"] - x) <= 0.5 * p["w"] + 0.01 and abs(p["y"] - y) <= 0.5 * p["h"] + 0.01)
+            ):
+                return True
+        for v in vias_by_net.get(net, ()):
+            if math.hypot(v["x"] - x, v["y"] - y) <= 0.5 * v["diameter"] + 0.01:
+                return True
+        return False
+
     # First identify turn degrees per vertex
     vertex_turn = {}
     for (net, ly), g in adj.items():
@@ -632,10 +647,11 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
                         "width_mm": round(max(w1, w2), 4),
                         "nearest_pad": pref, "nearest_pad_dist_mm": round(pd, 4) if pd < 1e8 else None,
                     }
+                    in_pad = inside_same_net_pad_or_via(net, ly, pt[0], pt[1])
                     if item["kind"] == "right_angle":
-                        (right_at_pad if pd <= pad_exempt_mm else right_free).append(item)
+                        (right_at_pad if in_pad else right_free).append(item)
                     else:
-                        (acute_at_pad if pd <= pad_exempt_mm else acute_free).append(item)
+                        (acute_at_pad if in_pad else acute_free).append(item)
 
     # Short jogs: segment shorter than 1.0x its own width whose both endpoints turn (> 5 deg)
     for idx, s in enumerate(segs):

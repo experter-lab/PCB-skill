@@ -181,3 +181,24 @@
 - **引擎修 Bug 与进化**：修复 `route_auditor.py` 解析 KiCad 5 无引号网络名 `(net 2 +3V3)` 缺陷；新增 3 条 SMPS 量化规则（`SMPS-LOOP-001`、`SMPS-FB-001`、`SMPS-FLYBACK-001`，规则总数升至 `18` 条）。
 - **可复现证据库与图集**：新增 `domain-02-smps-power-integrity-10cases.md`、`measurements/domain02_sources.csv`（14 份原件 SHA-256）、`domain02_nets.csv`（117 网）、`domain02_turns_and_surgery.csv`（36 处试改）与 2 张白底抗锯齿出版级图集（`figures/domain02_corner_surgery.png`、`figures/domain02_routing_atlas.png`）。
 - **迭代验证**：`validate_rules.py`（18 条）、`test_route_tools.py`、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 3：高速数字与差分串行总线（10 大经典实板）**。
+
+---
+
+### v3.2 — 2026-12-26 | 8 大领域 × 10 经典实板计划 — 领域 3（高速数字与差分串行总线）10/10 全通关 + 引擎焊盘铜体保护升级
+
+- **10 大实板母本（覆盖 GbE / SGMII / 5G–10G USB 3.x / DP 1.4 / HDMI / PCIe / DDR3 全主流高速总线）**：
+  - `3-01` TI `DP83867ERGZ-R-EVM`（`SNLU190`：6L RGMII 125 MHz + MagJack 下全 6 层无铜隔离区）
+  - `3-02` TI `DP83867E-SGMII-EVM`（`SNLU209`：1.25 Gbps SGMII 差分 + 双排 GND 缝合过孔墙 + 分立变压器全层挖铜）
+  - `3-03` TI `TUSB8041EVM`（`SLLU198`：5 Gbps 4 口 USB 3.0 Hub、`0201` TX AC 耦合电容、`1 MΩ || 0.1 µF || 1 nF` 外壳隔离）
+  - `3-04` TI `TUSB1046EVM`（`SLLU255`：10 Gbps USB 3.1 Gen2 + DP 1.4 8L 带状线、`0402`/USB-C 焊盘下 L2 精密挖地、流经式 `TPD4E05U06` ESD）
+  - `3-05` TI `TPD12S016`（`SLLA324`：3.4 Gbps HDMI 流经式 ESD 焊盘外 `150 Ω` 细线补偿 + `9/4 mil` 孔配 `15 mil` 反焊盘；附 `DP83822` RMII / `TUSB320` USB-C）
+  - `3-06` `Antmicro Artix-7 DC-SCM`（8L OCP，12,682 段：`In1/In3/In4/In6` 污染 `0.0%`，4 对 GbE 0 孔 `16.960/16.960 mm`，焊盘非标出线 `0.0%`）
+  - `3-07` `Antmicro ECP5 DC-SCM`（8L OCP，12,884 段：`CLK_100M_PCIE± 49.931/49.931 mm`，4 对 GbE `17.050/17.050 mm`，焊盘轴向出线 `88.4%`）
+  - `3-08` `Zynq-7000 8L DDR3 + HDMI`（最佳回流孔耦合 `58.8% <= 1.5 mm` 中位 `1.131 mm`；抓出 `DDR3_DQS3_P/N` 跨层失配 `ΔL=1.02 mm` 反例）
+  - `3-09` `Zynq-7010 4L DDR3`（4 层代价对照：`DDR_DQS0± 17.095/17.095 mm` 但迫使 `45 mm` 走线切穿 `In1` 地平面；自由直角试改 `1 → 0` 清零）
+  - `3-10` `Logicbone 8L ECP5 + DDR3 + USB3`（`USBSS_RX1± 39.082/39.082 mm`、`TX1±` 顶层 0 孔；抓出 `FPGA_USB±`/`USBC_DFP±` P/N 异层拆分反例）
+- **视觉复核反哺引擎关键升级（实板闭环）**：
+  - 像素级审图时发现旧版 `0.05 mm` 固定中心半径会把落在 `C78.2` 焊盘铜体内部的 `90°` 拐角误判为自由直角、斜切有脱盘风险！已升级 `route_auditor.py` 与 `route_surgeon.py` 为**同网焊盘矩形铜体 + 过孔焊环免疫判定**（`Logicbone` 自由直角误报由 `129 → 16`、`Zynq7010_4L` 由 `7 → 1` 并清零至 `0`），并新增单测 `test_pad_interior_corner_not_chamfered`（`11/11` 全绿）。
+  - 新增 3 条高速规则（`HS-DIFF-001`、`HS-ETH-001`、`HS-DDR-001`，规则总数升至 **`21`** 条，Schema `3.2.0`）。
+- **可复现证据库与图集**：新增 `domain-03-highspeed-digital-10cases.md`、`measurements/domain03_sources.csv`（12 份原件 SHA-256）、`domain03_nets.csv`（1,035 条高速网络）、`domain03_turns_and_surgery.csv` 与 2 张白底抗锯齿出版级图集（`figures/domain03_corner_surgery.png`、`figures/domain03_routing_atlas.png`）。
+- **迭代验证**：`validate_rules.py`（21 条）、`test_route_tools.py`（11/11）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 4：射频、无线通信与天线（RF / Wi-Fi / BLE / LoRa / GNSS — 10 大经典实板）**。

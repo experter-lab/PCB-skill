@@ -1,0 +1,5 @@
+﻿case_id,board,net,layer,surgery,at_mm,width_mm,setback_or_jog_mm,delta_len_mm,min_clr_before_mm,min_clr_after_mm,nearest_foreign
+D3-07,Antmicro_ECP5_DCSCM,VCC3V3,F.Cu,chamfer_90_to_45,"(120.5500, 157.3250)",0.3,0.2723,-0.15948,1.03821,1.03821,PAD:C40.1(GND)
+D3-09,Zynq7010_4L_DDR3,DDR_DQS1+,In2.Cu,micro_jog_delete,"(38.0785, 12.4215)",0.127,0.1343,-0.02815,,0.1013,DDR_DQS1-
+D3-09,Zynq7010_4L_DDR3,GND,B.Cu,micro_jog_delete,"(34.7200, 14.1800)",0.4,0.11314,-0.06627,,0.21,PAD:C26.1(VCC_DDR)
+D3-09,Zynq7010_4L_DDR3,DDR_DQ13,F.Cu,chamfer_90_to_45,"(38.6000, 10.6000)",0.15,0.1273,-0.07456,0.15,0.15,DDR_DQM1

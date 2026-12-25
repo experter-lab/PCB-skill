@@ -124,6 +124,21 @@ class TestRouteTools(unittest.TestCase):
         d = ra.seg_rect_dist(0.5, -1.0, 0.5, 1.0, 0.0, 0.0, 0.3, 1.6) - 0.1
         self.assertAlmostEqual(d, 0.25, places=6)
 
+    def test_pad_interior_corner_not_chamfered(self):
+        # Corner at (10.08, 0.02) is 0.082 mm off center of a 0.6x0.6 mm pad at (10.0, 0.0) —
+        # still strictly INSIDE pad copper! Must NOT be counted as free-space or chamfered off the pad.
+        segs = [
+            {"id": "s1", "net": "VCC3V3", "layer": "F.Cu", "x1": 10.08, "y1": -2.0, "x2": 10.08, "y2": 0.02, "width": 0.15},
+            {"id": "s2", "net": "VCC3V3", "layer": "F.Cu", "x1": 10.08, "y1": 0.02, "x2": 12.0, "y2": 0.02, "width": 0.15},
+        ]
+        pads = [{"ref": "C78", "pad": "2", "net": "VCC3V3", "layer": "F.Cu", "type": "SMD", "x": 10.0, "y": 0.0, "w": 0.6, "h": 0.6}]
+        bd = make_board(segs, pads=pads)
+        rep = ra.audit_board(bd)
+        self.assertEqual(rep["summary"]["free_space_right_angles"], 0)
+        self.assertEqual(rep["summary"]["pad_center_right_angles"], 1)
+        res = rs.run_surgery(bd, min_clr_mm=0.10)
+        self.assertEqual(res["operations"]["right_angles_chamfered"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

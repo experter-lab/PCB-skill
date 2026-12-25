@@ -1,8 +1,8 @@
 {
-  "schema_version": "3.1.0",
-  "skill_version": "v3.1",
+  "schema_version": "3.2.0",
+  "skill_version": "v3.2",
   "updated_at": "2026-12-26",
-  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, and JLCPCB DFM/PCBA signoff.",
+  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, and JLCPCB DFM/PCBA signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -296,6 +296,56 @@
         "emi_filter_opposing_layer_cleared": true
       },
       "rationale": "Full-layer copper removal under the isolation transformer preserves HV creepage; placing the Y-cap directly beside the transformer closes the CM current loop for CISPR-25 compliance."
+    },
+    {
+      "id": "HS-DIFF-001",
+      "domain": "domain03_highspeed_digital",
+      "title": "High-speed differential pair same-layer symmetry, <= 5 mil skew, flow-through ESD & capacitive pad compensation",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_TUSB8041_SLLU198", "TI_TUSB1046_SLLU255", "TI_TPD12S016_SLLA324", "Antmicro_Artix7_DCSCM", "Logicbone_ECP5_DDR3"],
+      "quantitative_gate": {
+        "intra_pair_skew_max_mm": 0.127,
+        "pn_layer_mismatch_allowed": false,
+        "flow_through_esd_required": true,
+        "ac_cap_max_package_5g_plus": "0402_with_L2_void_or_0201",
+        "skinny_trace_compensation_ohm": 150
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Splitting P/N legs across different layers (observed on Zynq 8L DQS3 and Logicbone USB) destroys common-mode rejection even at 0.00 mm length skew; 5-10 Gbps links require 0201 caps or L2 GND cutouts under 0402/connector pads or 150 Ohm skinny traces at ESD pads."
+    },
+    {
+      "id": "HS-ETH-001",
+      "domain": "domain03_highspeed_digital",
+      "title": "Ethernet magnetics full-stackup copper void and PHY-to-Chassis 1500 Vrms moat",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_DP83867_RGMII_SNLU190", "TI_DP83867_SGMII_SNLU209", "Antmicro_Artix7_DCSCM", "Antmicro_ECP5_DCSCM"],
+      "quantitative_gate": {
+        "copper_under_magnetics_all_layers": false,
+        "mdi_preferred_vias": 0,
+        "chassis_to_dgnd_isolation_network": "1MOhm_parallel_0.1uF_1nF_HV"
+      },
+      "rationale": "Stripping copper on ALL layers beneath the Ethernet transformer and across the isolation moat prevents 1500 Vrms hi-pot breakdown and primary-to-secondary EMI coupling."
+    },
+    {
+      "id": "HS-DDR-001",
+      "domain": "domain03_highspeed_digital",
+      "title": "Production DDR3/DDR4 requires 6-8 layer unbroken reference planes (<= 1% plane contamination) and paired return vias",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["Antmicro_Artix7_DCSCM", "Antmicro_ECP5_DCSCM", "Zynq7000_8L_DDR3_HDMI", "Zynq7010_4L_DDR3"],
+      "quantitative_gate": {
+        "production_ddr_min_layers": 6,
+        "inner_ref_plane_contamination_max_pct": 1.0,
+        "dqs_intra_pair_skew_max_mm": 0.127,
+        "return_via_max_dist_mm": 1.5
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "8L DC-SCM boards maintain 0.0-0.1% inner plane contamination while 4L DDR3 (Zynq7010_4L) slices 45 mm (2.9%) through the In1 GND plane; every layer change must pair return GND vias within <= 1.5 mm."
     }
   ]
 }
