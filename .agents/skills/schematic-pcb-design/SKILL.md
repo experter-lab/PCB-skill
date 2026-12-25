@@ -22,6 +22,8 @@ description: >-
 
 仅在当前任务涉及对应领域时读取对应参考文档，避免冗余上下文：
 
+- **真实大师板与官方 EVM 视觉拆解图鉴（TI/Phil's Lab/FOC/OpenBCI）**：需要对比原厂实板铜皮、过孔阵、外层留白与识别反例时，阅读 [references/reference-board-teardowns.md](./references/reference-board-teardowns.md)。
+- **工程级布局与走线几何范式图谱（Layout Patterns Cookbook）**：动手布局和走线前，按模块直接查表套用经实板验证的 8 大几何配方，阅读 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md)。
 - **高精度模拟、仪表放大器（AD8231/INA）、有源滤波与 LFCSP 工艺**：阅读 [references/precision-analog-inamp-layout.md](./references/precision-analog-inamp-layout.md)。
 - **学习平台与成长路径**：当用户询问去哪学画原理图/PCB 走线或需要学习路线时，阅读 [references/learning-platforms.md](./references/learning-platforms.md)。
 - **原理图绘制、器件选型、STM32/MCU 最小系统与 ERC**：阅读 [references/schematic-standards.md](./references/schematic-standards.md)。
@@ -57,12 +59,12 @@ description: >-
 
 ### 阶段 2：机械约束与功能分区布局（Floorplan & Placement）
 1. 导入板框，优先锁定固定结构件（安装孔、外部接插件、开关、显示/传感器、天线净空区）。
-2. 按“电源区 / 数字核心区 / 模拟敏感区 / 接口与 ESD 防护区”划分区块，核心 IC 居中摆放，旋转器件使飞线交叉最少。
+2. 按“电源区 / 数字核心区 / 模拟敏感区 / 接口与 ESD 防护区”划分区块与总线走廊（先对照 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md) 套用对应模块几何范式，严禁把数字排针插在模拟通道中间），核心 IC 居中摆放，多通道模块采用单通道精雕 + 坐标克隆（Room Copy）。
 3. 遵循“核心器件单面优先 + 关键外围紧贴”：去耦电容紧贴电源引脚、晶振紧贴时钟引脚、TVS 紧贴接口焊盘、DC-DC 输入电容/电感/二极管形成最小高频热环路。
 4. **阶段门禁**：无器件机械干涉（3D 检查），飞线流向顺畅，关键敏感区彼此隔离。
 
 ### 阶段 3：关键网络优先布线（Critical-First Routing）
-按严格优先级依次布线，详见 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)：
+按严格优先级并对照 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md) 几何走廊范式依次布线（严禁直接用网格自动寻路拼出锯齿碎线），详见 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)：
 1. **时钟与晶振**：最短最直、下方禁走无关线、外围包地屏蔽。
 2. **DC-DC 开关电源与大电流主干**：最小 Hot Loop、宽线或铜皮、FB 远离 SW/电感并从输出电容后取样、先经去耦电容再进引脚。
 3. **高速差分与敏感模拟信号**：固定阻抗线宽/间距、对内等长（`±5 mil`）、严禁跨参考面分割、换层必伴回流地过孔、距邻线 `>= 3W`。

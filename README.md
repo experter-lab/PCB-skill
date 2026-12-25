@@ -2,7 +2,7 @@
 
 一套面向硬件工程师与 AI Coding Agent 的**原理图绘制、PCB 布局布线、DFM 制板工艺核查与工程计算**标准化规范与技能包。
 
-融合嘉立创EDA/板厂 2 层与 4 层工艺边界（含 `JLC04161H-3313` vs `7628`）、Analog Devices（`MT-031`/`MT-070`/`MT-101`/`AN-772`）、TI（`SLOA089`/双反馈容性补偿）、ST（`AN2586`/`AN2867`）、Rick Hartley / Eric Bogatin / Henry Ott / Lee Ritchey 电磁场回流与去耦理论、Robert Feranec (FEDEVEL) & Phil's Lab 商业级手工工艺、KiCad 10.0、Altium、Sierra Circuits 及 IPC-2221 / IPC-2152 / IPC-7351B / ISO 7089 标准。
+融合嘉立创EDA/板厂 2 层与 4 层工艺边界（含 `JLC04161H-3313` vs `7628`）、Analog Devices（`MT-031`/`MT-070`/`MT-101`/`AN-772`）、TI（`SLOA089`/双反馈容性补偿及 `ADS1299`/`DEM-OPA-RGV`/`TPS7A8801`/`TPS7H3301`/`ADS1256`/`INA826` 官方 EVM 实板拆解）、ST（`AN2586`/`AN2867`）、Rick Hartley / Eric Bogatin / Henry Ott / Lee Ritchey 电磁场回流与去耦理论、Robert Feranec (FEDEVEL) & Phil's Lab（`STM32F4`/`STRF` 实板拆解）商业级手工工艺、EasyEDA Pro `FOC_LL Board2`、KiCad 10.0、Altium、Sierra Circuits 及 IPC-2221 / IPC-2152 / IPC-7351B / ISO 7089 标准。
 
 ---
 
@@ -19,12 +19,14 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── references/
+            │   ├── reference-board-teardowns.md         # 9 块真实大师 PCB/TI 官方 EVM + 1 块反例板逐层拆解图鉴与设计意图
+            │   ├── layout-patterns-cookbook.md          # 8 大模块工程级几何布局与走线范式图谱（直接查表复用）
             │   ├── precision-analog-inamp-layout.md     # 精密模拟、仪表放大器 CMRR/RFI/C0G/REF<1Ω、Sallen-Key 与 LFCSP 工艺
             │   ├── learning-platforms.md                # 国内外权威大师与原厂学习平台清单与四阶段成长路线
             │   ├── schematic-standards.md               # 原理图、符号封装、STM32 最小系统、电平兼容与 ERC 手册
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B、ISO 7089 安装孔、0°/90° 丝印、DFT 与嘉立创 DFM
-            │   └── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v2.0）
+            │   └── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v2.1）
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/

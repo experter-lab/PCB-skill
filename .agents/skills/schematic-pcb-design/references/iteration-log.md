@@ -87,3 +87,32 @@
   - 升级 `.agents/rules/schematic-pcb-design.md`、`references/pcb-layout-routing.md`、`references/dfm-manufacturing-jlcpcb.md`、`references/learning-platforms.md` 与 `resources/design-review-checklist.md`：写入 `S-G-G-S` 4 层首选叠层与嘉立创 `3313` vs `7628`、Eric Bogatin 外层铺铜克制、Lee Ritchey 侧出过孔低电感、碎线率 `< 20%` 工艺红线、M3 `8 mm` 垫片禁布、全板逐颗 `0°/90°` 丝印与 DFT 测试点门禁。
   - 升级 `scripts/pcb_calc.py`：新增 `ref-cmrr`（核算仪表放大器 `REF` 阻抗与 CMRR 劣化）与 `mounting-hole`（核验 ISO 7089 垫片禁布区），更新 `drc-template` 4 层首选叠层为 `S-G-G-S / JLC04161H-3313`，扩展 `self-test` 至 9 组断言。
 - **迭代验证**：`pcb_calc.py self-test` 全部通过，已用新标准完成 `AD8231_Redesign_4L` 全维度深度复审，待用户确认后按 v2.0 标准重塑工程。
+
+---
+
+### v2.1 — 2026-12-26 | 9 块真实大师 PCB/官方 EVM 逐层视觉与网表拆解（超越文字规则的实战设计意图沉淀）
+
+- **拆解母本清单（共 9 块真实量产/官方评估板 + 1 块反例警示板）**：
+  1. **TI `ADS1299EEG-FE`**（`SLAU443B` pp. 50–56，24-bit 8 通道 EEG 4 层板）
+  2. **TI `DEM-OPA-RGV-EVM`**（`SBOU281` pp. 5–7，QFN-16 高速双运放 4 层板）
+  3. **TI `TPS7A8801EVM`**（`SBVU027` pp. 1, 7–9，双路 1 A 超低噪声 RF LDO）
+  4. **TI `TPS7H3301EVM-CVAL`**（`SLVUAK2B` pp. 14–19，宇航级 3 A 精密电源 4 层板）
+  5. **TI `ADS1256EVM`**（`SBAU090` pp. 39–40，2 层板 24-bit ADC + `REF5025`/`OPA350`）
+  6. **TI `INA826EVM`**（`SBOU115` pp. 5–9，精密仪表放大器官方评估板）
+  7. **Phil's Lab `STM32F4_REV2`**（`pms67/STM32F4-Reference-PCB`，4 层混合信号参考板）
+  8. **Phil's Lab `STRF`**（`pms67/STRF-Kicad`，35×15 mm 4 层 STM32L4 + 2.4 GHz RF + USB + SMA）
+  9. **EasyEDA Pro `FOC_LL Board2`**（`lceda-layout-skill/cases/case4_foc_board2`，6 层嘉立创EDA专业版高分母本）
+  - **反例对照**：**`OpenBCI Ganglion`**（`Ganglion_01.kicad_pcb`，原理图架构极佳但 PCB 存在 `In1.Cu` 电源层走线 526.5 mm 割裂、49 处折返、92 条长斜线与 8 方向乱转丝印）。
+- **超越文字的 7 项核心视觉发现与实板对照 `AD8231_Redesign_4L`**：
+  1. **4 层板外层留白纪律**：TI `ADS1299` 与 Phil's Lab `STM32F4` 在 L1/L4 均为 **0 盲目地铜**（Phil's Lab `STRF` 仅在 RF SMA 区做局部 CPWG 铺铜），而我们的 `AD8231_Redesign_4L` 全板盲目红铜满铺紧贴 `49.9 kΩ` Sallen-Key 节点且产生大量死铜刺。
+  2. **功率铜皮 vs 细线绕路**：TI `TPS7A8801` / `TPS7H3301` 电源主干 100% 实心多边形铜块 + 并联过孔阵；而 `AD8231` 的 `U7`（5V LDO）用细线绕大 U 型且右侧存在大片浪费空白。
+  3. **物理分区与“禁排针插队”**：TI `ADS1299` 8 路模拟通道纯左进右出、数字永不越界；而 `AD8231` 把 `H1/H2/H3` 三根 12 针排针横插在 `CH1/CH2/CH3` 模拟通道之间，导致 `C3/C4/C14/C15/C35/C36` 丝印被切毁、`U1/C47` 互相压字。
+  4. **高阻节点 L2 精确挖空 + QFN EP 中心过孔阵**：TI `DEM-OPA-RGV` Fig. 4-3 实景展示了在 L2 对高阻运放引脚下精准 T 型挖空同时保留 EP `2×2` 地孔阵与左右对称去耦返回簇；而 `AD8231` 6 颗 `AD8231` 的 `17 GND` 散热盘完全空白（0 过孔）。
+  5. **4 层 `S-G-P-S` 的前提条件**：Phil's Lab `STM32F4` 之所以敢用 `In1=GND/In2=3V3`，是因为它把 **`98.1%`（243/245 段，438.5 mm）走线全锁死在 `F.Cu`**，`B.Cu` 仅 2 段 8.3 mm；而 `AD8231` 在 `L3=5V` 下却把 `244.25 mm`（58 段）基准与模拟线放到了 `L4`。
+  6. **原生工具也能做到 0% 碎线**：EasyEDA Pro `FOC_LL Board2` 实测 `<0.5 mm` 碎线 **`0.0%`**、`90°` 弯 `0`、死端 `0`、M3 `Ø8 mm` 清晰圆环净空；而 `AD8231` 因网格 A* 自动寻路导致碎线 `40.85%`（442 段）、`745` 噪点顶点、`50` 处 `90°` 弯、`10` 处 `RT-34` 死端、`2` 处 `RT-23` 冗余并行线，总惩罚分高达 `379,396.58`。
+  7. **仪器级 DFT & DFM 细节**：TI EVM 标配 16–23 颗测试点（含大量就近 GND 环）、3 颗非对称全局 Mark 点、铜箔层序标 `1/2/3/4`、混合信号边界 `100 Ω` 串阻排（`ADS1256`）与齐边探出的连接器/开关；而 `AD8231` 的 `DC1` 倒置（`180°`）且深藏板内 5 mm、`SW1` 躲在板腹、`TP=0`、`FID=0`。
+- **反向固化到 Skill 的改动**：
+  - 新增 `references/reference-board-teardowns.md`（9 块真实大师 PCB + 1 块反例板逐层拆解图鉴与量化总表）。
+  - 新增 `references/layout-patterns-cookbook.md`（可直接查表复用的 8 大工程级几何布局与走线配方）。
+  - 升级 `SKILL.md` 与 `resources/design-review-checklist.md`：接入图鉴与几何范式索引，新增零细线功率铜皮、禁止排针插队模拟通道、4 层外层默认留白、L2 高阻挖空与铜箔层标检核项。
+- **迭代验证**：通过 `pcb_calc.py self-test` 与全目录 Markdown 断链零错误核验，并完成对 `AD8231_Redesign_4L` 的视觉母本逐项对标复审与下一代重构蓝图输出（暂不改板，待用户指示开工）。
