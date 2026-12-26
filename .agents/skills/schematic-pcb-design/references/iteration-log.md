@@ -222,3 +222,23 @@
   - 新增 3 条射频量化硬规则（`RF-CPWG-001`、`RF-ANT-001`、`RF-FRONT-001`，规则总数升至 **`24`** 条，Schema `3.3.0`）。
   - 新增 `domain-04-rf-wireless-antenna-10cases.md`、`measurements/domain04_sources.csv`（13 份原件 SHA-256）、`domain04_nets.csv`（561 条网）、`domain04_turns_and_surgery.csv`（142 处试改）与 2 张出版级高清图集（`figures/domain04_corner_surgery.png`、`figures/domain04_routing_atlas.png`，含真圆弧微带与屏蔽地孔墙重绘）。
 - **迭代验证**：`validate_rules.py`（24 条）、`test_route_tools.py`（11/11）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 5：大功率电机驱动、逆变与 BMS（10 大经典实板）**。
+
+---
+
+### v3.4 — 2026-12-26 | 8 大领域 × 10 经典实板计划 — 领域 5（大功率电机驱动、逆变与 BMS）10/10 全通关
+
+- **10 大实板母本（覆盖 60–100V 三相 MOSFET/GaN 逆变器、16S 100A BMS 与旗舰开源 FOC）**：
+  - `5-01` TI `SLVA959B`（电机驱动布局圣经：直连 `20/8 mil` 散热孔禁花焊盘、2 oz 横向热阻减半、`GHx/SHx` 20 mil 并行栅环、`VDRAIN`/`SPx-SNx` Net-Tie 开尔文）
+  - `5-02` TI `BOOSTXL-DRV8323Rx / DRV8320x`（`SLVUB01C`/`SLVUB00`：热焊盘下功率/逻辑单点汇接、电荷泵贴脚、半桥 `<10 µF` 旁路）
+  - `5-03` TI `BOOSTXL-3PhGaNInv`（`SLUUBP1A`：48V 三相 `LMG5200` `<2 ns` / `100 V/ns` GaN 逆变器 + `INA240` 在线相电流采样 + `TLV3201` 硬件过流）
+  - `5-04` TI `BQ76952EVM`（`SLUUC33A`：4 层 16S BMS 铜箔全拆、4 层并联母线 + `6×6` 过孔阵、L3 16 路 `VC` 瀑布总线）
+  - `5-05` TI `SLUAA81A`（`BQ769x2` 电芯均衡：外部均衡 FET 必配齐纳 + `1 kΩ` 防 40–60V 短路瞬态、顶节 `VC16` 单配 `20 Ω` 防均衡压降误差）
+  - `5-06` `mjbots moteus-x1 / r5`（6L 2 kW 机器人 FOC：6 路栅驱 `GHA–GLC` 100% `F.Cu` 零过孔 `0.38–0.40 mm`、1,087 孔立体载流、试改自由直角 `5 → 0`）
+  - `5-07` `LibreSolar BMS-C1`（4L 16S 100A 零瑕疵母本：`0` 自由直角/`0` 锐角/`0` 歪角/`0%` L2 污染、`SRP/SRN` 0 孔 `7.76/7.97 mm`、`/BAT+` & `/PACK+` 共 319 颗功率孔）
+  - `5-08` `Vedder VESC 4`（`SH1_A/B 23.99/25.05 mm`、`V_SUPPLY` 最宽 `5.08 mm`；抓出老 4 层 `GND/GND2` 混入 `38.3%` 信号线的架构极限）
+  - `5-09` `ZombieServo STSPIN32G4`（`VSHUNT2P/N 27.28/26.86 mm`、试改 `1 → 0`）+ `Compact SimpleFOC`（`TMC6300+INA240` 在线采样）
+  - `5-10` `LibreSolar BMS-5S50` 分板架构（厚铜功率开关板 + 1 oz 控制板，双板自由直角 `2 → 0` / `1 → 0` 清零）
+- **规则与可复现证据库升级**：
+  - 新增 3 条大功率电机与 BMS 硬规则（`MTR-GATE-001`、`MTR-CSA-001`、`BMS-CELL-001`，规则总数升至 **`27`** 条，Schema `3.4.0`）。
+  - 新增 `domain-05-motor-drive-bms-10cases.md`、`measurements/domain05_sources.csv`（15 份原件 SHA-256）、`domain05_nets.csv`（397 条网）、`domain05_turns_and_surgery.csv`（92 处试改）与 2 张出版级高清图集（`figures/domain05_corner_surgery.png`、`figures/domain05_routing_atlas.png`）。
+- **迭代验证**：`validate_rules.py`（27 条）、`test_route_tools.py`（11/11）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 6：高压、安规隔离与工业/车载强抗扰（IEC 60664 / AC-DC / 隔离 RS-485 & CAN-FD — 10 大经典实板）**。

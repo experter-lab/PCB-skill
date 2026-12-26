@@ -1,8 +1,8 @@
 {
-  "schema_version": "3.3.0",
-  "skill_version": "v3.3",
+  "schema_version": "3.4.0",
+  "skill_version": "v3.4",
   "updated_at": "2026-12-26",
-  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, and JLCPCB DFM/PCBA signoff.",
+  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, motor drives/BMS, and JLCPCB DFM/PCBA signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -400,6 +400,61 @@
         "gnss_bias_t_current_limit_ohm": 10.0
       },
       "rationale": "Alternating shunt caps across series inductors eliminates shunt-to-shunt crosstalk (SWRA640H Fig. 4-4); GNSS signals sit below thermal noise (-130 dBm) requiring |Z|>500 Ohm RF chokes, 10 Ohm short protection, and ESD protection ahead of fragile SAW filters."
+    },
+    {
+      "id": "MTR-GATE-001",
+      "domain": "domain05_motor_bms",
+      "title": "3-Phase gate-drive wide parallel pairs (GHx/SHx, zero vias preferred), local HF bypass & direct-connect thermal vias",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_SLVA959B", "TI_BOOSTXL_DRV8323_SLVUB01", "TI_3PhGaNInv_SLUUBP1A", "mjbots_moteus_x1_FOC"],
+      "quantitative_gate": {
+        "gate_trace_min_width_mil_1oz": 20.0,
+        "gate_return_parallel_pairing": true,
+        "gate_vias_preferred": 0,
+        "thermal_via_direct_connect": true,
+        "thermal_via_recommended_pad_drill_mil": "20/8",
+        "half_bridge_local_hf_cap_uf_max": 10.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "SLVA959B proves thermal-relief spokes create severe thermal bottlenecks and wide paired GHx/SHx traces suppress dV/dt Miller turn-on; moteus-x1 routes all 6 gate drives on F.Cu with 0 vias at 0.38-0.40 mm."
+    },
+    {
+      "id": "MTR-CSA-001",
+      "domain": "domain05_motor_bms",
+      "title": "Motor shunt & VDRAIN Kelvin Net-Tie differential routing with CSA-adjacent RC filter",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_SLVA959B", "TI_3PhGaNInv_SLUUBP1A", "Vedder_VESC4_BLDC_FOC", "ZombieServo_STSPIN32G4_FOC"],
+      "quantitative_gate": {
+        "kelvin_net_tie_required": true,
+        "differential_pair_split_around_via_allowed": false,
+        "csa_filter_cap_nf_typ": 1.0,
+        "inline_gan_csa_min_cm_v": 80.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Explicit Net-Ties on shunt and VDRAIN pins prevent power-plane IR drops from corrupting FOC current loops or triggering false VDS overcurrent faults."
+    },
+    {
+      "id": "BMS-CELL-001",
+      "domain": "domain05_motor_bms",
+      "title": "Multi-cell BMS (BQ76952) cell-balance protection, VC16 low-R tap, SRP/SRN Kelvin, and 100A via farms",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_BQ76952EVM_SLUUC33A", "TI_BQ769x2_Balancing_SLUAA81A", "LibreSolar_BMS_C1_16S100A"],
+      "quantitative_gate": {
+        "internal_balance_rin_min_ohm": 20.0,
+        "external_balance_rin_max_ohm": 100.0,
+        "top_cell_vc16_rin_ohm": 20.0,
+        "external_balance_fet_zener_clamp_required": true,
+        "srp_srn_kelvin_vias_preferred": 0,
+        "high_current_100a_bus_min_vias": 100
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Pack shorts throw 40-60 V across top cell filter resistors requiring gate Zener clamps; VC16 needs 20 Ohm to prevent multi-cell balance IR error; LibreSolar BMS-C1 uses 319 power vias and 0-via 7.8/8.0 mm SRP/SRN Kelvin routing."
     }
   ]
 }
