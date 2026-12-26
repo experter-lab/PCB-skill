@@ -1,0 +1,14 @@
+﻿case_id,board,format,filename,bytes,sha256,origin_url
+D4-01,TI_CC13xx_CC26xx_RF_Guide,TI_AN_PDF,D4_01_TI_CC13xx_CC26xx_RF_SWRA640.pdf,1976415,a2fcd2c4cb2074ea4e6eaac63f14c53d50b107d4fa2b2d0e60cfb452837ee6f6,https://www.ti.com/lit/pdf/swra640
+D4-02,TI_24G_MIFA_PCB_Antenna,TI_AN_PDF,D4_02_TI_24G_PCB_Antenna_SWRA117.pdf,2320715,5e1a8153fd8987d628f4d550501610b932be939e3a3e9afdf3809f7d176cae4f,https://www.ti.com/lit/pdf/swra117
+D4-03,TI_CC3235_DualBand_WiFi,TI_EVM_PDF,D4_03_TI_CC3235_WiFi_SWRU536.pdf,2322763,b6958ca8336b061f92e376bde1a364dd3da8a4fe9809dfa96f0c0e774de19b36,https://www.ti.com/lit/pdf/swru536
+D4-04,TI_LMX2594_15GHz_PLL_EVM,TI_EVM_PDF,D4_04_TI_LMX2594_15G_PLL_SNAU210.pdf,1877361,54400fe461d00787eb6b156d932c2aa381a8b17e87be97f858427328dbb0bff7,https://www.ti.com/lit/pdf/snau210
+D4-05,TI_CC1352P_IPC_Balun,TI_AN_PDF,D4_05_TI_CC1352P_20dBm_PA_SWRA629.pdf,5397751,41900fe9210c8bd8dded4162336aa9acd071452604df5ad6ba7fb05e4fb4dd52,https://www.ti.com/lit/pdf/swra629
+D4-05B,ublox_ZED_F9P_GNSS_Manual,VENDOR_PDF,D4_05b_ublox_ZED_F9P_GNSS_UBX18010802.pdf,6495002,47aa1c77a7363b77c2746088cc97386a9af16758923525c42902d598fc9f5de2,https://content.u-blox.com/sites/default/files/ZED-F9P_IntegrationManual_UBX-18010802.pdf
+D4-06,LibreVNA_6GHz_6L,kicad_pcb,VNA.kicad_pcb,8313601,c615ce83fc1cb99bcdc7fefaaae2b71f3d7b29a76b7a0451d4e8ff365677df48,https://github.com/jankae/LibreVNA
+D4-07,HackRF_One_6GHz_SDR,kicad_pcb,hackrf-one.kicad_pcb,4717665,4ea39aab7f6df25348bf46d58b1d041741e9401abae217709f7b2f31b43000b3,https://github.com/greatscottgadgets/hackrf
+D4-08,OperaCake_RF_Switch,kicad_pcb,operacake.kicad_pcb,951813,1de4991ad4b0acb41f169f0fce3883fd27703b8aff451117f0f96356daad7d4a,https://github.com/greatscottgadgets/hackrf
+D4-08B,GSG_LNA915_Sub1G,kicad_pcb,LNA915.kicad_pcb,110428,c7b683ce20beb65153e2b4f424cecada6be3fe70c78c94008b39d7e69b8cbc68,https://github.com/greatscottgadgets/hackrf
+D4-09,nRF52840_24G_BLE,kicad_pcb,board.kicad_pcb,751703,8f3db77ea98580d3ce01dc874b275f669565a596fd746379c448e0a78fa16d02,https://github.com/scottyob/nrf52840-uno
+D4-09B,ESP32S3_4L_WiFi_BLE,kicad_pcb,ESP32_Board.kicad_pcb,849253,8ee91e864e95c788c761caf6b129db34813079635a5a9bd5523e373471fe1cb3,https://github.com/Fred98246/ESP-32-Dev-Board
+D4-10,ZED_F9P_L1L2_GNSS_RTK,kicad_pcb,Feather-ZED-F9P-GPS-Rev1.kicad_pcb,446081,b6c2fde6f118902759e48e8c082b9f344a188777b6d8e7fc2a8ac05408a566ad,https://github.com/averywallis/Feather-ZED-F9P-GPS

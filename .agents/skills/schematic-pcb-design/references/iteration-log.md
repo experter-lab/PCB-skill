@@ -202,3 +202,23 @@
   - 新增 3 条高速规则（`HS-DIFF-001`、`HS-ETH-001`、`HS-DDR-001`，规则总数升至 **`21`** 条，Schema `3.2.0`）。
 - **可复现证据库与图集**：新增 `domain-03-highspeed-digital-10cases.md`、`measurements/domain03_sources.csv`（12 份原件 SHA-256）、`domain03_nets.csv`（1,035 条高速网络）、`domain03_turns_and_surgery.csv` 与 2 张白底抗锯齿出版级图集（`figures/domain03_corner_surgery.png`、`figures/domain03_routing_atlas.png`）。
 - **迭代验证**：`validate_rules.py`（21 条）、`test_route_tools.py`（11/11）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 4：射频、无线通信与天线（RF / Wi-Fi / BLE / LoRa / GNSS — 10 大经典实板）**。
+
+---
+
+### v3.3 — 2026-12-26 | 8 大领域 × 10 经典实板计划 — 领域 4（射频、无线通信与天线）10/10 全通关
+
+- **10 大实板母本（覆盖 Sub-1G / GNSS L1-L2 / 2.4-5G Wi-Fi & BLE / 6G VNA & SDR / 15G 混压微波 PLL）**：
+  - `4-01` TI `SWRA640H`（CC13xx/CC26xx：巴伦 `<=1.5 dB / 10°` 对称、LC 滤波异侧交错防串扰、单频 Pi vs 双频 `LC+CL`、`+20 dBm` 屏蔽罩）
+  - `4-02` TI `SWRA117D`（`AN043` 2.4 GHz `15.2×5.7 mm` MIFA PCB 天线精确毫米尺寸 + 塑料外壳下移 ~80 MHz 实测失谐曲线）
+  - `4-03` TI `SWRU536`（CC3235 2.4/5 GHz 双频 Wi-Fi：`50 Ω` CPWG 渐变锥度、`>= 2` 孔/地盘、L2 专辟 DC/DC 独立回流线保频谱模板、中心焊盘钢网二分）
+  - `4-04` TI `SNAU210B`（15 GHz `LMX2594EVM`：混压 `RO4003 16 mil + FR4` 叠构、L3 电源层在 15 GHz RF 下整片挖空、`C0G/NP0` 环路滤波）
+  - `4-05` TI `SWRA629A`（陶瓷 `0805` IPC 替代 23 颗分立件、`1.26 mm / 0.25 mm` 严控）+ u-blox `ZED-F9P` `UBX-18010802-R16`（GNSS `-130 dBm` 热噪底、Bias-Tee `|Z| > 500 Ω`、`10 Ω` 限流、SAW 前置 ESD、防热风温漂）
+  - `4-06` `LibreVNA 6GHz 6L`（`122` 条真圆弧 `50 Ω` 走线、`2,481` 颗 GND 过孔占 **`84.6%`**、L2 污染 `0.0%`、焊盘轴向 `82.0% / 0.0%` 非标、试改 `12 → 5`）
+  - `4-07` `HackRF One 6GHz SDR`（4L `In1/In2` 污染 `< 0.9%`、屏蔽罩分舱、试改自由直角 `26 → 2`）
+  - `4-08` `OperaCake 6GHz`（4 路 `0.305 mm` 零孔顶层对称开关 `58.07 vs 58.04 mm`）+ `GSG LNA915`（`100% F.Cu` 零孔零直角零歪角 `0.293 mm` LNA 链）
+  - `4-09` `nRF52840 BLE`（`0` 歪角、`80.3%` 轴向）+ `ESP32-S3 4L Wi-Fi`（`In1.Cu` 污染 `0.0%`）
+  - `4-10` `Feather ZED-F9P RTK`（`366` 颗 GND 屏蔽孔占 **`87.4%`**、`RF_IN 5.45 mm / 0 孔`、试改自由直角 **`8 → 0` 清零**）
+- **规则与可复现证据库升级**：
+  - 新增 3 条射频量化硬规则（`RF-CPWG-001`、`RF-ANT-001`、`RF-FRONT-001`，规则总数升至 **`24`** 条，Schema `3.3.0`）。
+  - 新增 `domain-04-rf-wireless-antenna-10cases.md`、`measurements/domain04_sources.csv`（13 份原件 SHA-256）、`domain04_nets.csv`（561 条网）、`domain04_turns_and_surgery.csv`（142 处试改）与 2 张出版级高清图集（`figures/domain04_corner_surgery.png`、`figures/domain04_routing_atlas.png`，含真圆弧微带与屏蔽地孔墙重绘）。
+- **迭代验证**：`validate_rules.py`（24 条）、`test_route_tools.py`（11/11）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 5：大功率电机驱动、逆变与 BMS（10 大经典实板）**。

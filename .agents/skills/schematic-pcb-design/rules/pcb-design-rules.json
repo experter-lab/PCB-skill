@@ -1,8 +1,8 @@
 {
-  "schema_version": "3.2.0",
-  "skill_version": "v3.2",
+  "schema_version": "3.3.0",
+  "skill_version": "v3.3",
   "updated_at": "2026-12-26",
-  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, and JLCPCB DFM/PCBA signoff.",
+  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, and JLCPCB DFM/PCBA signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -346,6 +346,60 @@
       },
       "check_entrypoint": "scripts/route_auditor.py",
       "rationale": "8L DC-SCM boards maintain 0.0-0.1% inner plane contamination while 4L DDR3 (Zynq7010_4L) slices 45 mm (2.9%) through the In1 GND plane; every layer change must pair return GND vias within <= 1.5 mm."
+    },
+    {
+      "id": "RF-CPWG-001",
+      "domain": "domain04_rf_wireless",
+      "title": "50-Ohm RF CPWG smooth arcs/tapered pad entry, unbroken L2 GND (0% cut), and <= lambda/20 via fence",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_CC3235_SWRU536", "TI_LMX2594_SNAU210", "LibreVNA_6GHz_6L", "OperaCake_RF_Switch", "GSG_LNA915"],
+      "quantitative_gate": {
+        "target_impedance_ohm": 50.0,
+        "impedance_tolerance_pct": 10.0,
+        "rf_right_angles_allowed": false,
+        "l2_gnd_under_rf_cuts_allowed": false,
+        "via_fence_max_spacing_mm_2g4_6g": 2.0,
+        "pad_width_tapering_required": true
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "LibreVNA (122 true circular arcs, 2481 GND fence vias = 84.6%, 0% L2 contamination) and TI SWRU536/SNAU210 prove smooth arcs, tapered pad transitions, unbroken L2 GND, and dense via fences preserve return loss and isolation up to 6-15 GHz."
+    },
+    {
+      "id": "RF-ANT-001",
+      "domain": "domain04_rf_wireless",
+      "title": "Antenna edge/corner placement, full-stackup copper void keepout, and post-enclosure matching network",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_SWRA117_AN043", "TI_SWRA640H", "TI_CC3235_SWRU536", "ESP32S3_4L_WiFi"],
+      "quantitative_gate": {
+        "copper_under_antenna_keepout_all_layers": false,
+        "single_band_match_topology": "Pi_3_element",
+        "dual_band_match_topology": "LC_plus_CL_4_element",
+        "target_vswr_max": 2.0,
+        "tune_inside_final_enclosure": true
+      },
+      "rationale": "Plastic enclosures detune 2.4 GHz PCB antennas downward by ~80 MHz (SWRA117D Fig. 4); all copper layers must be cleared under antenna keepouts and a Pi (single-band) or LC+CL (dual-band) match must be provisioned right at the feed point."
+    },
+    {
+      "id": "RF-FRONT-001",
+      "domain": "domain04_rf_wireless",
+      "title": "RF balun symmetry, alternating-side LC filter shunts, >=2 filter GND vias, and GNSS Bias-Tee + ESD",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_SWRA640H", "TI_SWRA629A", "TI_CC3235_SWRU536", "ublox_ZED_F9P_UBX18010802", "ZED_F9P_L1L2_GNSS_RTK"],
+      "quantitative_gate": {
+        "balun_amp_imbalance_max_db": 1.5,
+        "balun_phase_imbalance_max_deg": 10.0,
+        "lc_filter_shunts_alternating_sides": true,
+        "filter_gnd_pad_min_vias": 2,
+        "gnss_bias_t_choke_min_ohm_1_to_1p8ghz": 500.0,
+        "gnss_bias_t_current_limit_ohm": 10.0
+      },
+      "rationale": "Alternating shunt caps across series inductors eliminates shunt-to-shunt crosstalk (SWRA640H Fig. 4-4); GNSS signals sit below thermal noise (-130 dBm) requiring |Z|>500 Ohm RF chokes, 10 Ohm short protection, and ESD protection ahead of fragile SAW filters."
     }
   ]
 }
