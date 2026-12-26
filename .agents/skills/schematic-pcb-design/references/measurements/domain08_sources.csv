@@ -1,0 +1,21 @@
+﻿case_id,board,format,filename,bytes,sha256,origin_url
+D8-01,TI_TPS65987_USB_PD_SLVA888C,TI_AN_PDF,D8_01_TI_USB_PD_TPS65987_SLVA888.pdf,1488774,bc25a571bac713354999c309bbae60ccd4679593739477e0fb98ca5769b66198,https://www.ti.com/lit/an/slva888/slva888.pdf
+D8-01B,TI_TPS25750EVM_100W_PD_SLVUBY2A,TI_EVM_PDF,D8_01b_TI_TPS25750EVM_SLVUBY2.pdf,1893426,0fa26680eff7d54bb0483707ec9f1a3d8656da3df80097017b450f299f54a737,https://www.ti.com/lit/ug/slvuby2/slvuby2.pdf
+D8-02,ST_MEMS_Handling_TN0018_Rev8,ST_TN_PDF,D8_02_ST_MEMS_Handling_TN0018.pdf,3535248,96a3c4e4aec5033848847c2a89c3d39bfcb893e3334ea1f510b6c80085666b59,https://www.st.com/resource/en/technical_note/tn0018-handling-mounting-and-soldering-guidelines-for-mems-devices-stmicroelectronics.pdf
+D8-03,TI_TAS2764_Audio_SLAA872,TI_AN_PDF,D8_03_TI_Audio_TAS2781_SLAA872.pdf,2696945,91fd93bb9ab00585df00d53033b22b5f0d093835f4bc0785feb41bf4ab011833,https://www.ti.com/lit/an/slaa872/slaa872.pdf
+D8-04,ST_AN5040_LSM6DSL_IMU,ST_AN_PDF,D8_04_ST_AN5040_LSM6DSL_IMU.pdf,1577159,3454f94c0bfc46d8908d672aa18c65d1daa2b0157b17e186fe842dc01e93bf29,https://www.st.com/resource/en/application_note/an5040-lsm6dsl-alwayson-3d-accelerometer-and-3d-gyroscope-stmicroelectronics.pdf
+D8-04B,Dual_STM32H753_TripleIMU_FC_Rev2,ALTIUM_PDF,Schematic flight controller rev2.pdf,1583355,e97cc270fac7bd074d70e2a349beb1aeec2143775469f849270566fa83ca0c44,https://github.com/hiteshbhoyar03/flight-controller-v2
+D8-05,PocketPD_USB_PD_100W,kicad_pcb,PicoPDSupply.kicad_pcb,1136574,dc0e4bcfc08d3237a6cfd44b896a29edff1560caef70f3a9da10f87bc3efc2ce,https://github.com/CentyLab/PocketPD_HW
+D8-05-SCH,PocketPD_USB_PD_100W,kicad_sch,PicoPDSupply.kicad_sch,12047,151a5d544a3767a5069df5807315ae5b6c3f960d3d55c2ff9c09989991437002,https://github.com/CentyLab/PocketPD_HW
+D8-06,JBeeBK_STUSB4500_PD_Sink,kicad_pcb,USB_PD_JB.kicad_pcb,746491,b039bcb1d5ed109db96dd312a8b255dcb72bebff3292463d57aa62b91de11eec,https://github.com/JBeeBK/USB_C_PD
+D8-06-SCH,JBeeBK_STUSB4500_PD_Sink,kicad_sch,USB_PD_JB.kicad_sch,2565,ca3234c38c08687e2f3e5e3a020b2202cc96ce60a9bcb496bd68e420c8553e49,https://github.com/JBeeBK/USB_C_PD
+D8-07,Pandore_CS4272_ProAudio,kicad_pcb,pandore.kicad_pcb,13507327,2ff7e496bdbf9de1fdc4a085688bb1592a4e13fb88bb3fe51846f9e4c64d1fe0,https://github.com/filliformes/pandore
+D8-07-SCH,Pandore_CS4272_ProAudio,kicad_sch,pandore.kicad_sch,119398,a947cecf1c6e2feaff12629056dd5abe5e30626becb31d2a30b41ceca62fa0db,https://github.com/filliformes/pandore
+D8-08,Arturo182_SGTL5000_Codec,kicad_pcb,sgtl5000_breakout.kicad_pcb,180503,7338a5b06a4ffcca0e08d47f77ebec5ee1c25827bc17e7708003f2623bad3f6c,https://github.com/arturo182/pmod_sgtl5000_breakout
+D8-08-SCH,Arturo182_SGTL5000_Codec,sch,sgtl5000_breakout.sch,14174,081c05e825227ccf096b8f11251de82ca0ab12cc99af231683d373653966d8d1,https://github.com/arturo182/pmod_sgtl5000_breakout
+D8-09,Dimitri_IMU_RC_LSM6DSO,kicad_pcb,imu_rc_car.kicad_pcb,805018,a5882abe33019e48e1445b36b143b946b9a020897c0ef7914a03a46767839516,https://github.com/DimitriOnLSD/imu-rc
+D8-09-SCH,Dimitri_IMU_RC_LSM6DSO,kicad_sch,imu_rc_car.kicad_sch,249656,40903a9384f09366cc5239115cc2a157692aa5f5c43ed84f1de59a22153882de,https://github.com/DimitriOnLSD/imu-rc
+D8-09B,AnyShake_ICM42688_IMU,kicad_pcb,ICM-42688.kicad_pcb,446414,52150f39037a2f5f91660f0796aa4bb9f66db7c451fb224de0332eea6f6b2c4d,https://github.com/anyshake/icm-42688-breakout
+D8-09B-SCH,AnyShake_ICM42688_IMU,kicad_sch,ICM-42688.kicad_sch,143605,85528c2c2811b5eafe5bc8b88e6a3997c9d46f225bfc0471cb22a8c88a0e39a1,https://github.com/anyshake/icm-42688-breakout
+D8-10,STM32H7S3_600MHz_Carrier,kicad_pcb,STM32H7_Board.kicad_pcb,4818990,987656d0aeb639a1e1bb88811e830045435fe17a9315c53ff27111f6a78d5dc4,https://github.com/phancak/STM32H7_Board
+D8-10-SCH,STM32H7S3_600MHz_Carrier,kicad_sch,STM32H7_Board.kicad_sch,144557,28b1bd5b19b3fe46ab33cc6978e198187eed5fe0819fe42eacca39f236d2929b,https://github.com/phancak/STM32H7_Board

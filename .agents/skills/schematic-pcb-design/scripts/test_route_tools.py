@@ -166,6 +166,43 @@ class TestRouteTools(unittest.TestCase):
         finally:
             os.remove(tpath)
 
+    def test_kicad9_multiline_via_with_teardrops_and_capping(self):
+        # KiCad 9 inserts capping/covering/plugging/filling/teardrops (>250 chars) before (net N)
+        import tempfile
+        kicad9_txt = """(kicad_pcb (version 20241229)
+  (net 0 "")
+  (net 7 "I2S_MCLK")
+  (via
+    (at 50.5 60.25)
+    (size 0.6)
+    (drill 0.3)
+    (layers "F.Cu" "B.Cu")
+    (free yes)
+    (capping no)
+    (covering (front no) (back no))
+    (plugging (front no) (back no))
+    (filling no)
+    (teardrops
+      (best_length_ratio 0.5)
+      (max_length 1)
+      (best_width_ratio 1)
+      (max_width 2)
+      (curved_edges no)
+    )
+    (net 7)
+  )
+)"""
+        with tempfile.NamedTemporaryFile("w", suffix=".kicad_pcb", delete=False, encoding="utf-8") as tf:
+            tf.write(kicad9_txt)
+            tpath = tf.name
+        try:
+            bd = ra.load_kicad(tpath)
+            self.assertEqual(len(bd["vias"]), 1)
+            self.assertEqual(bd["vias"][0]["net"], "I2S_MCLK")
+            self.assertAlmostEqual(bd["vias"][0]["hole"], 0.3, places=4)
+        finally:
+            os.remove(tpath)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

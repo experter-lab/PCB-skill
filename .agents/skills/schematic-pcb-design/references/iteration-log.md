@@ -285,3 +285,26 @@
   - 新增 3 条高密 HDI 与柔性板硬规则（`HDI-BGA-001`、`HDI-WCSP-001`、`FPC-BEND-001`，规则总数升至 **`33`** 条，Schema `3.6.0`）。
   - 新增 `domain-07-hdi-bga-fpc-10cases.md`、`measurements/domain07_sources.csv`（16 份原件 SHA-256）、`domain07_schematics.csv`（6 套原理图审计）、`domain07_nets.csv`（659 条网）、`domain07_turns_and_surgery.csv`（27 处试改）与 2 张出版级高清图集（`figures/domain07_corner_surgery.png`、`figures/domain07_routing_atlas.png`）。
 - **迭代验证**：`validate_rules.py`（33 条）、`test_route_tools.py`（12/12）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。收官之战：**领域 8：通用嵌入式混合信号与传感器融合（USB-C PD / IMU 防应力 / 音频 Codec / Pixhawk 飞控 — 10 大经典实板）**。
+
+---
+
+### v3.7 — 2026-12-26 | 8 大领域 × 10 经典实板全通关收官 — 领域 8（通用嵌入式混合信号与传感器融合）10/10 五维全通关
+
+- **里程碑**：**8 / 8 全部 PCB 工程领域 × 每领域 10 大真实经典实板研究计划圆满收官**（累计 SHA-256 核验原厂 AN/EVM 与量产开源工程 **`110+`** 份原件、`4,000+` 条实测关键网络、16 张白底出版级高清走线与试改图集、`36` 条可机检量化硬规则、`13/13` 自动化回归单测）。
+- **领域 8 十大实板母本（覆盖百瓦 USB-C PD、MEMS 惯导防应力、高保真 I2S/Class-D 音频与多核飞控/高速 MCU）**：
+  - `8-01` TI `SLVA888C` + `SLVUBY2A`（`TPS65987/88` & `TPS25750EVM` 100W PD：CC 零串件且 `>= 8 mil`、`220 pF` 贴脚、单向低 Vf TVS 防 40V 热插拔过冲与负反冲、`>= 1` 孔/500 mA）
+  - `8-02` ST `TN0018 Rev 8` (2025)（MEMS 贴装防应力圣经：顶层本体正下方零铜/零线/零孔、对称细线禁地铜直连焊盘、NC 脚留盘焊接、禁 Underfill 与超声波、距螺丝/接插件 `> 2 mm`、`<= 1000 µstrain`）
+  - `8-03` TI `SLAA872`（`TAS2764` Class-D/I2S 音频：L2 完整实心纯地、电源脚至退耦电容零过孔、EMI 滤波电感/磁珠前置 `>= 1.5 MHz`、喇叭端开尔文 `VSNS` 串 `1 kΩ`）
+  - `8-04` ST `AN5040` + `Dual-STM32H753` 三冗余 IMU 飞控（`3V3_A/B` 双核隔离、双 `2.2 µF VCAP`、`BMI088 + ICM-42688-P + ICM-45686` 分挂 `SPI4/6` 且全 `nCS` 配 `100 kΩ` 上拉、`MMC5983MA` 磁力计隔离）
+  - `8-05` `PocketPD_HW`（2L KiCad 9.0.5 100W PPS：`74LVC1G17` 防软件误驱、`free90 6 → 0`；审出 `32V` TVS > `24V` IC 上限、`100 µF` 预充浪涌与 `CC2 = 5.1 mil` 偏细三项真实隐患）
+  - `8-06` `JBeeBK STUSB4500`（4L USB-C PD：`In1.Cu = 0.1%`、`USB_OUT = 3.0 mm` 零孔顶层、`CC1/CC2 = 0.25 mm` 合规、`free90 2 → 0`）
+  - `8-07` `Pandore CS4272`（4L 25 页 687 器件 24-bit/192 kHz 隔离音频 + 双 GbE：形式 99.7% MPN / 0 全局标签满分却爆发 `ERR-001` I2C 反接、`ERR-002` `YC124` 排阻脚序旋转 I2S、`ERR-003` RJ45 劈裂 TIA-568 双绞对三大 P0 勘误，固化为“逐脚功能与方向网表核查”P0 铁律）
+  - `8-08` `Arturo182 SGTL5000`（2L 音频典范：`72/75` 地孔占 `96.0%`、95.1% 走线锁顶层、模拟与 I2S 全零过孔、零直角零歪角）
+  - `8-09` `Dimitri LSM6DSO` + `AnyShake ICM-42688-P`（`78.9%` 地孔、底部 `0` 孔合规，但机检揪出 `1` 条顶层线穿 LGA-14 腹部反例）
+  - `8-10` `STM32H7S3 600MHz Carrier`（4L KiCad 9：`716` 孔中 `521` 地孔占 `72.8%`、`L18 <= 1.0 mm = 73.3%`、`In1/In2` 污染 `0.2%/0.0%`、`110` 条原生真圆弧 FMC 调长、试改 `free90 7 → 2`）
+- **引擎实板反哺第 3 次重大升级（KiCad 9 多行过孔/焊盘 S 表达式解析器）**：
+  - 针对 KiCad 9 `(via ...)` 内嵌 `(capping/covering/plugging/filling/teardrops ...)` 超过旧版 140 字符窗口的问题，将 `route_auditor.py` 全面升级为**括号配平完整 S 表达式块解析**，单轮恢复 **`2,768` 颗 KiCad 9 过孔**，并新增回归单测 `test_kicad9_multiline_via_with_teardrops_and_capping`（**`13/13` 全绿**）。
+- **规则与可复现证据库升级**：
+  - 新增 3 条嵌入式混合信号硬规则（`EMB-USBC-001`、`EMB-MEMS-001`、`EMB-AUDIO-001`，规则总数达 **`36`** 条，Schema `3.7.0`）。
+  - 新增 `domain-08-embedded-sensor-fusion-10cases.md`、`measurements/domain08_sources.csv`（20 份原件 SHA-256）、`domain08_schematics.csv`（7 套原理图审计）、`domain08_nets.csv`（694 条网）、`domain08_turns_and_surgery.csv`（25 处试改）与 2 张出版级高清图集（`figures/domain08_corner_surgery.png`、`figures/domain08_routing_atlas.png`）。
+- **迭代验证**：`validate_rules.py`（36 条）、`test_route_tools.py`（13/13）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。**8 大领域全量深度研习圆满毕业，可随时承接百满分工程级实板重绘与评审！**

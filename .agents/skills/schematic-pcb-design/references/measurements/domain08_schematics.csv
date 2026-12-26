@@ -1,0 +1,8 @@
+﻿case_id,board,format,referenced_sheets,orphan_sch_files,components,power_symbols,pwr_flags,no_connects,hier_labels,global_labels,local_labels,footprint_pct,mpn_bom_pct,datasheet_pct,dnp_marked,text_notes
+D8-05,PocketPD_USB_PD_100W,kicad_sch (v6-9),4,0,88,13,0,36,32,0,86,100.0,92.0,10.2,0,27
+D8-06,JBeeBK_STUSB4500_PD_Sink,kicad_sch (v6-9),4,0,82,68,2,12,0,27,38,100.0,18.3,13.4,0,14
+D8-07,Pandore_CS4272_ProAudio,kicad_sch (v6-9),25,0,687,356,0,187,204,0,649,100.0,99.7,99.4,42,41
+D8-08,Arturo182_SGTL5000_Codec,legacy .sch (v5),1,0,15,19,2,1,0,0,22,100.0,0.0,13.3,0,0
+D8-09,Dimitri_IMU_RC_LSM6DSO,kicad_sch (v6-9),1,0,36,28,0,20,0,60,0,100.0,0.0,19.4,0,9
+D8-09B,AnyShake_ICM42688_IMU,kicad_sch (v6-9),1,0,24,19,3,0,0,0,28,100.0,0.0,25.0,0,0
+D8-10,STM32H7S3_600MHz_Carrier,kicad_sch (v6-9),7,1,110,123,5,83,259,0,407,100.0,8.2,11.8,0,38

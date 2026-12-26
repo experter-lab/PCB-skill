@@ -19,7 +19,7 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── rules/
-            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 3.6.0，33 条带证据等级与量化门禁）
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 3.7.0，36 条带证据等级与量化门禁）
             ├── references/
             │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
             │   ├── domain-02-smps-power-integrity-10cases.md # 领域 2：开关电源与电源完整性 10/10 经典实板专著 + 图集
@@ -28,6 +28,7 @@
             │   ├── domain-05-motor-drive-bms-10cases.md # 领域 5：大功率电机驱动、GaN 逆变与 16S BMS 10/10 专著 + 图集
             │   ├── domain-06-hv-isolation-emc-10cases.md# 领域 6：高压安规隔离、230VAC 开槽与工业/车载抗扰 10/10 专著 + 图集
             │   ├── domain-07-hdi-bga-fpc-10cases.md     # 领域 7：高密 BGA / VIPPO / WCSP 与高速柔性 FPC 10/10 五维专著 + 图集
+            │   ├── domain-08-embedded-sensor-fusion-10cases.md # 领域 8：USB-C PD / MEMS IMU / 音频 Codec / 多核飞控 10/10 五维收官专著 + 图集
             │   ├── reference-board-teardowns.md         # 跨领域真实大师 PCB/TI 官方 EVM + 反例板逐层拆解图鉴
             │   ├── layout-patterns-cookbook.md          # 9 大工程级几何布局与微观走线范式图谱（直接查表复用）
             │   ├── precision-analog-inamp-layout.md     # 精密模拟、仪表放大器 CMRR/RFI/C0G/REF<1Ω、保护环、开尔文与 LFCSP 工艺
@@ -35,7 +36,7 @@
             │   ├── schematic-standards.md               # 原理图、符号封装、STM32 最小系统、电平兼容与 ERC 手册
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B、ISO 7089 安装孔、0°/90° 丝印、DFT 与嘉立创 DFM
-            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v3.6）
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已圆满迭代至 v3.7，8/8 领域全通关）
             │   ├── measurements/                        # SHA-256 校验的原始工程来源、逐网坐标量测与试改 CSV 数据库
             │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/

@@ -1,0 +1,26 @@
+﻿case_id,board,net,layer,surgery,at_mm,width_mm,setback_or_jog_mm,delta_len_mm,min_clr_before_mm,min_clr_after_mm,nearest_foreign
+D8-05,PocketPD_USB_PD_100W,+3.3V,F.Cu,micro_jog_delete,"(61.6600, 59.9800)",0.3,0.02828,-0.01657,,0.42462,VIA(GND)
+D8-05,PocketPD_USB_PD_100W,+3.3V,F.Cu,chamfer_90_to_45,"(66.2600, 66.3800)",0.3,0.351,-0.20561,-0.15,-0.15,PAD:U7.7(GND)
+D8-05,PocketPD_USB_PD_100W,GND,F.Cu,chamfer_90_to_45,"(41.7600, 73.0500)",0.7,0.144,-0.08435,-0.254,-0.2,PAD:J1.A9(VBUS)
+D8-05,PocketPD_USB_PD_100W,GND,F.Cu,chamfer_90_to_45,"(53.5600, 36.2000)",0.25,0.09,-0.05272,0.49862,0.52891,PAD:SW2.2(Net-(C26-Pad1))
+D8-05,PocketPD_USB_PD_100W,GND,F.Cu,chamfer_90_to_45,"(59.3600, 63.7000)",0.3,0.225,-0.1318,0.4055,0.4055,/MicroController/QSPI_SD0
+D8-05,PocketPD_USB_PD_100W,GND,F.Cu,chamfer_90_to_45,"(41.7600, 66.3550)",0.6,0.1463,-0.08567,-0.3,-0.3,PAD:J1.A4(VBUS)
+D8-05,PocketPD_USB_PD_100W,VBUS,F.Cu,chamfer_90_to_45,"(50.2250, 61.1500)",0.13,0.2025,-0.11862,0.0225,0.0225,PAD:U2.21(unconnected-(U2-NC-Pad21))
+D8-06,JBeeBK_STUSB4500_PD_Sink,GND,F.Cu,micro_jog_delete,"(143.2000, 95.9750)",0.35,0.03536,-0.02071,,0.62227,Net-(U1-VREG_2V7)
+D8-06,JBeeBK_STUSB4500_PD_Sink,SHUNT_OUT,F.Cu,micro_jog_delete,"(165.2870, 82.8000)",1.0,0.83085,-0.00071,,0.25,GND
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/RESET,B.Cu,micro_jog_delete,"(140.8500, 116.5000)",0.35,0.1,-0.05858,,0.725,VIA(/STM32G0/SWDIO)
+D8-06,JBeeBK_STUSB4500_PD_Sink,RXD_MCU,B.Cu,micro_jog_delete,"(145.4000, 108.6500)",0.25,0.05,-0.02929,,0.66924,TXD_MCU
+D8-09,Dimitri_IMU_RC_LSM6DSO,+7V4,F.Cu,micro_jog_delete,"(120.1000, 102.0000)",1.0,0.4,0.0,,0.9,PAD:C2.2(GND)
+D8-10,STM32H7S3_600MHz_Carrier,GND,F.Cu,micro_jog_delete,"(161.4820, 100.5940)",0.3,0.17678,-0.0,,0.14975,PAD:C91.1(SMPS_OUT2_3V3+)
+D8-10,STM32H7S3_600MHz_Carrier,GND,F.Cu,micro_jog_delete,"(156.2100, 92.9290)",0.3,0.07875,0.00025,,0.27525,/Interface_Headers/NRST
+D8-10,STM32H7S3_600MHz_Carrier,GND,F.Cu,micro_jog_delete,"(190.4500, 110.4500)",0.15,0.07071,-0.0,,0.34392,/FMC_D15
+D8-10,STM32H7S3_600MHz_Carrier,GND,B.Cu,micro_jog_delete,"(122.9750, 112.7500)",0.2,0.07071,-0.04142,,0.35,/Interface_Headers/SWDIO
+D8-10,STM32H7S3_600MHz_Carrier,GND,B.Cu,micro_jog_delete,"(167.6500, 78.6500)",0.3,0.15,-0.0,,0.38966,SMPS_OUT2_3V3+
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D7,F.Cu,micro_jog_delete,"(179.0753, 84.6782)",0.1521,0.0025,-0.00108,,0.3131,PAD:SDRAM1.1(SMPS_OUT2_3V3+)
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/SWDIO_R,B.Cu,micro_jog_delete,"(109.1250, 97.7000)",0.15,0.03536,-0.02071,,0.275,/Interface_Headers/SWCLK_R
+D8-10,STM32H7S3_600MHz_Carrier,SMPS_OUT1_1V2+,F.Cu,micro_jog_delete,"(130.1500, 86.9500)",0.5,0.35,-0.0,,0.33817,VIA(/Interface_Headers/BTB17)
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PD8_FMC_NBL0_R,F.Cu,micro_jog_delete,"(145.0000, 84.7000)",0.1521,0.05,-0.02929,,0.42395,SMPS_OUT2_3V3+
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/NAND_R{slash}B#,F.Cu,micro_jog_delete,"(133.8740, 84.6260)",0.1521,0.00148,-0.0009,,0.19995,PAD:IC5.88(GND)
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D4,B.Cu,micro_jog_delete,"(181.8000, 91.9000)",0.1521,0.1,-0.0,,0.39895,VIA(GND)
+D8-10,STM32H7S3_600MHz_Carrier,/LCD_Interface/FMC_NOE,B.Cu,micro_jog_delete,"(187.9000, 77.1500)",0.1521,0.15,0.0,,0.2979,/Memory/NAND_CE#
+D8-10,STM32H7S3_600MHz_Carrier,GND,F.Cu,chamfer_90_to_45,"(156.3500, 99.9190)",0.3,0.2921,-0.17108,-0.15,-0.15,PAD:IC5.12(SMPS_OUT2_3V3+)

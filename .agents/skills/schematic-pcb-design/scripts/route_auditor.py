@@ -201,21 +201,35 @@ def load_kicad(path: str) -> dict:
             }
         )
 
+    def extract_sexpr_block(src: str, start_idx: int) -> str:
+        depth = 0
+        for j in range(start_idx, len(src)):
+            ch = src[j]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return src[start_idx:j + 1]
+        return src[start_idx:start_idx + 600]
+
     vias = []
-    for idx, m in enumerate(
-        re.finditer(
-            r'\(via\s+(?:(?:blind|micro|locked)\s+)*\(at\s+([-\d.]+)\s+([-\d.]+)\)\s+\(size\s+([-\d.]+)\)(?:\s+\(drill\s+([-\d.]+)\))?[\s\S]{0,140}?\(net\s+("[^"]*"|\d+)\)',
-            txt,
-        )
-    ):
+    for idx, m in enumerate(re.finditer(r'\(via\s+', txt)):
+        vblk = extract_sexpr_block(txt, m.start())
+        mat = re.search(r'\(at\s+([-\d.]+)\s+([-\d.]+)\)', vblk)
+        msz = re.search(r'\(size\s+([-\d.]+)\)', vblk)
+        mnet = re.search(r'\(net\s+("[^"]*"|\d+)\)', vblk)
+        if not (mat and msz and mnet):
+            continue
+        mdr = re.search(r'\(drill\s+([-\d.]+)\)', vblk)
         vias.append(
             {
                 "id": f"via_{idx}",
-                "net": resolve_net(m.group(5)),
-                "x": float(m.group(1)),
-                "y": float(m.group(2)),
-                "diameter": float(m.group(3)),
-                "hole": float(m.group(4) or 0.3),
+                "net": resolve_net(mnet.group(1)),
+                "x": float(mat.group(1)),
+                "y": float(mat.group(2)),
+                "diameter": float(msz.group(1)),
+                "hole": float(mdr.group(1)) if mdr else 0.3,
             }
         )
 
@@ -241,7 +255,7 @@ def load_kicad(path: str) -> dict:
             pw, ph = float(pm.group(6)), float(pm.group(7))
             wx = fx + px * ca - py * sa
             wy = fy + px * sa + py * ca
-            sub = blk[pm.end():pm.end() + 260]
+            sub = extract_sexpr_block(blk, pm.start())
             mn = re.search(r'\(net\s+(\d+)\s+(?:"([^"]*)"|([^\s\)]+))\)', sub)
             if mn:
                 nname = (mn.group(2) if mn.group(2) is not None else mn.group(3)).strip()

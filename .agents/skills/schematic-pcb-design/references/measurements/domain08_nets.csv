@@ -1,0 +1,695 @@
+﻿case_id,board,net,class,pad_count,layers,seg_count,total_len_mm,arc_len_mm,vias,detour_ratio
+D8-05,PocketPD_USB_PD_100W,/Connection/V_OUTPUT,OTHER,11,F.Cu,8,10.2542,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/MicroController/ADC3,ANALOG,3,F.Cu,6,6.4711,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/MicroController/D_Internal+,OTHER,2,F.Cu,7,3.1858,0.0,0,1.101
+D8-05,PocketPD_USB_PD_100W,/MicroController/D_Internal-,OTHER,2,F.Cu,7,3.1858,0.0,0,1.006
+D8-05,PocketPD_USB_PD_100W,/MicroController/GPIO1,DIGITAL,3,B.Cu+F.Cu,17,23.3384,0.0,2,
+D8-05,PocketPD_USB_PD_100W,/MicroController/GPIO10,DIGITAL,2,F.Cu,3,12.6036,0.0,0,1.259
+D8-05,PocketPD_USB_PD_100W,/MicroController/GPIO11,DIGITAL,2,F.Cu,6,12.3791,0.0,0,1.462
+D8-05,PocketPD_USB_PD_100W,/MicroController/GPIO18,DIGITAL,3,B.Cu+F.Cu,12,15.9912,0.0,2,
+D8-05,PocketPD_USB_PD_100W,/MicroController/GPIO19,DIGITAL,3,F.Cu,8,17.4852,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/MicroController/GPIO2,DIGITAL,2,B.Cu+F.Cu,14,20.2691,0.0,2,1.75
+D8-05,PocketPD_USB_PD_100W,/MicroController/GPIO20,DIGITAL,3,F.Cu,6,16.6459,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/MicroController/GPIO24,DIGITAL,2,B.Cu+F.Cu,9,17.0683,0.0,2,1.448
+D8-05,PocketPD_USB_PD_100W,/MicroController/QSPI_SCLK,DIGITAL,2,F.Cu,7,7.1314,0.0,0,1.263
+D8-05,PocketPD_USB_PD_100W,/MicroController/QSPI_SD0,DIGITAL,2,F.Cu,5,5.2717,0.0,0,1.0
+D8-05,PocketPD_USB_PD_100W,/MicroController/QSPI_SD1,DIGITAL,2,F.Cu,5,3.1064,0.0,0,1.088
+D8-05,PocketPD_USB_PD_100W,/MicroController/QSPI_SD2,DIGITAL,2,F.Cu,5,3.0064,0.0,0,1.069
+D8-05,PocketPD_USB_PD_100W,/MicroController/QSPI_SD3,DIGITAL,2,F.Cu,7,8.389,0.0,0,1.394
+D8-05,PocketPD_USB_PD_100W,/MicroController/SWCLK,DIGITAL,2,B.Cu+F.Cu,14,23.9264,0.0,1,1.188
+D8-05,PocketPD_USB_PD_100W,/MicroController/SWDIO,DIGITAL,2,B.Cu+F.Cu,13,25.1585,0.0,1,1.139
+D8-05,PocketPD_USB_PD_100W,/MicroController/USB_D+,DIGITAL,5,F.Cu,19,20.3388,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/MicroController/USB_D-,DIGITAL,5,F.Cu,20,19.8316,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/MicroController/XIN,OTHER,3,F.Cu,6,9.7088,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/MicroController/XOUT,OTHER,2,F.Cu,2,4.2353,0.0,0,1.0
+D8-05,PocketPD_USB_PD_100W,/MicroController/~{BOOT},OTHER,2,F.Cu,8,31.3426,0.0,0,1.366
+D8-05,PocketPD_USB_PD_100W,/MicroController/~{QSPI_CS},DIGITAL,4,B.Cu+F.Cu,20,20.6746,0.0,4,
+D8-05,PocketPD_USB_PD_100W,/MicroController/~{RESET},DIGITAL,2,F.Cu,4,3.7814,0.0,0,1.248
+D8-05,PocketPD_USB_PD_100W,/Power/AP_5V,POWER,2,F.Cu,3,3.806,0.0,0,1.104
+D8-05,PocketPD_USB_PD_100W,/Power/CC1,OTHER,5,F.Cu,6,11.8754,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/Power/CC2,OTHER,5,B.Cu+F.Cu,16,21.1993,0.0,2,
+D8-05,PocketPD_USB_PD_100W,/Power/OTP,OTHER,2,B.Cu+F.Cu,15,28.9531,0.0,2,2.195
+D8-05,PocketPD_USB_PD_100W,/Power/PD_INT_R,OTHER,2,F.Cu,2,1.6489,0.0,0,
+D8-05,PocketPD_USB_PD_100W,/Power/SCL_0,DIGITAL,6,B.Cu+F.Cu,49,89.23,0.0,6,
+D8-05,PocketPD_USB_PD_100W,/Power/SDA_0,DIGITAL,6,B.Cu+F.Cu,38,82.8738,0.0,3,
+D8-05,PocketPD_USB_PD_100W,/Power/VBUS_Sensed,POWER,4,B.Cu+F.Cu,11,10.4636,0.0,2,
+D8-05,PocketPD_USB_PD_100W,Net-(U7-~{Alert}),OTHER,2,B.Cu+F.Cu,8,13.3277,0.0,2,1.085
+D8-05,PocketPD_USB_PD_100W,VBUS,POWER,18,B.Cu+F.Cu,39,59.534,0.0,4,
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/BUTTON_1,OTHER,2,F.Cu,4,13.4309,0.0,0,1.099
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/BUTTON_2,OTHER,2,F.Cu,9,19.7989,0.0,0,1.789
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/LED_12V,POWER,2,F.Cu,2,17.567,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/LED_15V,POWER,2,F.Cu,2,18.6916,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/LED_20V,DIGITAL,2,F.Cu,2,19.8162,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/LED_5V,POWER,2,F.Cu,2,16.4072,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/LED_9V,DIGITAL,2,F.Cu,2,16.4424,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/SWDCLK{slash}BOOT,DIGITAL,4,B.Cu+F.Cu,8,30.5581,0.0,1,
+D8-06,JBeeBK_STUSB4500_PD_Sink,/STM32G0/SWDIO,DIGITAL,2,B.Cu+F.Cu,7,26.2355,0.0,1,1.043
+D8-06,JBeeBK_STUSB4500_PD_Sink,/USB Stuff/CC1,DIGITAL,4,B.Cu+F.Cu,14,28.2086,0.0,2,
+D8-06,JBeeBK_STUSB4500_PD_Sink,/USB Stuff/CC2,DIGITAL,4,B.Cu+F.Cu,17,36.9366,0.0,3,
+D8-06,JBeeBK_STUSB4500_PD_Sink,/USB Stuff/USB_OUT,DIGITAL,5,F.Cu,2,28.3941,0.0,0,
+D8-06,JBeeBK_STUSB4500_PD_Sink,/USB Stuff/VBUS_VS_DISCH,POWER,2,B.Cu+F.Cu+In2.Cu,8,16.0442,0.0,2,1.007
+D8-06,JBeeBK_STUSB4500_PD_Sink,I2C_SCL,DIGITAL,6,B.Cu+F.Cu+In2.Cu,21,86.1328,0.0,4,
+D8-06,JBeeBK_STUSB4500_PD_Sink,I2C_SDA,DIGITAL,6,B.Cu+F.Cu+In2.Cu,27,99.4479,0.0,4,
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(C6-Pad2),OTHER,2,F.Cu,3,6.6723,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(D10-A),OTHER,2,F.Cu,2,2.3083,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(D11-A),OTHER,2,F.Cu,2,3.1508,0.0,0,0.957
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(D6-A),OTHER,2,F.Cu,2,2.2999,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(D7-A),OTHER,2,F.Cu,2,2.2957,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(D8-A),OTHER,2,F.Cu,2,2.2916,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(D9-A),OTHER,2,F.Cu,2,2.3124,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(U1-ADDR0),OTHER,2,B.Cu+F.Cu,12,19.3474,0.0,2,2.092
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(U1-ADDR1),OTHER,2,B.Cu+F.Cu,8,12.711,0.0,2,1.48
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(U1-DISCH),ANALOG,2,F.Cu,7,9.7323,0.0,0,1.394
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(U1-VBUS_EN_SNK),POWER,2,B.Cu+F.Cu,7,14.8643,0.0,2,1.387
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(U1-VREG_1V2),OTHER,2,F.Cu,2,2.3281,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(U1-VREG_2V7),OTHER,2,F.Cu,3,2.4831,0.0,0,1.126
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(U3-USBDM),DIGITAL,2,F.Cu,2,2.6577,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,Net-(U3-USBDP),DIGITAL,2,F.Cu,3,2.6494,0.0,0,1.0
+D8-06,JBeeBK_STUSB4500_PD_Sink,RXD_MCU,DIGITAL,2,B.Cu+F.Cu,12,20.9785,0.0,2,1.426
+D8-06,JBeeBK_STUSB4500_PD_Sink,TXD_MCU,DIGITAL,2,B.Cu+F.Cu,8,19.0851,0.0,2,1.306
+D8-06,JBeeBK_STUSB4500_PD_Sink,VBUS,POWER,21,F.Cu,16,54.5807,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/AUDMST.SCL,DIGITAL,4,B.Cu+F.Cu,32,178.1732,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/AUDMST.SDA,DIGITAL,4,F.Cu,24,168.8268,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 1/INBUF.FB+,ANALOG,5,B.Cu,10,12.3474,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 1/INBUF.FB-,ANALOG,5,B.Cu,10,12.4527,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 1/INBUF.IN+,ANALOG,5,B.Cu+F.Cu,8,8.0069,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 1/INBUF.IN-,ANALOG,5,B.Cu+F.Cu,9,8.1069,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 1/INBUF.OUT+,ANALOG,4,B.Cu,6,4.7129,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 1/INBUF.OUT-,ANALOG,4,B.Cu,6,4.712,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 2/INBUF.FB+,ANALOG,5,B.Cu,9,12.2234,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 2/INBUF.FB-,ANALOG,5,B.Cu,10,12.4113,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 2/INBUF.IN+,ANALOG,5,B.Cu+F.Cu,8,8.0069,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 2/INBUF.IN-,ANALOG,5,B.Cu+F.Cu,9,8.1069,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 2/INBUF.OUT+,ANALOG,4,B.Cu,6,4.7129,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/IN buffer 2/INBUF.OUT-,ANALOG,4,B.Cu,6,4.712,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/LINE1IN.SIG+,ANALOG,3,B.Cu+F.Cu,5,13.1805,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/LINE1IN.SIG-,ANALOG,3,B.Cu+F.Cu,6,8.6577,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/LINE2IN.SIG+,ANALOG,3,B.Cu+F.Cu,5,13.3012,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/LINE2IN.SIG-,ANALOG,3,B.Cu+F.Cu,5,9.5835,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/MIC1IN.SIG+,ANALOG,2,B.Cu+F.Cu,5,7.8571,0.0,1,1.19
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/MIC1IN.SIG-,ANALOG,2,B.Cu+F.Cu,5,9.3521,0.0,1,1.12
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/MIC2IN.SIG+,ANALOG,2,B.Cu+F.Cu,14,9.5785,0.0,1,1.704
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/MIC2IN.SIG-,ANALOG,2,B.Cu+F.Cu,4,9.5255,0.0,1,1.292
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/MICLINE1.SIG+,ANALOG,4,B.Cu+F.Cu,21,68.1868,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/MICLINE1.SIG-,ANALOG,4,B.Cu+F.Cu,21,66.0329,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/MICLINE2.SIG+,ANALOG,4,B.Cu+F.Cu,17,35.1124,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/MICLINE2.SIG-,ANALOG,4,B.Cu+F.Cu,17,35.1124,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/VCM,REF_GUARD,5,B.Cu+In1.Cu,32,95.3375,0.0,4,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/_LINE1IN.SIG+,ANALOG,4,B.Cu+F.Cu,19,36.1546,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/_LINE1IN.SIG-,ANALOG,4,B.Cu+F.Cu,18,36.0295,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/_LINE2IN.SIG+,ANALOG,4,B.Cu+F.Cu,16,34.0922,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/_LINE2IN.SIG-,ANALOG,4,B.Cu+F.Cu,14,34.1481,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/_MIC1IN.SIG+,ANALOG,5,B.Cu+F.Cu,17,42.3766,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/_MIC1IN.SIG-,ANALOG,5,B.Cu+F.Cu,17,42.6066,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/_MIC2IN.SIG+,ANALOG,5,B.Cu+F.Cu,17,43.4508,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/_MIC2IN.SIG-,ANALOG,5,B.Cu+F.Cu,18,44.0899,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/~{MUTE}.L,ANALOG,5,B.Cu+F.Cu,22,75.764,0.0,6,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio inputs/~{MUTE}.R,ANALOG,5,B.Cu+F.Cu,30,62.4108,0.0,4,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/LEFT.SIG+,ANALOG,3,B.Cu+F.Cu,11,45.4199,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/LEFT.SIG-,ANALOG,3,B.Cu+F.Cu,14,46.0089,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/MONL.SIG-,ANALOG,3,B.Cu+F.Cu,4,19.7267,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/MONR.SIG+,ANALOG,3,B.Cu+F.Cu,6,26.667,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer L/OUT+,ANALOG,3,B.Cu+F.Cu,9,10.2154,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer L/OUT-,ANALOG,3,B.Cu+F.Cu,7,8.4634,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer L/OUTBUF.FB+,OTHER,4,B.Cu,9,11.1272,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer L/OUTBUF.FB-,OTHER,4,B.Cu,9,11.08,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer L/OUTBUF.IN+,ANALOG,3,B.Cu,8,6.4847,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer L/OUTBUF.IN-,ANALOG,3,B.Cu,7,6.3834,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer L/OUTBUF.OUT+,ANALOG,4,B.Cu,7,5.0637,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer L/OUTBUF.OUT-,ANALOG,4,B.Cu,5,5.0185,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer R/OUT+,ANALOG,3,B.Cu+F.Cu,11,11.0468,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer R/OUT-,ANALOG,3,B.Cu+F.Cu,6,7.6154,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer R/OUTBUF.FB+,OTHER,4,B.Cu,13,15.1643,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer R/OUTBUF.FB-,OTHER,4,B.Cu,13,15.117,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer R/OUTBUF.IN+,ANALOG,3,B.Cu,12,9.2563,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer R/OUTBUF.IN-,ANALOG,3,B.Cu,10,9.139,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer R/OUTBUF.OUT+,ANALOG,4,B.Cu,8,5.0779,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT buffer R/OUTBUF.OUT-,ANALOG,4,B.Cu,8,6.7014,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT monitor/LEFT,OTHER,4,B.Cu+F.Cu,5,7.25,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUT monitor/RIGHT,OTHER,4,B.Cu+F.Cu,7,7.0571,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUTL.SIG+,ANALOG,3,F.Cu,9,34.6022,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUTL.SIG-,ANALOG,3,F.Cu,9,33.8359,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUTR.SIG+,ANALOG,3,F.Cu,10,31.2103,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/OUTR.SIG-,ANALOG,3,F.Cu,11,31.0383,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/RIGHT.SIG+,ANALOG,3,B.Cu+F.Cu,22,37.7295,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/RIGHT.SIG-,ANALOG,3,B.Cu+F.Cu,27,36.5608,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/VCM,REF_GUARD,5,B.Cu+In1.Cu,29,54.483,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Audio outputs/VCMMON,REF_GUARD,9,F.Cu,29,58.9922,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/CODEC/CTL.SCL,DIGITAL,4,B.Cu+F.Cu,11,17.8476,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/CODEC/CTL.SDA,DIGITAL,4,B.Cu+F.Cu,12,15.0117,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/CODEC/DATA.MCLK,DIGITAL,3,F.Cu,5,10.4179,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/CODEC/DATA.RXD0,DIGITAL,3,F.Cu,5,10.3841,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/CODEC/DATA.TXCLK,DIGITAL,3,F.Cu,5,8.5381,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/CODEC/DATA.TXD0,DIGITAL,3,B.Cu+F.Cu,9,16.1787,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/CODEC/DATA.TXFS,DIGITAL,3,F.Cu,5,8.5398,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/CPU.MCLK,DIGITAL,2,B.Cu+F.Cu,14,159.0754,0.0,1,1.171
+D8-07,Pandore_CS4272_ProAudio,/Audio/CPU.RXD0,DIGITAL,2,B.Cu+F.Cu,18,163.7419,0.0,1,1.169
+D8-07,Pandore_CS4272_ProAudio,/Audio/CPU.TXCLK,DIGITAL,2,B.Cu+F.Cu,17,160.3309,0.0,1,1.173
+D8-07,Pandore_CS4272_ProAudio,/Audio/CPU.TXD0,DIGITAL,2,B.Cu+F.Cu,20,159.6075,0.0,1,1.156
+D8-07,Pandore_CS4272_ProAudio,/Audio/CPU.TXFS,DIGITAL,2,B.Cu+F.Cu,19,159.0654,0.0,1,1.158
+D8-07,Pandore_CS4272_ProAudio,/Audio/CPU.~{RST},DIGITAL,2,B.Cu+F.Cu,28,155.7908,0.0,3,1.146
+D8-07,Pandore_CS4272_ProAudio,/Audio/EN,OTHER,3,B.Cu+F.Cu,21,189.7398,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO0,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO1,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO10,DIGITAL,2,F.Cu,2,5.1083,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO11,DIGITAL,2,F.Cu,2,5.1083,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO12,DIGITAL,2,F.Cu,2,5.1083,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO13,DIGITAL,2,F.Cu,2,4.0183,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO2,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO24,DIGITAL,2,F.Cu,2,5.1083,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO25,DIGITAL,2,F.Cu,2,5.1083,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO26,DIGITAL,2,F.Cu,2,5.1083,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO27,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO28,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO29,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO3,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO30,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO31,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO32,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO36,DIGITAL,2,F.Cu,2,4.0183,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO37,DIGITAL,2,F.Cu,2,4.0183,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO38,DIGITAL,2,F.Cu,2,4.0183,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO39,DIGITAL,2,F.Cu,2,4.0183,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO4,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO40,DIGITAL,2,F.Cu,2,4.0183,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO41,DIGITAL,2,F.Cu,2,4.0183,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO5,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO6,DIGITAL,2,F.Cu,2,5.1124,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/GPIO9,DIGITAL,2,F.Cu,2,5.1083,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Audio/Isolation/CODEC.~{RST},DIGITAL,3,B.Cu+F.Cu,12,31.3612,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Audio/Isolation/MCU.MCLK,DIGITAL,2,F.Cu,12,20.2362,0.0,0,2.158
+D8-07,Pandore_CS4272_ProAudio,/Audio/Isolation/MCU.RXD0,DIGITAL,2,B.Cu+F.Cu,6,19.83,0.0,1,1.024
+D8-07,Pandore_CS4272_ProAudio,/Audio/Isolation/MCU.TXCLK,DIGITAL,2,F.Cu,14,20.1598,0.0,0,3.305
+D8-07,Pandore_CS4272_ProAudio,/Audio/Isolation/MCU.TXD0,DIGITAL,2,B.Cu+F.Cu,7,18.8652,0.0,1,1.043
+D8-07,Pandore_CS4272_ProAudio,/Audio/Isolation/MCU.TXFS,DIGITAL,2,F.Cu,13,17.5665,0.0,0,4.275
+D8-07,Pandore_CS4272_ProAudio,/Audio/Isolation/MCU.~{RST},DIGITAL,2,F.Cu,4,6.5526,0.0,0,1.042
+D8-07,Pandore_CS4272_ProAudio,/Audio/MIDI.RX,DIGITAL,2,F.Cu,13,105.2878,0.0,0,1.36
+D8-07,Pandore_CS4272_ProAudio,/Audio/MIDI.TX,DIGITAL,2,F.Cu,11,112.0834,0.0,0,1.368
+D8-07,Pandore_CS4272_ProAudio,/Audio/Power/REGV48.OUT,OTHER,6,F.Cu,16,14.9197,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Audio/USB.D+,DIGITAL,2,F.Cu,12,84.0413,0.0,0,1.061
+D8-07,Pandore_CS4272_ProAudio,/Audio/USB.D-,DIGITAL,2,F.Cu,12,84.0413,0.0,0,1.078
+D8-07,Pandore_CS4272_ProAudio,/Audio/_USB.D+,DIGITAL,2,F.Cu,13,78.1571,0.0,0,1.033
+D8-07,Pandore_CS4272_ProAudio,/Audio/_USB.D-,DIGITAL,2,F.Cu,13,78.1642,0.0,0,1.039
+D8-07,Pandore_CS4272_ProAudio,/Audio/~{PROGRAM},OTHER,2,B.Cu+F.Cu,18,99.8492,0.0,2,1.135
+D8-07,Pandore_CS4272_ProAudio,/Audio/~{RST},DIGITAL,2,B.Cu+F.Cu,17,100.0855,0.0,2,1.14
+D8-07,Pandore_CS4272_ProAudio,/Computer/AUDIO.MIDI.RX,DIGITAL,2,B.Cu+F.Cu,10,78.3867,0.0,2,1.29
+D8-07,Pandore_CS4272_ProAudio,/Computer/AUDIO.MIDI.TX,DIGITAL,2,B.Cu+F.Cu,13,86.5332,0.0,2,1.359
+D8-07,Pandore_CS4272_ProAudio,/Computer/BIOS mem/BIOS.IO0,OTHER,2,B.Cu+F.Cu,7,11.6951,0.0,1,1.176
+D8-07,Pandore_CS4272_ProAudio,/Computer/BIOS mem/BIOS.IO1,OTHER,2,B.Cu+F.Cu,8,8.1216,0.0,1,2.321
+D8-07,Pandore_CS4272_ProAudio,/Computer/BIOS mem/BIOS.IO2,OTHER,2,B.Cu+F.Cu,5,7.0941,0.0,1,1.563
+D8-07,Pandore_CS4272_ProAudio,/Computer/BIOS mem/BIOS.IO3,OTHER,2,B.Cu+F.Cu,7,8.9365,0.0,1,1.206
+D8-07,Pandore_CS4272_ProAudio,/Computer/BIOS mem/BIOS.SCK,OTHER,2,B.Cu+F.Cu,5,10.5627,0.0,1,1.257
+D8-07,Pandore_CS4272_ProAudio,/Computer/Boot control/RSTSW,DIGITAL,2,B.Cu+F.Cu,14,76.881,0.0,2,1.122
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/DEBUG.RX,DIGITAL,2,B.Cu+F.Cu,9,55.7914,0.0,1,1.049
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/DEBUG.TX,DIGITAL,2,B.Cu+F.Cu,8,49.5549,0.0,1,1.034
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/FANCPU.PWM,DIGITAL,2,B.Cu+F.Cu,13,44.836,0.0,1,1.256
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/FANCPU.TAC,OTHER,2,B.Cu+F.Cu,11,46.0454,0.0,1,1.335
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/GPP_F15,OTHER,2,B.Cu+F.Cu,4,2.916,0.0,1,1.0
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/I2C3.SCL,DIGITAL,3,B.Cu+F.Cu,12,34.0704,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/I2C3.SDA,DIGITAL,3,B.Cu+F.Cu,10,33.5495,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/I2C4.SCL,DIGITAL,3,B.Cu+F.Cu,12,34.508,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/I2C4.SDA,DIGITAL,3,B.Cu+F.Cu,11,32.1506,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/SYSCPU.PWM,DIGITAL,2,B.Cu+F.Cu,13,49.3068,0.0,1,1.351
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/SYSCPU.TAC,OTHER,2,B.Cu+F.Cu,13,51.6657,0.0,1,1.386
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/UART0.RX,DIGITAL,2,B.Cu+F.Cu,6,13.216,0.0,1,1.0
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/UART0.TX,DIGITAL,2,B.Cu+F.Cu,4,14.8646,0.0,1,1.048
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/UART1.RX,DIGITAL,2,B.Cu+F.Cu,5,16.234,0.0,1,1.05
+D8-07,Pandore_CS4272_ProAudio,/Computer/Computer module/UART1.TX,DIGITAL,2,B.Cu+F.Cu,9,20.0235,0.0,1,1.154
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.CLK+,DIGITAL,2,F.Cu,7,47.8348,0.0,0,1.09
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.CLK-,DIGITAL,2,F.Cu,7,48.5804,0.0,0,1.086
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.D0+,OTHER,2,F.Cu,7,44.5792,0.0,0,1.077
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.D0-,OTHER,2,F.Cu,7,45.3248,0.0,0,1.073
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.D1+,OTHER,2,F.Cu,7,41.4236,0.0,0,1.064
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.D1-,OTHER,2,F.Cu,7,42.1691,0.0,0,1.06
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.D2+,OTHER,2,F.Cu,7,38.3734,0.0,0,1.052
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.D2-,OTHER,2,F.Cu,7,39.1189,0.0,0,1.048
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.DDC.CLK,DIGITAL,3,B.Cu+F.Cu,15,54.7219,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Computer/DISP.HPD,OTHER,3,B.Cu+F.Cu,11,45.7908,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHI.HSI0+,OTHER,2,B.Cu+F.Cu,16,49.0473,0.0,1,1.353
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHI.HSI0-,OTHER,2,B.Cu+F.Cu,16,49.0473,0.0,1,1.348
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHI.HSO0+,OTHER,2,B.Cu+F.Cu,13,32.4441,0.0,1,1.194
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHI.HSO0-,OTHER,2,B.Cu+F.Cu,13,32.4441,0.0,1,1.188
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHI.REFCLK+,REF_GUARD,2,B.Cu+F.Cu,13,28.5038,0.0,1,1.052
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHI.REFCLK-,REF_GUARD,2,B.Cu+F.Cu,10,27.7241,0.0,1,1.03
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.HSI0+,OTHER,2,B.Cu+F.Cu,20,57.2028,0.0,1,1.201
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.HSI0-,OTHER,2,B.Cu+F.Cu,19,56.4572,0.0,1,1.206
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.HSO0+,OTHER,2,B.Cu+F.Cu,19,78.5869,0.0,1,1.699
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.HSO0-,OTHER,2,B.Cu+F.Cu,21,77.8413,0.0,1,1.714
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.REFCLK+,REF_GUARD,2,B.Cu+F.Cu,21,54.3309,0.0,1,1.245
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.REFCLK-,REF_GUARD,2,B.Cu+F.Cu,21,52.8604,0.0,1,1.236
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.SUSCLK,DIGITAL,3,B.Cu+F.Cu,34,98.558,0.0,7,
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.~{CLKREQ},DIGITAL,2,B.Cu+F.Cu,30,57.2594,0.0,3,1.336
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.~{PERST},DIGITAL,6,B.Cu+F.Cu,61,181.7751,0.0,5,
+D8-07,Pandore_CS4272_ProAudio,/Computer/ETHX.~{WAKE},OTHER,6,B.Cu+F.Cu,68,174.5269,0.0,8,
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.D+,OTHER,2,B.Cu+F.Cu,14,84.6238,0.0,1,1.533
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.D-,OTHER,2,B.Cu+F.Cu,14,83.1699,0.0,1,1.518
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.HSI0+,OTHER,2,B.Cu+F.Cu,17,88.0371,0.0,1,1.583
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.HSI0-,OTHER,2,B.Cu+F.Cu,17,86.5459,0.0,1,1.568
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.HSO0+,OTHER,2,B.Cu+F.Cu,21,100.2594,0.0,1,1.455
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.HSO0-,OTHER,2,B.Cu+F.Cu,21,98.7682,0.0,1,1.445
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.REFCLK+,REF_GUARD,2,B.Cu+F.Cu,16,59.2312,0.0,1,1.199
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.REFCLK-,REF_GUARD,2,B.Cu+F.Cu,16,57.74,0.0,1,1.179
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.SCL,DIGITAL,3,B.Cu+F.Cu,12,38.7982,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.SDA,DIGITAL,3,B.Cu+F.Cu,12,39.1988,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2E.~{CLKREQ},DIGITAL,2,B.Cu+F.Cu,17,46.0409,0.0,2,1.043
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSI0+,OTHER,2,B.Cu+F.Cu,15,30.1186,0.0,1,1.013
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSI0-,OTHER,2,B.Cu+F.Cu,13,30.1186,0.0,1,1.013
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSI1+,OTHER,2,B.Cu+F.Cu,17,30.6363,0.0,1,1.024
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSI1-,OTHER,2,B.Cu+F.Cu,17,30.6363,0.0,1,1.024
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSI2+,OTHER,2,B.Cu+F.Cu,14,30.9263,0.0,1,1.012
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSI2-,OTHER,2,B.Cu+F.Cu,13,30.9263,0.0,1,1.012
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSI3+,OTHER,2,B.Cu+F.Cu,13,31.7133,0.0,1,1.017
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSI3-,OTHER,2,B.Cu+F.Cu,11,31.7133,0.0,1,1.017
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSO0+,OTHER,2,B.Cu+F.Cu,21,28.6567,0.0,2,1.042
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSO0-,OTHER,2,B.Cu+F.Cu,21,28.6567,0.0,2,1.048
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSO1+,OTHER,2,B.Cu+F.Cu,19,30.4974,0.0,2,1.03
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSO1-,OTHER,2,B.Cu+F.Cu,19,30.4883,0.0,2,1.024
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSO2+,OTHER,2,B.Cu+F.Cu,20,28.4289,0.0,2,1.033
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSO2-,OTHER,2,B.Cu+F.Cu,20,28.4296,0.0,2,1.026
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSO3+,OTHER,2,B.Cu+F.Cu,18,32.4774,0.0,2,1.039
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.HSO3-,OTHER,2,B.Cu+F.Cu,19,32.4816,0.0,2,1.034
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.REFCLK+,REF_GUARD,2,B.Cu+F.Cu,19,54.1644,0.0,1,1.201
+D8-07,Pandore_CS4272_ProAudio,/Computer/M2M.REFCLK-,REF_GUARD,2,B.Cu+F.Cu,19,54.1786,0.0,1,1.202
+D8-07,Pandore_CS4272_ProAudio,/Computer/MGMTMCU.D+,OTHER,2,B.Cu+F.Cu,17,65.3025,0.0,1,1.083
+D8-07,Pandore_CS4272_ProAudio,/Computer/MGMTMCU.D-,OTHER,2,B.Cu+F.Cu,17,65.3025,0.0,1,1.061
+D8-07,Pandore_CS4272_ProAudio,/Computer/MGMTMCU.~{USBBOOT},DIGITAL,3,B.Cu+F.Cu,22,92.3693,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/Computer/MGMTMON.PWRB,POWER,2,B.Cu+F.Cu,24,97.1088,0.0,2,1.391
+D8-07,Pandore_CS4272_ProAudio,/Computer/RTIOMCU.D+,OTHER,2,B.Cu+F.Cu,17,66.8687,0.0,1,1.063
+D8-07,Pandore_CS4272_ProAudio,/Computer/RTIOMCU.D-,OTHER,2,B.Cu+F.Cu,17,66.8687,0.0,1,1.042
+D8-07,Pandore_CS4272_ProAudio,/Computer/RTIOMCU.~{USBBOOT},DIGITAL,3,B.Cu+F.Cu,32,119.0633,0.0,4,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB2P3.D+,DIGITAL,4,F.Cu,22,94.5926,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB2P3.D-,DIGITAL,4,F.Cu,22,95.2761,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB2P5.D+,DIGITAL,4,F.Cu,16,81.4108,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB2P5.D-,DIGITAL,4,F.Cu,16,82.1522,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB3P2.D+,DIGITAL,4,B.Cu+F.Cu,30,111.7072,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB3P2.D-,DIGITAL,4,B.Cu+F.Cu,30,113.1759,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB3P2.SSRX+,DIGITAL,4,F.Cu,34,141.0771,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB3P2.SSRX-,DIGITAL,4,F.Cu,31,140.4906,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB3P2.SSTX+,DIGITAL,2,F.Cu,15,97.4087,0.0,0,1.047
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB3P2.SSTX-,DIGITAL,2,F.Cu,15,97.0429,0.0,0,1.045
+D8-07,Pandore_CS4272_ProAudio,/Computer/USBP1.D+,DIGITAL,4,B.Cu+F.Cu,25,103.6355,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USBP1.D-,DIGITAL,4,B.Cu+F.Cu,27,105.3676,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USBP1.SSRX+,DIGITAL,4,F.Cu,24,132.4244,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USBP1.SSRX-,DIGITAL,4,F.Cu,24,131.6599,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Computer/USBP1.SSTX+,DIGITAL,2,F.Cu,14,98.7987,0.0,0,1.039
+D8-07,Pandore_CS4272_ProAudio,/Computer/USBP1.SSTX-,DIGITAL,2,F.Cu,14,98.4425,0.0,0,1.037
+D8-07,Pandore_CS4272_ProAudio,/Computer/USB_OC,DIGITAL,6,B.Cu+F.Cu,32,86.1936,0.0,3,
+D8-07,Pandore_CS4272_ProAudio,/Computer/VUSB.EN,DIGITAL,6,B.Cu+F.Cu,43,91.5421,0.0,5,
+D8-07,Pandore_CS4272_ProAudio,/Display/_HDMI.CLK+,DIGITAL,5,B.Cu+F.Cu,12,8.2649,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/Display/_HDMI.CLK-,DIGITAL,5,B.Cu+F.Cu,16,8.615,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/ETH.VCORE,OTHER,12,B.Cu+F.Cu,40,21.6953,0.0,5,
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/ETHPCIE.RX+,DIGITAL,2,B.Cu,9,5.3577,0.0,0,1.231
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/ETHPCIE.RX-,DIGITAL,2,B.Cu,7,4.6328,0.0,0,1.28
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/ETHPCIE.TX+,DIGITAL,2,B.Cu,3,1.651,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/MDI0+,OTHER,2,B.Cu,11,11.8586,0.0,0,1.122
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/MDI0-,OTHER,2,B.Cu,10,11.8379,0.0,0,1.159
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/MDI1+,OTHER,2,B.Cu,10,9.7524,0.0,0,1.088
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/MDI1-,OTHER,2,B.Cu,10,9.7732,0.0,0,1.136
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/MDI2+,OTHER,2,B.Cu,8,8.4698,0.0,0,1.028
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/MDI2-,OTHER,2,B.Cu,8,8.4905,0.0,0,1.077
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/MDI3+,OTHER,2,B.Cu,6,9.4525,0.0,0,1.047
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/MDI3-,OTHER,2,B.Cu,7,10.1774,0.0,0,1.022
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/PAIR0+,OTHER,2,B.Cu,12,12.2973,0.0,0,1.175
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/PAIR0-,OTHER,2,B.Cu,12,10.2673,0.0,0,1.232
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/PAIR1+,OTHER,2,B.Cu,7,9.2851,0.0,0,1.022
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/PAIR1-,OTHER,2,B.Cu,8,7.2882,0.0,0,1.041
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/PAIR2+,OTHER,2,B.Cu,8,9.4756,0.0,0,1.037
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/PAIR2-,OTHER,2,B.Cu,8,7.4291,0.0,0,1.03
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/PAIR3+,OTHER,2,B.Cu,9,12.494,0.0,0,1.202
+D8-07,Pandore_CS4272_ProAudio,/External Ethernet/PAIR3-,OTHER,2,B.Cu,11,10.7001,0.0,0,1.263
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/ETH.VCORE,OTHER,12,B.Cu+F.Cu,39,23.7536,0.0,5,
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/ETHPCIE.RX+,DIGITAL,2,B.Cu,7,5.1611,0.0,0,1.192
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/ETHPCIE.RX-,DIGITAL,2,B.Cu,7,4.4362,0.0,0,1.234
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/ETHPCIE.TX+,DIGITAL,2,B.Cu,3,1.651,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/ETHPCIE.TX-,DIGITAL,2,B.Cu,4,1.6502,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/MDI0+,OTHER,2,B.Cu,9,9.6699,0.0,0,1.086
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/MDI0-,OTHER,2,B.Cu,9,9.6141,0.0,0,1.196
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/MDI1+,OTHER,2,B.Cu,9,7.0413,0.0,0,1.149
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/MDI1-,OTHER,2,B.Cu,9,6.9947,0.0,0,1.213
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/MDI2+,OTHER,2,B.Cu,7,5.4681,0.0,0,1.011
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/MDI2-,OTHER,2,B.Cu,8,5.4888,0.0,0,1.088
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/MDI3+,OTHER,2,B.Cu,6,7.0776,0.0,0,1.102
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/MDI3-,OTHER,2,B.Cu,7,7.8013,0.0,0,1.061
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/PAIR0+,OTHER,2,B.Cu,12,33.3882,0.0,0,1.022
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/PAIR0-,OTHER,2,B.Cu,11,30.3765,0.0,0,1.049
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/PAIR1+,OTHER,2,B.Cu,8,27.4416,0.0,0,1.028
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/PAIR1-,OTHER,2,B.Cu,8,24.5873,0.0,0,1.07
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/PAIR2+,OTHER,2,B.Cu,8,24.2558,0.0,0,1.04
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/PAIR2-,OTHER,2,B.Cu,8,21.4346,0.0,0,1.094
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/PAIR3+,OTHER,2,B.Cu,9,19.9321,0.0,0,1.146
+D8-07,Pandore_CS4272_ProAudio,/Internal Ethernet/PAIR3-,OTHER,2,B.Cu,8,17.3926,0.0,0,1.273
+D8-07,Pandore_CS4272_ProAudio,/M.2/AE.PET0+,OTHER,2,B.Cu,5,3.0911,0.0,0,1.007
+D8-07,Pandore_CS4272_ProAudio,/M.2/AE.PET0-,OTHER,2,B.Cu,5,3.0911,0.0,0,1.007
+D8-07,Pandore_CS4272_ProAudio,/M.2/M.PET0+,OTHER,2,B.Cu+F.Cu,10,9.9354,0.0,1,1.013
+D8-07,Pandore_CS4272_ProAudio,/M.2/M.PET0-,OTHER,2,B.Cu+F.Cu,10,9.9354,0.0,1,1.013
+D8-07,Pandore_CS4272_ProAudio,/M.2/M.PET1+,OTHER,2,B.Cu+F.Cu,14,7.422,0.0,1,1.044
+D8-07,Pandore_CS4272_ProAudio,/M.2/M.PET1-,OTHER,2,B.Cu+F.Cu,10,7.4179,0.0,1,1.044
+D8-07,Pandore_CS4272_ProAudio,/M.2/M.PET2+,OTHER,2,B.Cu+F.Cu,9,9.9354,0.0,1,1.013
+D8-07,Pandore_CS4272_ProAudio,/M.2/M.PET2-,OTHER,2,B.Cu+F.Cu,7,9.9354,0.0,1,1.013
+D8-07,Pandore_CS4272_ProAudio,/M.2/M.PET3+,OTHER,2,B.Cu+F.Cu,9,6.8354,0.0,1,1.019
+D8-07,Pandore_CS4272_ProAudio,/M.2/M.PET3-,OTHER,2,B.Cu+F.Cu,7,6.8354,0.0,1,1.019
+D8-07,Pandore_CS4272_ProAudio,/MIDI/MIDI.RX,DIGITAL,2,F.Cu,9,19.7311,0.0,0,1.238
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/GROVEA.PRIM,OTHER,2,B.Cu+F.Cu,15,24.7383,0.0,2,1.124
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/GROVEA.SEC,OTHER,2,B.Cu+F.Cu,11,23.2436,0.0,2,1.089
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/GROVEA.V+,POWER,2,B.Cu,4,6.729,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/GROVEB.V+,POWER,2,B.Cu,2,8.079,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/IMU.IRQ1,OTHER,2,F.Cu,5,9.863,0.0,0,1.029
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/IMU.IRQ2,OTHER,2,F.Cu,9,13.4475,0.0,0,1.129
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/IMU.MISO,DIGITAL,2,B.Cu+F.Cu,9,11.3344,0.0,2,1.192
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/IMU.MOSI,DIGITAL,2,F.Cu,5,7.9228,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/IMU.SCK,OTHER,2,F.Cu,7,10.675,0.0,0,1.112
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/IMU.~{SS},OTHER,3,F.Cu,9,10.3077,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/QSPI.D0,DIGITAL,2,B.Cu+F.Cu,12,12.1198,0.0,1,1.784
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/QSPI.D1,DIGITAL,2,B.Cu+F.Cu,8,9.3643,0.0,1,1.551
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/QSPI.D2,DIGITAL,2,B.Cu+F.Cu,7,10.7123,0.0,1,1.526
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/QSPI.D3,DIGITAL,2,B.Cu+F.Cu,9,8.0789,0.0,1,2.06
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/QSPI.SCK,DIGITAL,2,B.Cu+F.Cu,8,9.5141,0.0,1,1.776
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/QSPI.~{CS},DIGITAL,4,B.Cu,5,5.9885,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/_USB.D+,DIGITAL,2,F.Cu,4,4.871,0.0,0,1.015
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/_USB.D-,DIGITAL,2,F.Cu,4,4.871,0.0,0,1.015
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/__USB.D+,DIGITAL,2,F.Cu,4,3.8657,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/MCU/__USB.D-,DIGITAL,2,F.Cu,3,3.794,0.0,0,1.003
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/RGBA.O,OTHER,2,B.Cu+F.Cu,14,52.5187,0.0,1,1.537
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/SDISP.SCK,OTHER,2,F.Cu,11,27.6797,0.0,0,1.134
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/SDISP.~{LATCH},ANALOG,2,B.Cu+F.Cu,15,29.036,0.0,2,1.072
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/SDISP.~{RST},DIGITAL,2,B.Cu+F.Cu,11,27.5407,0.0,2,1.151
+D8-07,Pandore_CS4272_ProAudio,/Mgmt MCU/SDISP.~{SS},OTHER,2,B.Cu+F.Cu,13,34.1378,0.0,2,1.27
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/QSPI.D0,DIGITAL,2,B.Cu+F.Cu,12,12.1198,0.0,1,1.784
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/QSPI.D1,DIGITAL,2,B.Cu+F.Cu,8,9.3643,0.0,1,1.551
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/QSPI.D2,DIGITAL,2,B.Cu+F.Cu,7,10.7123,0.0,1,1.526
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/QSPI.D3,DIGITAL,2,B.Cu+F.Cu,9,8.0789,0.0,1,2.06
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/QSPI.SCK,DIGITAL,2,B.Cu+F.Cu,8,9.5141,0.0,1,1.776
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/QSPI.~{CS},DIGITAL,4,B.Cu,5,4.1028,0.0,0,
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/_USB.D+,DIGITAL,2,F.Cu,8,6.1881,0.0,0,1.448
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/_USB.D-,DIGITAL,2,F.Cu,8,6.1881,0.0,0,1.131
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/__USB.D+,DIGITAL,2,F.Cu,4,3.8657,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/MCU/__USB.D-,DIGITAL,2,F.Cu,3,3.794,0.0,0,1.003
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.AIO0,OTHER,2,F.Cu,4,8.6789,0.0,0,1.046
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.AIO1,OTHER,2,F.Cu,7,12.0127,0.0,0,1.235
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.AIO2,OTHER,2,F.Cu,5,12.5521,0.0,0,1.215
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.AIO3,OTHER,2,F.Cu,5,13.1754,0.0,0,1.202
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.AIO4,OTHER,2,F.Cu,5,14.1816,0.0,0,1.188
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.AIO5,OTHER,2,F.Cu,5,14.9266,0.0,0,1.188
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.AIO6,OTHER,2,F.Cu,6,15.6802,0.0,0,1.19
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.AIO7,OTHER,2,F.Cu,7,16.4837,0.0,0,1.194
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.DIO0,OTHER,2,F.Cu,5,11.1997,0.0,0,1.192
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.DIO1,OTHER,2,F.Cu,4,10.5718,0.0,0,1.205
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.DIO2,OTHER,2,F.Cu,5,10.0605,0.0,0,1.232
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.DIO3,OTHER,2,F.Cu,5,9.4959,0.0,0,1.26
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.DIO4,OTHER,2,F.Cu,3,4.5557,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.DIO5,OTHER,2,F.Cu,5,3.9179,0.0,0,1.072
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.DIO6,OTHER,2,F.Cu,5,3.8764,0.0,0,1.073
+D8-07,Pandore_CS4272_ProAudio,/Real-Time MCU/RTIO.DIO7,OTHER,2,F.Cu,4,4.0983,0.0,0,1.154
+D8-07,Pandore_CS4272_ProAudio,/USB ports/USB2H.VUSB,DIGITAL,5,B.Cu+F.Cu,14,17.7541,0.0,2,
+D8-07,Pandore_CS4272_ProAudio,/USB ports/USB2L.VUSB,DIGITAL,5,B.Cu+F.Cu,11,17.842,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/USB ports/USB3H.VUSB,DIGITAL,5,B.Cu+F.Cu,17,38.6643,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/USB ports/USB3L.VUSB,DIGITAL,5,B.Cu+F.Cu,23,33.9036,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/USB ports/_USB3HIGH.SSTX+,DIGITAL,4,B.Cu+F.Cu,16,18.9256,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/USB ports/_USB3HIGH.SSTX-,DIGITAL,4,B.Cu+F.Cu,17,18.5505,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/USB ports/_USB3LOW.SSTX+,DIGITAL,4,B.Cu+F.Cu,23,23.876,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,/USB ports/_USB3LOW.SSTX-,DIGITAL,4,B.Cu+F.Cu,22,23.1429,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,Net-(BAT1-+),OTHER,2,B.Cu,2,3.9024,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(D1-PadC),ANALOG,2,F.Cu,7,23.8469,0.0,0,1.875
+D8-07,Pandore_CS4272_ProAudio,Net-(D2-PadC),ANALOG,2,F.Cu,3,6.9331,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(D3-PadC),ANALOG,2,F.Cu,2,5.0819,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(D34-PadC),ANALOG,2,F.Cu,6,12.2592,0.0,0,1.155
+D8-07,Pandore_CS4272_ProAudio,Net-(D35-PadC),ANALOG,2,F.Cu,3,7.5509,0.0,0,1.022
+D8-07,Pandore_CS4272_ProAudio,Net-(D43-PadC),ANALOG,2,F.Cu,5,8.1542,0.0,0,1.064
+D8-07,Pandore_CS4272_ProAudio,Net-(E1-LB),OTHER,2,F.Cu,2,4.3061,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(E1-LG),OTHER,2,F.Cu,2,4.5339,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(E1-LR),OTHER,2,F.Cu,2,4.5546,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J1-DDC.CLK),DIGITAL,5,B.Cu+F.Cu,17,21.601,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,Net-(J10-CSRC),DIGITAL,2,F.Cu,2,4.2571,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J10-SHIELD),OTHER,2,B.Cu,3,14.1338,0.0,0,1.1
+D8-07,Pandore_CS4272_ProAudio,Net-(J11-CSINK),DIGITAL,2,F.Cu,2,5.3684,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J11-CSRC),DIGITAL,2,F.Cu,2,5.2512,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J13-PE.~{CLKREQ}),DIGITAL,2,B.Cu+F.Cu,5,3.2685,0.0,1,1.018
+D8-07,Pandore_CS4272_ProAudio,Net-(J13-SUSCLK),DIGITAL,2,B.Cu,5,10.9591,0.0,0,1.011
+D8-07,Pandore_CS4272_ProAudio,Net-(J13-~{LED1}),DIGITAL,2,B.Cu+F.Cu,6,13.5892,0.0,1,1.061
+D8-07,Pandore_CS4272_ProAudio,Net-(J19-PE.~{CLKREQ0}),DIGITAL,3,B.Cu+F.Cu,5,4.6194,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,Net-(J19-SUSCLK),DIGITAL,2,B.Cu,2,2.111,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J19-~{LED1}),DIGITAL,2,B.Cu+F.Cu,14,65.9833,0.0,3,1.453
+D8-07,Pandore_CS4272_ProAudio,Net-(J19-~{LED2}),DIGITAL,2,B.Cu+F.Cu,17,64.4287,0.0,3,1.487
+D8-07,Pandore_CS4272_ProAudio,Net-(J25-VCOMH),OTHER,2,F.Cu,2,2.6657,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J27-Pad4),OTHER,2,B.Cu,4,9.186,0.0,0,1.01
+D8-07,Pandore_CS4272_ProAudio,Net-(J38-Pad4),OTHER,2,B.Cu,5,9.5611,0.0,0,1.041
+D8-07,Pandore_CS4272_ProAudio,Net-(J8-LEDL_A),DIGITAL,2,F.Cu,2,2.1479,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J8-LEDL_C),DIGITAL,2,B.Cu+F.Cu,20,46.0199,0.0,3,1.436
+D8-07,Pandore_CS4272_ProAudio,Net-(J8-LEDR_A),DIGITAL,2,F.Cu,2,2.1487,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J8-LEDR_C),DIGITAL,2,B.Cu+F.Cu,22,51.392,0.0,3,1.222
+D8-07,Pandore_CS4272_ProAudio,Net-(J9-LEDL_A),DIGITAL,2,F.Cu,2,2.9634,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J9-LEDL_C),DIGITAL,2,B.Cu+F.Cu,17,46.5334,0.0,1,1.836
+D8-07,Pandore_CS4272_ProAudio,Net-(J9-LEDR_A),DIGITAL,2,F.Cu,2,2.2584,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(J9-LEDR_C),DIGITAL,2,B.Cu+F.Cu,13,35.2141,0.0,1,1.36
+D8-07,Pandore_CS4272_ProAudio,Net-(JMP13-Pad2),OTHER,2,F.Cu,2,2.5438,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(JMP14-Pad2),OTHER,2,F.Cu,2,2.4766,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(Q10-D),OTHER,2,F.Cu,1,3.05,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(Q12-D),OTHER,2,F.Cu,5,13.9905,0.0,0,1.075
+D8-07,Pandore_CS4272_ProAudio,Net-(Q14-D),OTHER,2,F.Cu,2,2.0828,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(Q14-S),OTHER,2,F.Cu,2,2.7763,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(Q5-D),OTHER,2,F.Cu,2,2.1743,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(Q6-D),OTHER,2,F.Cu,3,2.2328,0.0,0,1.027
+D8-07,Pandore_CS4272_ProAudio,Net-(Q7-D),OTHER,2,F.Cu,3,2.3692,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(Q8-D),OTHER,2,F.Cu,1,3.05,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(Q9-D),OTHER,2,F.Cu,1,3.05,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(R264-Pad1),OTHER,2,B.Cu+F.Cu,4,22.6198,0.0,1,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(R269-Pad1),OTHER,2,B.Cu,2,21.5696,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U1A-TCP0_HPD),OTHER,2,B.Cu+F.Cu,8,9.0874,0.0,1,1.011
+D8-07,Pandore_CS4272_ProAudio,Net-(U1A-TCP1_HPD),OTHER,2,B.Cu+F.Cu,6,9.0874,0.0,1,1.03
+D8-07,Pandore_CS4272_ProAudio,Net-(U1A-~{PROCHOT}),ANALOG,2,B.Cu+F.Cu,28,88.5589,0.0,4,2.468
+D8-07,Pandore_CS4272_ProAudio,Net-(U1B-VBAT),OTHER,2,B.Cu+F.Cu,16,50.2078,0.0,3,1.293
+D8-07,Pandore_CS4272_ProAudio,Net-(U21-MODE),OTHER,2,F.Cu,5,2.5099,0.0,0,1.062
+D8-07,Pandore_CS4272_ProAudio,Net-(U21-SS),OTHER,2,F.Cu,3,2.0564,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U23-INA),ANALOG,2,F.Cu,3,2.408,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U23-INB),OTHER,2,F.Cu,2,2.2982,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U23-INC),OTHER,2,F.Cu,2,2.2029,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U23-IND),OTHER,2,F.Cu,3,2.3127,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U23-OUTE),OTHER,2,F.Cu,3,2.4225,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U34B-OUT),OTHER,2,B.Cu,3,2.2764,0.0,0,1.04
+D8-07,Pandore_CS4272_ProAudio,Net-(U35B-OUT),OTHER,2,B.Cu,3,2.2547,0.0,0,1.069
+D8-07,Pandore_CS4272_ProAudio,Net-(U36B-OUT),OTHER,2,F.Cu,2,2.1716,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U3B-QSPI.~{SS}²(PU)|F0:QMI.~{CS0}),DIGITAL,3,B.Cu+F.Cu,7,5.3256,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,Net-(U3B-SWCLK¹),DIGITAL,2,B.Cu+F.Cu,5,3.0311,0.0,1,1.02
+D8-07,Pandore_CS4272_ProAudio,Net-(U3B-SWDIO¹),DIGITAL,2,B.Cu+F.Cu,5,4.8069,0.0,1,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U3B-XOUT),OTHER,2,F.Cu,3,3.4749,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U4B-QSPI.~{SS}²(PU)|F0:QMI.~{CS0}),DIGITAL,3,B.Cu+F.Cu,7,4.2729,0.0,1,
+D8-07,Pandore_CS4272_ProAudio,Net-(U4B-SWCLK¹),DIGITAL,2,B.Cu+F.Cu,6,5.5527,0.0,1,1.332
+D8-07,Pandore_CS4272_ProAudio,Net-(U4B-SWDIO¹),DIGITAL,2,B.Cu+F.Cu,10,4.6377,0.0,1,1.323
+D8-07,Pandore_CS4272_ProAudio,Net-(U4B-XOUT),OTHER,2,F.Cu,6,6.9497,0.0,0,2.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U7-LED0),DIGITAL,2,B.Cu+F.Cu,14,39.3353,0.0,1,1.832
+D8-07,Pandore_CS4272_ProAudio,Net-(U7-~{ISOLATE}),OTHER,2,B.Cu,3,6.9931,0.0,0,1.125
+D8-07,Pandore_CS4272_ProAudio,Net-(U8-LED0),DIGITAL,2,B.Cu+F.Cu,19,40.8448,0.0,3,1.263
+D8-07,Pandore_CS4272_ProAudio,Net-(U8-RSET),OTHER,2,B.Cu,5,4.0474,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U8-~{ISOLATE}),OTHER,2,B.Cu,2,3.8349,0.0,0,1.004
+D8-07,Pandore_CS4272_ProAudio,Net-(U9-ON{slash}OFF),OTHER,2,F.Cu,3,19.3999,0.0,0,1.0
+D8-07,Pandore_CS4272_ProAudio,Net-(U9-~{PROGRAM}),OTHER,2,F.Cu,3,20.7874,0.0,0,1.037
+D8-08,Arturo182_SGTL5000_Codec,/DIN,OTHER,2,F.Cu,6,16.0621,0.0,0,1.06
+D8-08,Arturo182_SGTL5000_Codec,/DOUT,OTHER,2,F.Cu,8,20.8749,0.0,0,1.11
+D8-08,Arturo182_SGTL5000_Codec,/HP_L,OTHER,2,F.Cu,5,15.6003,0.0,0,1.049
+D8-08,Arturo182_SGTL5000_Codec,/HP_R,OTHER,2,F.Cu,6,22.9484,0.0,0,1.0
+D8-08,Arturo182_SGTL5000_Codec,/LRCLK,DIGITAL,2,F.Cu,5,16.1379,0.0,0,1.063
+D8-08,Arturo182_SGTL5000_Codec,/MCLK,DIGITAL,2,F.Cu,5,17.0243,0.0,0,1.059
+D8-08,Arturo182_SGTL5000_Codec,/MIC,OTHER,3,F.Cu,4,31.4109,0.0,0,
+D8-08,Arturo182_SGTL5000_Codec,/SCL,DIGITAL,3,F.Cu,16,30.7354,0.0,0,
+D8-08,Arturo182_SGTL5000_Codec,/SCLK,DIGITAL,2,F.Cu,7,15.4515,0.0,0,1.081
+D8-08,Arturo182_SGTL5000_Codec,/SDA,DIGITAL,3,F.Cu,15,22.9165,0.0,0,
+D8-08,Arturo182_SGTL5000_Codec,Net-(C6-Pad1),OTHER,2,F.Cu,3,2.6303,0.0,0,1.0
+D8-09,Dimitri_IMU_RC_LSM6DSO,AIN1,ANALOG,2,B.Cu,5,51.7959,0.0,0,1.072
+D8-09,Dimitri_IMU_RC_LSM6DSO,AIN2,ANALOG,2,B.Cu,7,56.1655,0.0,0,1.046
+D8-09,Dimitri_IMU_RC_LSM6DSO,AIN3,ANALOG,2,B.Cu,5,50.79,0.0,0,1.267
+D8-09,Dimitri_IMU_RC_LSM6DSO,AIN4,ANALOG,2,B.Cu,7,45.6316,0.0,0,1.224
+D8-09,Dimitri_IMU_RC_LSM6DSO,BATT_READ_EN,OTHER,2,F.Cu,5,14.2994,0.0,0,1.0
+D8-09,Dimitri_IMU_RC_LSM6DSO,BIN1,OTHER,2,B.Cu,5,70.9766,0.0,0,1.176
+D8-09,Dimitri_IMU_RC_LSM6DSO,BIN2,OTHER,2,B.Cu,7,65.3926,0.0,0,1.136
+D8-09,Dimitri_IMU_RC_LSM6DSO,BIN3,OTHER,2,B.Cu,5,32.719,0.0,0,1.07
+D8-09,Dimitri_IMU_RC_LSM6DSO,BIN4,OTHER,2,B.Cu,11,35.9641,0.0,0,1.077
+D8-09,Dimitri_IMU_RC_LSM6DSO,ENC1,OTHER,2,B.Cu+F.Cu,4,40.6606,0.0,1,1.038
+D8-09,Dimitri_IMU_RC_LSM6DSO,ENC2,OTHER,2,B.Cu+F.Cu,4,37.4914,0.0,1,1.047
+D8-09,Dimitri_IMU_RC_LSM6DSO,ENC3,OTHER,2,B.Cu,7,45.711,0.0,0,1.074
+D8-09,Dimitri_IMU_RC_LSM6DSO,ENC4,OTHER,2,B.Cu,7,48.5598,0.0,0,1.058
+D8-09,Dimitri_IMU_RC_LSM6DSO,MOTOR_FL+,OTHER,2,B.Cu,3,7.3601,0.0,0,1.0
+D8-09,Dimitri_IMU_RC_LSM6DSO,MOTOR_FL-,OTHER,2,B.Cu,7,10.2481,0.0,0,1.497
+D8-09,Dimitri_IMU_RC_LSM6DSO,MOTOR_FR+,OTHER,2,B.Cu,4,6.8346,0.0,0,0.999
+D8-09,Dimitri_IMU_RC_LSM6DSO,MOTOR_FR-,OTHER,2,B.Cu,7,11.9299,0.0,0,1.622
+D8-09,Dimitri_IMU_RC_LSM6DSO,MOTOR_RL+,OTHER,2,B.Cu,4,6.8346,0.0,0,0.998
+D8-09,Dimitri_IMU_RC_LSM6DSO,MOTOR_RL-,OTHER,2,B.Cu,6,12.3076,0.0,0,1.672
+D8-09,Dimitri_IMU_RC_LSM6DSO,MOTOR_RR+,OTHER,2,B.Cu,5,11.8126,0.0,0,1.606
+D8-09,Dimitri_IMU_RC_LSM6DSO,MOTOR_RR-,OTHER,2,B.Cu,7,10.2481,0.0,0,1.498
+D8-09,Dimitri_IMU_RC_LSM6DSO,Net-(J1-Pin_2),OTHER,2,F.Cu,2,9.2965,0.0,0,1.0
+D8-09,Dimitri_IMU_RC_LSM6DSO,Net-(J5-Pin_5),OTHER,2,B.Cu,7,43.2117,0.0,0,1.158
+D8-09,Dimitri_IMU_RC_LSM6DSO,Net-(Q2-D),OTHER,2,F.Cu,3,6.2648,0.0,0,1.235
+D8-09,Dimitri_IMU_RC_LSM6DSO,Net-(U6-VCP),OTHER,2,B.Cu,2,3.5859,0.0,0,1.0
+D8-09,Dimitri_IMU_RC_LSM6DSO,Net-(U6-VINT),POWER,2,B.Cu,2,3.5776,0.0,0,1.0
+D8-09,Dimitri_IMU_RC_LSM6DSO,Net-(U7-VCP),OTHER,2,B.Cu,2,3.5788,0.0,0,1.0
+D8-09,Dimitri_IMU_RC_LSM6DSO,Net-(U7-VINT),POWER,2,B.Cu,2,3.5788,0.0,0,1.0
+D8-09,Dimitri_IMU_RC_LSM6DSO,PRX_BS,DIGITAL,2,B.Cu+F.Cu,10,50.6339,0.0,1,1.712
+D8-09,Dimitri_IMU_RC_LSM6DSO,PRX_FS,DIGITAL,2,B.Cu+F.Cu,6,34.0674,0.0,1,1.037
+D8-09,Dimitri_IMU_RC_LSM6DSO,PRX_LS,DIGITAL,2,B.Cu,5,29.48,0.0,0,1.092
+D8-09,Dimitri_IMU_RC_LSM6DSO,PRX_RS,DIGITAL,2,B.Cu,5,30.971,0.0,0,1.02
+D8-09,Dimitri_IMU_RC_LSM6DSO,SO,OTHER,2,F.Cu,5,31.1529,0.0,0,1.074
+D8-09,Dimitri_IMU_RC_LSM6DSO,STBYA,OTHER,2,B.Cu,5,53.4246,0.0,0,1.037
+D8-09,Dimitri_IMU_RC_LSM6DSO,STBYB,OTHER,2,B.Cu,5,60.7223,0.0,0,1.256
+D8-09B,AnyShake_ICM42688_IMU,/AP_CS,DIGITAL,2,F.Cu,4,8.208,0.0,0,1.285
+D8-09B,AnyShake_ICM42688_IMU,/AP_CS_3V3,POWER,2,F.Cu,6,8.9436,0.0,0,1.131
+D8-09B,AnyShake_ICM42688_IMU,/DOUT_AD0,OTHER,2,F.Cu,7,13.2982,0.0,0,1.157
+D8-09B,AnyShake_ICM42688_IMU,/DOUT_AD0_3V3,POWER,2,F.Cu,5,5.8571,0.0,0,1.078
+D8-09B,AnyShake_ICM42688_IMU,/INT1,OTHER,2,B.Cu+F.Cu,4,18.233,0.0,1,1.07
+D8-09B,AnyShake_ICM42688_IMU,/INT2,OTHER,2,B.Cu+F.Cu,5,17.2576,0.0,1,1.038
+D8-09B,AnyShake_ICM42688_IMU,/LDO_OUT,OTHER,2,F.Cu,3,23.1151,0.0,0,1.074
+D8-09B,AnyShake_ICM42688_IMU,/SCL_SCLK,DIGITAL,2,F.Cu,3,8.7341,0.0,0,1.079
+D8-09B,AnyShake_ICM42688_IMU,/SCL_SCLK_3V3,POWER,2,F.Cu,5,7.543,0.0,0,1.07
+D8-09B,AnyShake_ICM42688_IMU,/SDA_DIN,DIGITAL,2,F.Cu,4,10.4713,0.0,0,1.069
+D8-09B,AnyShake_ICM42688_IMU,/SDA_DIN_3V3,POWER,2,F.Cu,5,6.6525,0.0,0,1.074
+D8-09B,AnyShake_ICM42688_IMU,Net-(D2-K),OTHER,2,B.Cu+F.Cu,7,27.5178,0.0,1,1.509
+D8-09B,AnyShake_ICM42688_IMU,Net-(D3-A),OTHER,2,F.Cu,1,2.1825,0.0,0,0.989
+D8-09B,AnyShake_ICM42688_IMU,Net-(D4-A),OTHER,2,F.Cu,2,5.3016,0.0,0,1.0
+D8-09B,AnyShake_ICM42688_IMU,Net-(U3-OE),OTHER,2,F.Cu,1,2.3175,0.0,0,0.959
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A0,OTHER,2,B.Cu+F.Cu,35,66.3049,0.0,2,4.897
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A1,OTHER,2,B.Cu+F.Cu,34,64.9099,0.0,2,4.231
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A10,OTHER,2,B.Cu+F.Cu,21,71.1768,0.0,2,2.071
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A11,OTHER,2,F.Cu,43,72.9465,10.3044,0,1.586
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A12,OTHER,2,F.Cu,23,68.9206,0.0,0,1.529
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A2,OTHER,2,B.Cu+F.Cu,33,64.8614,0.0,2,3.898
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A3,OTHER,2,F.Cu,46,73.5093,4.5239,0,2.299
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A4,OTHER,2,B.Cu+F.Cu,23,64.3952,0.0,2,1.373
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A5,OTHER,2,B.Cu+F.Cu,35,60.8774,1.9792,2,1.618
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A6,OTHER,2,B.Cu+F.Cu,20,55.8576,0.0,1,1.302
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A7,OTHER,2,B.Cu+F.Cu,26,56.0409,0.0,1,1.332
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A8,OTHER,2,F.Cu,17,71.6952,0.0,0,1.531
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_A9,OTHER,3,F.Cu,24,79.7973,0.0,0,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D0,OTHER,4,B.Cu+F.Cu,42,83.8015,0.0,3,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D1,OTHER,4,B.Cu+F.Cu,43,82.7131,0.0,3,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D10,OTHER,2,B.Cu+F.Cu,26,72.1405,0.0,2,1.556
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D11,OTHER,2,B.Cu+F.Cu,38,73.1787,0.0,2,1.558
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D12,OTHER,2,B.Cu+F.Cu,39,71.1291,5.6235,2,2.269
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D13,OTHER,2,B.Cu+F.Cu,24,72.6059,0.0,2,2.316
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D14,OTHER,2,B.Cu+F.Cu,23,73.3641,0.0,2,2.34
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D15,OTHER,2,B.Cu+F.Cu,22,74.3308,0.0,2,2.356
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D2,OTHER,4,B.Cu+F.Cu,31,76.6334,0.0,3,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D3,OTHER,4,B.Cu+F.Cu,35,77.2775,0.0,3,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D4,OTHER,4,B.Cu+F.Cu,54,88.8441,0.0,3,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D5,OTHER,4,B.Cu+F.Cu,72,99.2831,4.2726,3,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D6,OTHER,4,B.Cu+F.Cu,73,95.989,0.0,4,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D7,OTHER,4,B.Cu+F.Cu,104,112.2759,0.0,4,
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D8,OTHER,2,F.Cu,35,68.7044,6.2832,0,1.168
+D8-10,STM32H7S3_600MHz_Carrier,/FMC_D9,OTHER,2,B.Cu+F.Cu,23,70.7043,0.0,2,1.532
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB1,OTHER,2,B.Cu+F.Cu,7,11.1401,0.0,1,1.713
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB10,OTHER,2,B.Cu+F.Cu,10,24.9857,0.0,1,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB11,OTHER,2,B.Cu+F.Cu,12,29.0413,0.0,1,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB13,OTHER,2,B.Cu+F.Cu,11,32.5848,0.0,1,15.092
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB14,OTHER,2,B.Cu+F.Cu,12,36.2647,0.0,1,12.652
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB16,OTHER,2,B.Cu+F.Cu,16,40.4304,0.0,1,10.695
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB17,OTHER,2,B.Cu+F.Cu,9,8.3499,0.0,1,1.38
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB19,OTHER,2,B.Cu+F.Cu,19,45.4684,0.0,1,1.472
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB2,OTHER,2,B.Cu+F.Cu,8,9.5037,0.0,1,1.639
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB20,OTHER,2,B.Cu+F.Cu,18,46.2491,0.0,1,1.444
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB22,OTHER,2,B.Cu+F.Cu,16,46.5459,0.0,1,1.401
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB23,OTHER,2,B.Cu+F.Cu,19,42.6439,0.0,1,1.482
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB25,OTHER,2,B.Cu+F.Cu,11,27.1458,0.0,1,1.572
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB26,OTHER,2,B.Cu+F.Cu,12,30.5029,0.0,1,1.67
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB28,OTHER,2,B.Cu+F.Cu,13,33.2778,0.0,1,1.683
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB29,OTHER,2,B.Cu+F.Cu,15,36.8272,0.0,1,1.654
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB30,OTHER,2,B.Cu+F.Cu,17,51.2372,0.0,1,1.413
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB31,OTHER,3,B.Cu+F.Cu,23,44.0066,0.0,2,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB32,OTHER,2,B.Cu+F.Cu,15,27.863,0.0,1,1.248
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB34,OTHER,4,B.Cu+F.Cu,49,95.9295,0.0,4,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB35,OTHER,4,B.Cu+F.Cu,46,92.3037,0.0,4,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB37,OTHER,2,B.Cu+F.Cu,7,11.1585,0.0,1,1.409
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB38,OTHER,2,B.Cu+F.Cu,9,12.7135,0.0,1,1.548
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB4,OTHER,2,B.Cu+F.Cu,7,7.2966,0.0,1,1.59
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB40,OTHER,2,B.Cu+F.Cu,8,9.5099,0.0,1,1.398
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB41,OTHER,2,B.Cu+F.Cu,10,7.7656,0.0,1,1.874
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB43,OTHER,2,B.Cu+F.Cu,14,33.0295,0.0,1,1.124
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB44,OTHER,3,B.Cu+F.Cu,41,91.25,0.0,3,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB46,OTHER,2,B.Cu+F.Cu,12,30.2931,0.0,1,1.148
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB47,OTHER,2,B.Cu+F.Cu,10,30.0588,0.0,1,1.139
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB49,OTHER,2,B.Cu+F.Cu,8,25.4124,0.0,1,1.161
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB5,OTHER,2,B.Cu+F.Cu,4,5.025,0.0,1,1.294
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB50,OTHER,2,B.Cu+F.Cu,8,22.7837,0.0,1,1.155
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB52,OTHER,2,B.Cu+F.Cu,8,20.0275,0.0,1,1.096
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB53,OTHER,2,B.Cu+F.Cu,7,18.9982,0.0,1,1.064
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB55,OTHER,2,B.Cu+F.Cu,9,18.9124,0.0,1,1.047
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB7,OTHER,2,B.Cu+F.Cu,9,9.6078,0.0,1,1.142
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/BTB8,OTHER,2,B.Cu+F.Cu,4,8.4108,0.0,1,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/NRST,DIGITAL,9,B.Cu+F.Cu,62,229.9601,0.0,6,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/SWCLK,DIGITAL,2,B.Cu+F.Cu,12,34.2769,0.0,1,1.56
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/SWCLK_R,DIGITAL,3,B.Cu,10,26.5935,0.0,0,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/SWDIO,DIGITAL,2,B.Cu+F.Cu,12,32.1777,0.0,1,1.664
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/SWDIO_R,DIGITAL,3,B.Cu,12,35.8496,0.0,0,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/SWO,OTHER,2,B.Cu+F.Cu,26,82.9757,0.0,1,1.546
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/USB_D2+,DIGITAL,3,F.Cu,12,13.6478,0.0,0,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/USB_D2-,DIGITAL,3,F.Cu,7,13.1941,0.0,0,
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/USB_DI_D2+,DIGITAL,2,F.Cu,10,38.6365,0.0,0,1.218
+D8-10,STM32H7S3_600MHz_Carrier,/Interface_Headers/USB_DI_D2-,DIGITAL,2,F.Cu,10,37.255,0.0,0,1.271
+D8-10,STM32H7S3_600MHz_Carrier,/LCD_Interface/FMC_NE3,OTHER,2,F.Cu,25,68.0294,4.7124,0,1.157
+D8-10,STM32H7S3_600MHz_Carrier,/LCD_Interface/FMC_NOE,OTHER,3,B.Cu+F.Cu,63,111.1009,0.0,6,
+D8-10,STM32H7S3_600MHz_Carrier,/LCD_Interface/FMC_NWE,OTHER,3,B.Cu+F.Cu,70,100.4654,5.7727,2,
+D8-10,STM32H7S3_600MHz_Carrier,/LCD_Interface/LCD_TE,OTHER,2,B.Cu+F.Cu,35,52.7842,0.0,2,1.469
+D8-10,STM32H7S3_600MHz_Carrier,/LCD_Interface/LED_Driver_CTRL,DIGITAL,2,B.Cu+F.Cu,36,52.6356,0.0,2,1.272
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/NAND_ALE,OTHER,2,B.Cu+F.Cu,61,79.2648,0.0,1,2.535
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/NAND_CE#,OTHER,2,B.Cu+F.Cu,12,28.6918,0.0,1,1.055
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/NAND_CLE,OTHER,2,B.Cu+F.Cu,37,81.7204,0.0,1,2.58
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/NAND_WP#,OTHER,2,B.Cu+F.Cu,7,26.9897,0.0,1,1.065
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_BA0,OTHER,2,B.Cu+F.Cu,21,68.8785,0.0,2,1.999
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_BA1,OTHER,2,B.Cu+F.Cu,23,70.9513,0.0,2,2.011
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_CKE,OTHER,2,B.Cu+F.Cu,20,46.4396,0.0,1,1.315
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_CLK,DIGITAL,2,B.Cu+F.Cu,17,46.9221,0.0,1,1.103
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_DQMH,OTHER,2,B.Cu+F.Cu,21,46.7779,0.0,1,1.097
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_~{CAS},OTHER,2,B.Cu+F.Cu,19,48.1995,0.0,1,1.965
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_~{CS},DIGITAL,2,B.Cu+F.Cu,32,48.5915,0.0,1,1.968
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_~{RAS},OTHER,2,B.Cu+F.Cu,27,50.7187,0.0,1,2.0
+D8-10,STM32H7S3_600MHz_Carrier,/Memory/SDRAM_~{WE},OTHER,2,B.Cu+F.Cu,27,55.4084,0.0,1,1.993
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A0_R,OTHER,2,F.Cu,5,9.4635,0.0,0,1.043
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A10_R,OTHER,2,F.Cu,3,3.5791,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A11_R,OTHER,2,F.Cu,3,3.5791,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A12_R,OTHER,2,F.Cu,3,5.3763,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A1_R,OTHER,2,F.Cu,5,9.3806,0.0,0,1.013
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A2_R,OTHER,2,F.Cu,5,9.4635,0.0,0,1.022
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A3_R,OTHER,2,F.Cu,7,7.5304,0.0,0,1.156
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A4_R,OTHER,2,F.Cu,3,5.3763,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A5_R,OTHER,2,F.Cu,7,8.4425,0.0,0,1.169
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A6_R,OTHER,2,B.Cu+F.Cu,8,19.0576,0.0,1,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A7_R,OTHER,2,B.Cu+F.Cu,9,19.4718,0.0,1,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A8_R,OTHER,2,F.Cu,3,3.5791,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_A9_R,OTHER,2,F.Cu,3,3.5791,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_ALE_R,OTHER,2,F.Cu,3,7.5283,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_BA0_R,OTHER,2,F.Cu,3,5.3763,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_BA1_R,OTHER,2,F.Cu,3,5.3763,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_CLE_R,OTHER,2,F.Cu,3,7.5283,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D0_R,OTHER,2,B.Cu+F.Cu,21,23.9559,0.0,1,1.446
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D10_R,OTHER,2,F.Cu,5,8.0005,0.0,0,1.075
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D11_R,OTHER,2,F.Cu,5,7.031,0.0,0,1.044
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D12_R,OTHER,2,F.Cu,1,4.2428,0.0,0,0.977
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D13_R,OTHER,2,F.Cu,3,4.3407,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D14_R,OTHER,2,F.Cu,1,4.2428,0.0,0,0.977
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D15_R,OTHER,2,F.Cu,4,4.2475,0.0,0,0.979
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D1_R,OTHER,2,B.Cu+F.Cu,21,24.4423,0.0,1,1.514
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D2_R,OTHER,2,B.Cu+F.Cu,17,28.3364,0.0,1,1.755
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D3_R,OTHER,2,B.Cu+F.Cu,15,28.8386,0.0,1,1.786
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D4_R,OTHER,2,B.Cu+F.Cu,7,16.6014,0.0,1,1.028
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D5_R,OTHER,2,F.Cu,3,4.0028,0.0,0,1.079
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D6_R,OTHER,2,F.Cu,3,4.7978,0.0,0,1.086
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D7_R,OTHER,2,F.Cu,3,5.8857,0.0,0,1.149
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D8_R,OTHER,2,F.Cu,4,10.7233,0.0,0,1.064
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_D9_R,OTHER,2,F.Cu,5,9.0005,0.0,0,1.104
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_NCE_R,OTHER,2,F.Cu,27,59.2271,0.0,0,1.713
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_NOE_R,OTHER,2,F.Cu,7,9.5032,0.0,0,1.127
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/FMC_NWE_R,OTHER,2,F.Cu,7,10.3567,0.0,0,1.133
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PB0_GFXTIM_TE_R,OTHER,2,F.Cu,10,13.8126,0.0,0,1.315
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PC13_R,OTHER,2,F.Cu,33,60.1909,0.0,0,2.297
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PC14-OSC32_IN,OTHER,2,F.Cu,5,5.1172,0.0,0,1.179
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PD6_FMC_NE3_R,OTHER,2,F.Cu,5,11.7025,0.0,0,1.128
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PD8_FMC_NBL0_R,OTHER,2,B.Cu+F.Cu,17,25.5796,0.0,1,1.87
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PD9_FMC_SDCLK_R,DIGITAL,2,B.Cu+F.Cu,19,28.6827,0.0,1,1.966
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PE11_FMC_SDNWE_R,OTHER,2,B.Cu+F.Cu,10,20.5262,0.0,1,1.022
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PE12_FMC_SDNRAS_R,OTHER,2,B.Cu+F.Cu,11,24.2653,0.0,1,1.019
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PE13_FMC_SDNCAS_R,OTHER,2,B.Cu+F.Cu,8,24.7218,0.0,1,1.008
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PE14_FMC_SDNE0_R,OTHER,2,B.Cu+F.Cu,7,25.6339,0.0,1,1.016
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PE15_FMC_SDCKE0_R,OTHER,2,B.Cu+F.Cu,8,26.5168,0.0,1,1.023
+D8-10,STM32H7S3_600MHz_Carrier,/STM32H7S3I8T6/PH0-OSC_IN,OTHER,2,F.Cu,3,3.3312,0.0,0,1.0
+D8-10,STM32H7S3_600MHz_Carrier,Net-(CG1-XA),OTHER,2,B.Cu,6,7.8591,0.0,0,1.51
+D8-10,STM32H7S3_600MHz_Carrier,Net-(CG1-XB),OTHER,2,B.Cu,4,9.947,0.0,0,1.262
+D8-10,STM32H7S3_600MHz_Carrier,Net-(J22-CC1),OTHER,2,F.Cu,3,7.0213,0.0,0,1.008
+D8-10,STM32H7S3_600MHz_Carrier,Net-(J22-CC2),OTHER,2,F.Cu,5,10.8472,0.0,0,2.007
+D8-10,STM32H7S3_600MHz_Carrier,Net-(OS3-OUTPUT),OTHER,2,F.Cu,3,2.7028,0.0,0,1.135
+D8-10,STM32H7S3_600MHz_Carrier,USB_VBUS+,POWER,6,B.Cu+F.Cu,4,6.9738,0.0,3,

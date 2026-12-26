@@ -1,8 +1,8 @@
 {
-  "schema_version": "3.6.0",
-  "skill_version": "v3.6",
+  "schema_version": "3.7.0",
+  "skill_version": "v3.7",
   "updated_at": "2026-12-26",
-  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, motor drives/BMS, HV isolation/EMC, HDI BGA/WCSP/FPC, and JLCPCB DFM/PCBA signoff.",
+  "description": "Machine-validated engineering rules for schematic capture, pin-function netlist audit, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, motor drives/BMS, HV isolation/EMC, HDI BGA/WCSP/FPC, embedded USB-C PD/MEMS/Audio fusion, and JLCPCB DFM/PCBA signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -565,6 +565,65 @@
       },
       "check_entrypoint": "scripts/route_auditor.py",
       "rationale": "Locking all vias and skew meanders inside stiffened heads (Antmicro Alvium 222 GND vias in heads, 0 in bend stem), staggering 2L copper, rounding inner cutouts, and offsetting stiffener vs coverlay edges prevent copper fatigue and polyimide tearing."
+    },
+    {
+      "id": "EMB-USBC-001",
+      "domain": "domain08_embedded_fusion",
+      "title": "USB-C PD (up to 100W) CC direct routing (>=8 mil), <=10 uF pre-eFuse VBUS cap, IC-rated TVS clamp, and 500 mA/via power path",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_TPS65987_SLVA888C", "TI_TPS25750EVM_SLVUBY2A", "PocketPD_USB_PD_100W", "JBeeBK_STUSB4500_PD_Sink"],
+      "quantitative_gate": {
+        "series_passives_on_cc_allowed": false,
+        "cc_trace_min_mil": 8.0,
+        "vbus_pre_softstart_max_uf": 10.0,
+        "tvs_clamp_below_ic_absmax": true,
+        "vbus_max_ma_per_via": 500.0,
+        "usb_diff_impedance_ohm": 90.0
+      },
+      "check_entrypoint": "scripts/pcb_calc.py trace",
+      "rationale": "TI SLVA888C prohibits series 0-ohm parts on CC lines and mandates >=8 mil CC width for 600 mA VCONN plus low-Vf VBUS TVS clamping below PD IC absolute max (avoiding 32V TVS on 24V-rated AP33772)."
+    },
+    {
+      "id": "EMB-MEMS-001",
+      "domain": "domain08_embedded_fusion",
+      "title": "MEMS IMU/Magnetometer top-layer under-package keepout, symmetrical traces, soldered NC pads, no underfill, and magnetic clearance",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["ST_MEMS_TN0018_Rev8", "ST_AN5040_LSM6DSL", "AnyShake_ICM42688_IMU", "Dual_STM32H753_TripleIMU_FC"],
+      "quantitative_gate": {
+        "top_copper_or_vias_under_mems_allowed": false,
+        "underfill_beneath_mems_allowed": false,
+        "ultrasonic_cleaning_allowed": false,
+        "nc_pads_must_be_soldered": true,
+        "screw_connector_min_clearance_mm": 2.0,
+        "max_board_strain_ustrain": 1000,
+        "magnetometer_inductor_keepout_min_mm": 10.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "ST TN0018 Rev 8 proves top-layer traces/vias under LGA, direct ground-plane pad floods, unsoldered NC pins, or underfill transfer PCB strain directly into MEMS anchors and cause zero-g/zero-rate offset drift."
+    },
+    {
+      "id": "EMB-AUDIO-001",
+      "domain": "domain08_embedded_fusion",
+      "title": "Mixed-signal I2S/Class-D audio solid L2 GND, L-first EMI filter, Kelvin speaker VSNS, and pin-function netlist audit",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_TAS2764_SLAA872", "Pandore_CS4272_ProAudio", "Arturo182_SGTL5000_Codec"],
+      "quantitative_gate": {
+        "split_gnd_under_i2s_allowed": false,
+        "vias_between_power_pin_and_decap_allowed": false,
+        "classd_emi_filter_inductor_first": true,
+        "classd_filter_min_corner_mhz": 1.5,
+        "speaker_vsns_series_r_ohm": 1000.0,
+        "pin_function_continuity_check_required": true,
+        "rj45_tia568_pairing_verified": true
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "TI SLAA872 mandates unbroken L2 GND, L-first Class-D filtering, and 1 kOhm Kelvin VSNS at speaker terminals; Pandore Rev A0 bringup errata prove pin-function audits across isolators, YC124 arrays, and RJ45 pairs catch blocking faults missed by ERC."
     }
   ]
 }
