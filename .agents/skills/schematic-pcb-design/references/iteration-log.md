@@ -242,3 +242,23 @@
   - 新增 3 条大功率电机与 BMS 硬规则（`MTR-GATE-001`、`MTR-CSA-001`、`BMS-CELL-001`，规则总数升至 **`27`** 条，Schema `3.4.0`）。
   - 新增 `domain-05-motor-drive-bms-10cases.md`、`measurements/domain05_sources.csv`（15 份原件 SHA-256）、`domain05_nets.csv`（397 条网）、`domain05_turns_and_surgery.csv`（92 处试改）与 2 张出版级高清图集（`figures/domain05_corner_surgery.png`、`figures/domain05_routing_atlas.png`）。
 - **迭代验证**：`validate_rules.py`（27 条）、`test_route_tools.py`（11/11）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 6：高压、安规隔离与工业/车载强抗扰（IEC 60664 / AC-DC / 隔离 RS-485 & CAN-FD — 10 大经典实板）**。
+
+---
+
+### v3.5 — 2026-12-26 | 8 大领域 × 10 经典实板计划 — 领域 6（高压、安规隔离与工业/车载强抗扰）10/10 全通关
+
+- **10 大实板母本（覆盖 230/240 VAC 市电、5 kVrms 增强隔离、CISPR-32 与 IEC 61000-4-x 浪涌/EFT/ESD）**：
+  - `6-01` TI `ISOW7841`（`SLLA368C`：内层 `30 pF` 缝合电容 `0.6 mm` FR4 直降辐射 `10–20 dB` + 板边内缩 `45°` 三角切角防 6.4 kV 沿面拉弧 + `GND1` 直连 `PE` / `GND2` 经 Y 电容接 `PE`）
+  - `6-02` TI `ISO1042DWEVM`（`SLLU269A`：5 kVrms 车规 5 Mbps CAN-FD，`8 mm` 无铜隔离带 + `SM712 → 68 pF → 59Ω+59Ω+4.7nF 分裂端接 → 51 µH CMC`）
+  - `6-03` TI `ISO1412DWEVM`（`SLLU309`）+ `SLLA292A`（EFT 300 万脉冲/浪涌/ESD 优先级 + 板边多孔 TVS + 抗浪涌 `10–20 Ω` MELF 阻断残压）
+  - `6-04` TI `AMC1311`（`SBAS786C`：400 V 母线 `6 × 665 kΩ` 串联满足 `<= 75 V/颗`、禁接外置漏电保护二极管、隔离带全层清铜）
+  - `6-05` TI `UCC28740EVM-525`（`SLUUAL8`：85–265 VAC 反激完整双面铜箔 + 5 条 PCB 物理空气铣槽增爬电 + Y1 电容 + 闪电高温警示丝印）
+  - `6-06` `OpenEVSE 6L`（240 VAC `ACLIN/ACNIN/PE` 零过孔外层分域、`In1.Cu` 污染 `0.0%`、`0` 自由直角）
+  - `6-07` `TouCAN`（双路隔离 CAN-FD，自由直角 `1 → 0`，抓出 `1CAN±` 单腿打孔偏长 `5.89 mm` 反例）
+  - `6-08` `ESPGate`（230 VAC `L_AC 1.5 mm / Earth 2.0 mm` 零过孔居左强电域、右侧低压区 322 颗地孔占 `83.4%`，自由直角 `2 → 0`）
+  - `6-09` `IronNode 4L`（`In1.Cu` 污染 `0.0%`、`0` 锐角/`0` 歪角、试改自由直角 `18 → 2`）
+  - `6-10` `Deurnode 230VAC`（光耦继电器零过孔强电隔离，自由直角 `13 → 0`）+ `YaCANi`（`0` 自由直角、`83.0%` 焊盘轴向出线）
+- **规则与可复现证据库升级**：
+  - 新增 3 条高压安规与 EMC 硬规则（`ISO-BARRIER-001`、`ISO-EMI-001`、`EMC-PORT-001`，规则总数达 **`30`** 条，Schema `3.5.0`）。
+  - 新增 `domain-06-hv-isolation-emc-10cases.md`、`measurements/domain06_sources.csv`（12 份原件 SHA-256）、`domain06_nets.csv`（207 条网）、`domain06_turns_and_surgery.csv`（63 处试改）与 2 张出版级高清图集（`figures/domain06_corner_surgery.png`、`figures/domain06_routing_atlas.png`）。
+- **迭代验证**：`validate_rules.py`（30 条）、`test_route_tools.py`（11/11）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 7：高密互联与软硬结合板（HDI 0.4 mm BGA / 盲埋孔 POFV / FPC — 10 大经典实板）**。

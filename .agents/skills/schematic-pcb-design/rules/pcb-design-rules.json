@@ -1,8 +1,8 @@
 {
-  "schema_version": "3.4.0",
-  "skill_version": "v3.4",
+  "schema_version": "3.5.0",
+  "skill_version": "v3.5",
   "updated_at": "2026-12-26",
-  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, motor drives/BMS, and JLCPCB DFM/PCBA signoff.",
+  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, motor drives/BMS, HV isolation/EMC, and JLCPCB DFM/PCBA signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -455,6 +455,58 @@
       },
       "check_entrypoint": "scripts/route_auditor.py",
       "rationale": "Pack shorts throw 40-60 V across top cell filter resistors requiring gate Zener clamps; VC16 needs 20 Ohm to prevent multi-cell balance IR error; LibreSolar BMS-C1 uses 319 power vias and 0-via 7.8/8.0 mm SRP/SRN Kelvin routing."
+    },
+    {
+      "id": "ISO-BARRIER-001",
+      "domain": "domain06_hv_iso_emc",
+      "title": "Reinforced galvanic isolation moat (>= 8 mm outer), milled HV slots, zero-via mains zoning, and series HV dividers",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_UCC28740_SLUUAL8", "TI_AMC1311_SBAS786C", "TI_ISO1042_SLLU269A", "OpenEVSE_240VAC_6L", "ESPGate_230VAC_Isolated"],
+      "quantitative_gate": {
+        "reinforced_outer_creepage_min_mm": 8.0,
+        "copper_or_silk_across_moat_allowed": false,
+        "milled_slot_min_width_mm": 1.5,
+        "hv_divider_max_v_per_resistor": 75.0,
+        "mains_preferred_vias": 0
+      },
+      "check_entrypoint": "scripts/pcb_calc.py clearance",
+      "rationale": "Maintains IEC 60664/61010-1 reinforced isolation on 230-240 VAC mains and 5 kVrms isolators; chaining >=6 resistors keeps per-resistor working voltage <=75 V on 400 V DC-link sensing."
+    },
+    {
+      "id": "ISO-EMI-001",
+      "domain": "domain06_hv_iso_emc",
+      "title": "Isolated DC-DC CISPR-32 inner stitching cap (~30 pF), edge 45-deg triangle bevels, and GND1/GND2-to-PE coupling",
+      "severity": "P1_GATE",
+      "status": "conditional",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_ISOW7841_SLLA368C"],
+      "quantitative_gate": {
+        "stitching_cap_target_pf": 30.0,
+        "fr4_interlayer_min_mm_300v": 0.4,
+        "fr4_interlayer_min_mm_600v": 0.6,
+        "edge_triangle_corner_bevel_required": true,
+        "gnd2_to_pe_hv_ycap_required": true
+      },
+      "rationale": "30 pF inner-layer stitching cap cuts ISOW7841 radiated emissions by 10-20 dB above 200 MHz where discrete Y2 leads fail; inner plane pullback + 45-deg triangle bevels prevent 6.4 kV edge air-flashover."
+    },
+    {
+      "id": "EMC-PORT-001",
+      "domain": "domain06_hv_iso_emc",
+      "title": "Industrial/automotive RS-485 & CAN-FD transient protection cascade (Connector -> multi-via TVS -> MELF/CMC -> Split-Term -> IC)",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_RS485_EMC_SLLA292A", "TI_ISO1042_SLLU269A", "TI_ISO1412_SLLU309", "TouCAN_Isolated_CANFD"],
+      "quantitative_gate": {
+        "tvs_at_connector_entrance": true,
+        "tvs_min_gnd_vias": 2,
+        "surge_series_melf_ohm_range": [10, 20],
+        "can_split_term_ohm": 60.0,
+        "can_split_cm_cap_pf": 4700
+      },
+      "rationale": "Shunts IEC 61000-4-4 EFT (3M pulses) and IEC 61000-4-5 surge right at the connector before reaching logic ground; symmetric CANH/CANL across CMC prevents mode conversion."
     }
   ]
 }

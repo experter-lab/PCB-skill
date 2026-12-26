@@ -1,0 +1,13 @@
+﻿case_id,board,format,filename,bytes,sha256,origin_url
+D6-01,TI_ISOW7841_CISPR32_SLLA368C,TI_AN_PDF,D6_01_TI_ISOW7841_CISPR32_SLLA368C.pdf,794689,1d4d81d0e265c67c7d0a773c4b552e613e5c7cf5fdd2b96599916b56fbf91c91,https://www.ti.com/lit/an/slla368c/slla368c.pdf
+D6-02,TI_ISO1042_CANFD_EVM_SLLU269A,TI_EVM_PDF,D6_02_TI_ISO1042_CANFD_EVM_SLLU269A.pdf,527380,aa1875275f53d77b680faa12171e2f2bda2f62d75f2f4e5692525aad66250089,https://www.ti.com/lit/ug/sllu269a/sllu269a.pdf
+D6-03,TI_ISO1412_RS485_EVM_SLLU309,TI_EVM_PDF,D6_03_TI_ISO1410_RS485_EVM_SLLU309.pdf,654264,5e0c5503e0c188a08678d70741a5a5d6f28f523891230d3d4639d67886fbe0ec,https://www.ti.com/lit/pdf/sllu309
+D6-03B,TI_RS485_EMC_Surge_SLLA292A,TI_AN_PDF,D6_03b_TI_RS485_EMC_Surge_SLLA292.pdf,177811,271bd34ea659e992cda67cb105b65c6517ccd84bf5334c6884439a98511b732f,https://www.ti.com/lit/pdf/slla292
+D6-04,TI_AMC1311_5kV_HV_DS_SBAS786C,TI_DS_PDF,D6_04_TI_AMC1311_5kV_DS.pdf,1782662,4a80cec704b1f432d03456356464691761809852cd071aca4fab60d784c33f57,https://www.ti.com/lit/ds/symlink/amc1311.pdf
+D6-05,TI_UCC28740_230VAC_SLUUAL8,TI_EVM_PDF,D6_05_TI_UCC28740_230VAC_SLUUAL8.pdf,1466941,951d32e81318d77854fd8be078537a65c1e1b5bc421f387f9257c9ac9d5f24e5,https://www.ti.com/lit/ug/sluual8/sluual8.pdf
+D6-06,OpenEVSE_240VAC_6L,kicad_pcb,v6_6layer.kicad_pcb,1630515,261b53af9a3a347804de0d8848b4987f98c3a6b4336516ddfaa07f709aa607f7,https://github.com/OpenEVSE/OpenEVSE_PLUS
+D6-07,TouCAN_Isolated_CANFD,kicad_pcb,TouCAN.kicad_pcb,2389957,169a83531b9880126160f19ef106ac49474d053a9e15d0c76b5ae238a2ee4b1d,https://github.com/PickleWorks-Design/TouCAN
+D6-08,ESPGate_230VAC_Isolated,kicad_pcb,ESPGate.kicad_pcb,1873704,b445798211ddcfc60aeb32a5606803a55ea21e07692cc6323004b2409f321ce0,https://github.com/lrodorigo/ESPGate
+D6-09,IronNode_Industrial_Iso,kicad_pcb,iron_node.kicad_pcb,1316402,285adab376c7522e3f57c65d3f12dee1004878bf65783aa4355c496bb35843cb,https://github.com/enkhbold470/iron-node
+D6-10,Deurnode_230VAC_OptoRelay,kicad_pcb,Deurnode nieuw.kicad_pcb,273231,5242a2f4afd4265ec03dcae3359c7642fda87134766608cf6e4af24c15040948,https://github.com/Hans-Beerman/Deurnode_ESP32-PoE
+D6-10B,YaCANi_Isolated_USB_CAN,kicad_pcb,YaCANi.kicad_pcb,176800,c414b14bf290d187f7c3d85e706b162b334e57a3b4e2fd86ffd158e6d077574a,https://github.com/PhoenixRobotik/YaCANi
