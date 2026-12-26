@@ -1,0 +1,17 @@
+﻿case_id,board,format,filename,bytes,sha256,origin_url
+D7-01,TI_DSBGA_WLCSP_SNVA009AI,TI_AN_PDF,D7_01_TI_DSBGA_WLCSP_SNVA009.pdf,528867,4d08be32086d3f1792be673c779c5c4431c49839d48d352e58f33e7fd0a5282d,https://www.ti.com/lit/an/snva009ai/snva009ai.pdf
+D7-02,TI_AM62x_05mm_BGA_VCA_SPRAD13A,TI_AN_PDF,D7_02_TI_AM62x_05mm_BGA_SPRAD13.pdf,1452449,66b99ff50cf04fc0713a07ccbdf317480ca7bd3473537baaa3daab68ab0f0be5,https://www.ti.com/lit/an/sprad13a/sprad13a.pdf
+D7-03,TI_AM654x_14L_BGA_SPRUIL9,TI_AN_PDF,D7_04_TI_AM654x_14L_BGA_SPRUIL9.pdf,1009069,6b48e57efabdbd352ac34dddfd64693bfd21981596c635ea0585ac5e5d9224fe,https://www.ti.com/lit/an/spruil9/spruil9.pdf
+D7-04,TI_AM62Lx_05mm_6L_BGA_SPRADI2,TI_AN_PDF,D7_05_TI_AM62Lx_05mm_BGA_SPRADI2.pdf,723860,112b4be5429d24b2ee464795741739ccdcc2130c239a445adfa73c8fcd6289dd,https://www.ti.com/lit/an/spradi2/spradi2.pdf
+D7-05,OrangeCrab_r0.2.1_8L_BGA,kicad_pcb,OrangeCrab.kicad_pcb,2632429,b0ec39d3e3bf823b9d85118b46a74073f814ed30b8a5b094519501d5f4bb5cd2,https://github.com/orangecrab-fpga/orangecrab-hardware
+D7-05-SCH,OrangeCrab_r0.2.1_8L_BGA,sch,OrangeCrab.sch,4371,e75c58934b6aa27611318ae7f588d1f2d8fcad3e88c9902a2a330ae8de8bca37,https://github.com/orangecrab-fpga/orangecrab-hardware
+D7-06,ButterStick_r1.0_8L_HDI,kicad_pcb,ButterStick.kicad_pcb,10715976,aa4f7bfd2926717a6a732995b7a3f7cf8c876bf8bce741de9c58d79b5371220c,https://github.com/butterstick-fpga/butterstick-hardware
+D7-06-SCH,ButterStick_r1.0_8L_HDI,kicad_sch,ButterStick.kicad_sch,167824,d93cb19067a605660135e670033274c5b66b91cbf83582ba69264bdecf0e0e66,https://github.com/butterstick-fpga/butterstick-hardware
+D7-07,Antmicro_CM4_Baseboard_HDI,kicad_pcb,cm4-baseboard.kicad_pcb,33088399,cffe380388f8933cf64bd992c8c743fab2e7fa09fca74ad66274393a85d5aab9,https://github.com/antmicro/cm4-baseboard
+D7-07-SCH,Antmicro_CM4_Baseboard_HDI,kicad_sch,cm4-baseboard.kicad_sch,213488,ab39d101a6ee39eccd783149e173e257424fc74da31fc1edebee1357d7eb1fb6,https://github.com/antmicro/cm4-baseboard
+D7-08,Antmicro_RPi_LED_Flex_FPC,kicad_pcb,rpi-led-flex-board.kicad_pcb,283578,249062e06aeb35980f316d4b4cff348c40667d3ae8a99790a21bca64b0f9086e,https://github.com/antmicro/rpi-led-flex-board
+D7-08-SCH,Antmicro_RPi_LED_Flex_FPC,sch,rpi-led-flex-board.sch,402555,eee1b84bae780b9bd0bef9658be985a5db42403e477f76ea997d5a6e9ab44191,https://github.com/antmicro/rpi-led-flex-board
+D7-09,Silvervest_CPQ_Curved_FPC,kicad_pcb,cpq-fpc-flex.kicad_pcb,3866636,cebcf3cdbbbf570de6436cae55e09b8b2273271f5b95f2f5c1e2bde54f788edc,https://github.com/silvervest/cpq-fpc-flex
+D7-09-SCH,Silvervest_CPQ_Curved_FPC,kicad_sch,cpq-fpc-flex.kicad_sch,15598,dd3efbe42a6d76037f23b8d9939bd32b6403f4587f635162e476699396f7f8fe,https://github.com/silvervest/cpq-fpc-flex
+D7-10,Antmicro_Alvium_CSI2_Flex,kicad_pcb,antmicro-alvium-flex-csi-adapter-100mm-double-opposite-sides.kicad_pcb,461598,8f7a122535458b2751795ef026405a8e8e7d4aefbc922a45bfd6933ecbd3a69e,https://github.com/antmicro/alvium-flexible-csi-adapter
+D7-10-SCH,Antmicro_Alvium_CSI2_Flex,sch,antmicro-alvium-flex-csi-adapter-100mm-double-opposite-sides.sch,390754,abae73729ad5fb46b79fb6c846806bbdd31b37ae3745a221b50bdfe94b9e99e6,https://github.com/antmicro/alvium-flexible-csi-adapter

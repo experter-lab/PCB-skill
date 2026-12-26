@@ -262,3 +262,26 @@
   - 新增 3 条高压安规与 EMC 硬规则（`ISO-BARRIER-001`、`ISO-EMI-001`、`EMC-PORT-001`，规则总数达 **`30`** 条，Schema `3.5.0`）。
   - 新增 `domain-06-hv-isolation-emc-10cases.md`、`measurements/domain06_sources.csv`（12 份原件 SHA-256）、`domain06_nets.csv`（207 条网）、`domain06_turns_and_surgery.csv`（63 处试改）与 2 张出版级高清图集（`figures/domain06_corner_surgery.png`、`figures/domain06_routing_atlas.png`）。
 - **迭代验证**：`validate_rules.py`（30 条）、`test_route_tools.py`（11/11）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。下一站：**领域 7：高密互联与软硬结合板（HDI 0.4 mm BGA / 盲埋孔 POFV / FPC — 10 大经典实板）**。
+
+---
+
+### v3.6 — 2026-12-26 | 8 大领域 × 10 经典实板计划 — 领域 7（高密互联、细间距 BGA / POFV 与柔性 FPC）10/10 五维全通关
+
+- **研究框架升级（四维 → 五维）**：应用户要求，自领域 7 起新增**开源 `.kicad_sch` / `.sch` 生产级原理图层级架构、孤儿页、位号命名与可维护性自动机检与 PDF 目视拆解**（`measurements/domain07_schematics.csv`）。
+- **10 大实板母本（覆盖 `0.3–0.8 mm` WCSP/BGA 逃逸、VIPPO 盘中孔、双 `0.4 mm` 板对板与高速 MIPI 聚酰亚胺软板）**：
+  - `7-01` TI `AN-1112`（`SNVA009AI`：DSBGA/WCSP NSMD 铜定义、进盘线宽 `<= 2/3` 盘径、`< 1 oz` 外层铜、OSP/ENIG `<0.2 µm` Au 禁 HASL、对称扇出与芯片边缘爬胶 Underfill）
+  - `7-02` TI `SPRAD13A`（`AM62x` 25×25 `0.5 mm` VCA BGA 6 层 `18/10 mil` 非 HDI PTH 逃逸 + 电源/地孔共享）
+  - `7-03` TI `SPRUIL9`（`AM654x` 14 层 28×28 实心 BGA：表 2 布线优先级、PDN 排第 7 禁垫底、DDR4 奇偶字节双地夹心带状线分层隔离）
+  - `7-04` TI `SPRADI2`（`AM62Lx` 23×23 `0.5 mm` VCA 6 层 `18/8 mil` 逃逸与全阵列 VIPPO 选型分水岭）
+  - `7-05` `OrangeCrab r0.2.1`（6L `0.5 mm` `csfBGA285` + DDR3L：`0.15/0.28 mm` 微孔、`0.089 mm` 细线、`In1/In4` 污染 `0.8%/0.7%`、`LDQS± 0.1 µm`；抓出 v5 原理图 298 全局标签 + 孤儿文件 `decopling.sch` 反例）
+  - `7-06` `ButterStick r1.0`（8L `caBGA381`：**`616` 颗 VIPPO 盘中孔占 `53.0%`**、`In1/In6` 双纯地 **`0.0%`**、`CK0± 0.0 µm`、5G `SYZYGY2` 8 线全齐 `27.7600 ± 0.0001 mm`；v6 层级总线 + `vialength: 1.6 mm` 顶页约束 + `ECN_001.pdf`）
+  - `7-07` `Antmicro CM4 Baseboard`（6L 双 100 脚 **`0.4 mm` `DF40HC`** + `439` 原生真圆弧、`In1/In4 = 0.0%`、`CSI1` `0.0000 mm` 偏斜、试改自由直角 `21 → 15`；**工业级 100 分原理图母本**：9 页 0 孤儿、17 `PWR_FLAG`、76 `NC`、83 注释、按页百段位号、功耗预算表与 `0R 22.4A` 调试跳线）
+  - `7-08` `Antmicro RPi LED Flex`（2L Polyimide + `0.2 mm` FR4 补强，`0` 直角/`0` 锐角/`0` 歪角，I2C/CLK 100 mm 零过孔锁 `F.Cu`）
+  - `7-09` `Silvervest CPQ Curved FPC`（1L `0.11 mm` FPC + `0.15 mm` PI 补强 ≈ `0.30 mm` ZIF 厚度，`0` 过孔、`100% B.Cu`、碎线 `3.42%`、U 型内角大圆弧防撕裂）
+  - `7-10` `Antmicro Alvium MIPI CSI-2 Flex`（2L 100 mm 双摄高速软板：`222` 屏蔽地孔与蛇形调长全锁入上下补强刚性区、柔区直线零过孔、`98.9%` 轴向出盘、`CSI0_CLK±` 126.1036 mm **`0.0000 mm`** 偏斜）
+- **引擎实板反哺升级（KiCad 6–9 `locked` 语法兼容）**：
+  - 实测 `ButterStick r1.0` 时暴露出 `route_auditor.py` 未匹配 KiCad 6–9 `(pad ... locked ...)` 与 `(via locked ...)` 导致漏检 102 颗过孔与误报 43 处焊盘直角；已立即升级正则覆盖 `segment/arc/via/pad` 全 `locked` 语法，并在 `test_route_tools.py` 新增回归测试 `test_kicad_locked_pads_and_vias`（**`12/12` 单测全绿**）。
+- **规则与可复现证据库升级**：
+  - 新增 3 条高密 HDI 与柔性板硬规则（`HDI-BGA-001`、`HDI-WCSP-001`、`FPC-BEND-001`，规则总数升至 **`33`** 条，Schema `3.6.0`）。
+  - 新增 `domain-07-hdi-bga-fpc-10cases.md`、`measurements/domain07_sources.csv`（16 份原件 SHA-256）、`domain07_schematics.csv`（6 套原理图审计）、`domain07_nets.csv`（659 条网）、`domain07_turns_and_surgery.csv`（27 处试改）与 2 张出版级高清图集（`figures/domain07_corner_surgery.png`、`figures/domain07_routing_atlas.png`）。
+- **迭代验证**：`validate_rules.py`（33 条）、`test_route_tools.py`（12/12）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。收官之战：**领域 8：通用嵌入式混合信号与传感器融合（USB-C PD / IMU 防应力 / 音频 Codec / Pixhawk 飞控 — 10 大经典实板）**。

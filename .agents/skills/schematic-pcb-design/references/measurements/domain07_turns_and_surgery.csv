@@ -1,0 +1,28 @@
+﻿case_id,board,net,layer,surgery,at_mm,width_mm,setback_or_jog_mm,delta_len_mm,min_clr_before_mm,min_clr_after_mm,nearest_foreign
+D7-07,Antmicro_CM4_Baseboard_HDI,GND,F.Cu,micro_jog_delete,"(82.5060, 138.7550)",0.254,0.01176,-0.00679,,0.22254,/Compute module/UART.0.TX
+D7-07,Antmicro_CM4_Baseboard_HDI,GND,F.Cu,micro_jog_delete,"(135.7330, 160.7020)",0.3,0.03253,0.0,,0.13096,PAD:U601.4(/CSI/CamCtrl.EN)
+D7-07,Antmicro_CM4_Baseboard_HDI,GND,B.Cu,micro_jog_delete,"(90.4680, 168.2141)",0.15,0.03536,0.00059,,0.61996,PAD:J701.33(unconnected-(J701-Pad33))
+D7-07,Antmicro_CM4_Baseboard_HDI,/Compute module/SDIO.D1,B.Cu,micro_jog_delete,"(98.6830, 158.2420)",0.21,0.01061,-0.00647,,0.34076,VIA(GND)
+D7-07,Antmicro_CM4_Baseboard_HDI,+3V3,F.Cu,micro_jog_delete,"(123.4880, 119.9870)",0.254,0.17,0.0,,0.20213,VIA(GND)
+D7-07,Antmicro_CM4_Baseboard_HDI,+3V3,F.Cu,micro_jog_delete,"(123.4880, 117.8120)",0.254,0.17958,0.00042,,0.12531,VIA(GND)
+D7-07,Antmicro_CM4_Baseboard_HDI,+3V3,F.Cu,micro_jog_delete,"(74.2270, 154.3380)",0.15,0.0747,0.00039,,0.115,PAD:TP302.1(GND)
+D7-07,Antmicro_CM4_Baseboard_HDI,+3V3,In2.Cu,micro_jog_delete,"(83.2920, 149.2160)",0.4,0.03536,0.0004,,0.1245,VCC
+D7-07,Antmicro_CM4_Baseboard_HDI,/Compute module/SDIO.D3,B.Cu,micro_jog_delete,"(125.4000, 166.5350)",0.21,0.02546,-0.0,,0.1265,VIA(GND)
+D7-07,Antmicro_CM4_Baseboard_HDI,V_{IO},F.Cu,micro_jog_delete,"(84.2940, 153.6250)",0.2,0.16531,-0.00026,,0.14705,VIA(/Compute module/GPIO.5{slash}RXD3)
+D7-07,Antmicro_CM4_Baseboard_HDI,/CSI/CSI_3V3,B.Cu,micro_jog_delete,"(134.0677, 153.6670)",0.4,0.03198,0.00064,,0.58172,VIA(GND)
+D7-07,Antmicro_CM4_Baseboard_HDI,/USB/USB_3V3,In3.Cu,micro_jog_delete,"(85.1550, 140.0040)",0.2,0.07071,-1e-05,,0.19408,VIA(Net-(U905-~{RESET}))
+D7-07,Antmicro_CM4_Baseboard_HDI,/USB/+5V_{CAP},F.Cu,micro_jog_delete,"(100.2270, 124.4120)",0.4,0.06364,-0.0,,0.39615,PAD:C928.2(GND)
+D7-07,Antmicro_CM4_Baseboard_HDI,/USB/USB_1V2,F.Cu,micro_jog_delete,"(84.4430, 138.1570)",0.15,0.14142,-0.0,,0.25024,GND
+D7-07,Antmicro_CM4_Baseboard_HDI,/CSI/I_{2}C1.SCL,B.Cu,micro_jog_delete,"(91.3080, 150.7260)",0.127,0.16334,-0.00071,,0.125,/CSI/I_{2}C1.SDA
+D7-07,Antmicro_CM4_Baseboard_HDI,/Compute module/NVMe.TX1_N,B.Cu,micro_jog_delete,"(126.5370, 125.4280)",0.17,0.03846,-0.00046,,0.15,/Compute module/NVMe.TX1_P
+D7-07,Antmicro_CM4_Baseboard_HDI,/Compute module/NVMe.TX1_P,B.Cu,micro_jog_delete,"(126.5370, 125.1080)",0.17,0.03846,-0.00046,,0.15,/Compute module/NVMe.TX1_N
+D7-07,Antmicro_CM4_Baseboard_HDI,/USB/VCC_PD,F.Cu,micro_jog_delete,"(89.8850, 134.6170)",0.127,0.09352,0.00023,,0.27296,Net-(U905-REF)
+D7-07,Antmicro_CM4_Baseboard_HDI,/USB/VCC_PD,F.Cu,micro_jog_delete,"(89.1010, 134.6170)",0.254,0.16424,0.00023,,0.26706,PAD:U905.68(/USB/USBD_SVBUS)
+D7-07,Antmicro_CM4_Baseboard_HDI,/CSI/CamCtrl.VSYNC0,F.Cu,micro_jog_delete,"(88.9461, 161.2879)",0.127,0.01362,-0.0036,,0.12474,/Compute module/DSICtrl.GPIO
+D7-07,Antmicro_CM4_Baseboard_HDI,/Compute module/USB.OTGID,B.Cu,micro_jog_delete,"(97.9930, 124.2910)",0.2,0.03536,-0.02071,,0.62017,/USB/USBA_CC1
+D7-07,Antmicro_CM4_Baseboard_HDI,Net-(Q905-D),B.Cu,micro_jog_delete,"(90.4780, 147.8300)",0.127,0.02577,-0.015,,0.12483,VIA(/USB/USB_3V3)
+D7-07,Antmicro_CM4_Baseboard_HDI,/USB/BDBUS1,F.Cu,micro_jog_delete,"(85.1180, 143.4789)",0.127,0.01909,0.00031,,0.21146,PAD:C934.1(GND)
+D7-07,Antmicro_CM4_Baseboard_HDI,/Compute module/USBA_VBUS,B.Cu,chamfer_90_to_45,"(95.0680, 131.2260)",0.127,0.3175,-0.18599,0.74761,0.7471,VIA(/USB/USB_3V3)
+D7-07,Antmicro_CM4_Baseboard_HDI,/Ethernet/VDD,B.Cu,chamfer_90_to_45,"(59.9170, 142.1450)",1.0,0.6119,-0.35844,3.02922,3.02872,VIA(GNDD)
+D7-07,Antmicro_CM4_Baseboard_HDI,3V3_SSD,B.Cu,chamfer_90_to_45,"(118.1180, 122.9510)",0.2,0.2655,-0.15553,0.447,0.44733,Net-(J501-ALERT)
+D7-07,Antmicro_CM4_Baseboard_HDI,3V3_SSD,B.Cu,chamfer_90_to_45,"(118.1180, 119.5560)",0.2,0.3488,-0.20429,0.38,0.37996,PAD:R502.1(/Compute module/NVMe.~{CLK_REQ})

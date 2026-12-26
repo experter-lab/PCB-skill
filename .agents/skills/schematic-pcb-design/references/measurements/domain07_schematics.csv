@@ -1,0 +1,7 @@
+﻿case_id,board,format,referenced_sheets,orphan_sch_files,components,power_symbols,pwr_flags,no_connects,hier_labels,global_labels,local_labels,footprint_pct,mpn_bom_pct,datasheet_pct,dnp_marked,text_notes
+D7-05,OrangeCrab_r0.2.1_8L_BGA,legacy .sch (v5),7,1,168,68,0,8,0,298,16,100.0,100.0,3.0,2,31
+D7-06,ButterStick_r1.0_8L_HDI,kicad_sch (v6+),16,1,258,209,0,20,44,27,482,100.0,100.0,5.0,10,47
+D7-07,Antmicro_CM4_Baseboard_HDI,kicad_sch (v6+),9,0,501,294,17,76,66,14,573,99.8,87.2,87.2,36,83
+D7-08,Antmicro_RPi_LED_Flex_FPC,legacy .sch (v5),1,0,29,11,0,6,0,0,38,100.0,89.7,20.7,1,3
+D7-09,Silvervest_CPQ_Curved_FPC,kicad_sch (v6+),1,0,2,0,0,0,0,0,0,100.0,0.0,0.0,0,1
+D7-10,Antmicro_Alvium_CSI2_Flex,legacy .sch (v5),1,0,6,0,0,14,0,0,67,100.0,83.3,0.0,0,3

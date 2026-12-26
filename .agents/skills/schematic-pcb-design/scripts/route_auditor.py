@@ -146,7 +146,8 @@ def seg_rect_dist(x1: float, y1: float, x2: float, y2: float, rx: float, ry: flo
 
 
 def load_kicad(path: str) -> dict:
-    txt = open(path, encoding="utf-8", errors="ignore").read()
+    with open(path, encoding="utf-8", errors="ignore") as f:
+        txt = f.read()
     nets = {}
     # Support quoted KiCad 6-9 (net 2 "Net-(D1-Pad1)") AND unquoted KiCad 5 (net 2 +3V3)
     for m in re.finditer(r'\(net\s+(\d+)\s+(?:"([^"]*)"|([^\s\)]+))\)', txt):
@@ -164,7 +165,7 @@ def load_kicad(path: str) -> dict:
     segments = []
     for idx, m in enumerate(
         re.finditer(
-            r'\(segment\s+\(start\s+([-\d.]+)\s+([-\d.]+)\)\s+\(end\s+([-\d.]+)\s+([-\d.]+)\)\s+\(width\s+([-\d.]+)\)\s+\(layer\s+"?([^"\)\s]+)"?\)\s+\(net\s+("[^"]*"|\d+)\)',
+            r'\(segment\s+(?:locked\s+)?\(start\s+([-\d.]+)\s+([-\d.]+)\)\s+\(end\s+([-\d.]+)\s+([-\d.]+)\)\s+\(width\s+([-\d.]+)\)\s+\(layer\s+"?([^"\)\s]+)"?\)\s+\(net\s+("[^"]*"|\d+)\)',
             txt,
         )
     ):
@@ -184,7 +185,7 @@ def load_kicad(path: str) -> dict:
     arcs = []
     for idx, m in enumerate(
         re.finditer(
-            r'\(arc\s+\(start\s+([-\d.]+)\s+([-\d.]+)\)\s+\(mid\s+([-\d.]+)\s+([-\d.]+)\)\s+\(end\s+([-\d.]+)\s+([-\d.]+)\)\s+\(width\s+([-\d.]+)\)\s+\(layer\s+"?([^"\)\s]+)"?\)\s+\(net\s+("[^"]*"|\d+)\)',
+            r'\(arc\s+(?:locked\s+)?\(start\s+([-\d.]+)\s+([-\d.]+)\)\s+\(mid\s+([-\d.]+)\s+([-\d.]+)\)\s+\(end\s+([-\d.]+)\s+([-\d.]+)\)\s+\(width\s+([-\d.]+)\)\s+\(layer\s+"?([^"\)\s]+)"?\)\s+\(net\s+("[^"]*"|\d+)\)',
             txt,
         )
     ):
@@ -203,7 +204,7 @@ def load_kicad(path: str) -> dict:
     vias = []
     for idx, m in enumerate(
         re.finditer(
-            r'\(via\s+(?:blind\s+|micro\s+)?\(at\s+([-\d.]+)\s+([-\d.]+)\)\s+\(size\s+([-\d.]+)\)(?:\s+\(drill\s+([-\d.]+)\))?[\s\S]{0,140}?\(net\s+("[^"]*"|\d+)\)',
+            r'\(via\s+(?:(?:blind|micro|locked)\s+)*\(at\s+([-\d.]+)\s+([-\d.]+)\)\s+\(size\s+([-\d.]+)\)(?:\s+\(drill\s+([-\d.]+)\))?[\s\S]{0,140}?\(net\s+("[^"]*"|\d+)\)',
             txt,
         )
     ):
@@ -232,7 +233,7 @@ def load_kicad(path: str) -> dict:
         m_ref = re.search(r'\((?:fp_text\s+reference|property\s+"Reference")\s+"?([^"\s\)]+)"?', blk[:2000])
         ref = m_ref.group(1) if m_ref else "?"
         for pm in re.finditer(
-            r'\(pad\s+"?([^"\s\)]*)"?\s+(smd|thru_hole|np_thru_hole|connect)\s+\w+\s+\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)\s+\(size\s+([-\d.]+)\s+([-\d.]+)\)',
+            r'\(pad\s+"?([^"\s\)]*)"?\s+(smd|thru_hole|np_thru_hole|connect)\s+\w+\s+(?:locked\s+)?\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)\s+\(size\s+([-\d.]+)\s+([-\d.]+)\)',
             blk,
         ):
             pnum, ptype = pm.group(1), pm.group(2)

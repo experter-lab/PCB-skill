@@ -139,6 +139,33 @@ class TestRouteTools(unittest.TestCase):
         res = rs.run_surgery(bd, min_clr_mm=0.10)
         self.assertEqual(res["operations"]["right_angles_chamfered"], 0)
 
+    def test_kicad_locked_pads_and_vias(self):
+        # KiCad 6-9 emits `locked` tokens inside (via locked ...) and (pad "1" smd rect locked ...)
+        import tempfile
+        kicad_txt = """(kicad_pcb (version 20211014)
+  (net 0 "")
+  (net 1 "SIG")
+  (footprint "Test:BGA"
+    (at 10 10)
+    (property "Reference" "U1")
+    (pad "A1" smd circle locked (at 0 0) (size 0.3 0.3) (layers "F.Cu" "F.Mask") (net 1 "SIG"))
+  )
+  (segment locked (start 10 10) (end 12 10) (width 0.1) (layer "F.Cu") (net 1))
+  (via locked (at 12 10) (size 0.4) (drill 0.2) (layers "F.Cu" "B.Cu") (net 1))
+)"""
+        with tempfile.NamedTemporaryFile("w", suffix=".kicad_pcb", delete=False, encoding="utf-8") as tf:
+            tf.write(kicad_txt)
+            tpath = tf.name
+        try:
+            bd = ra.load_kicad(tpath)
+            self.assertEqual(len(bd["pads"]), 1)
+            self.assertEqual(bd["pads"][0]["ref"], "U1")
+            self.assertEqual(len(bd["vias"]), 1)
+            self.assertAlmostEqual(bd["vias"][0]["hole"], 0.2, places=4)
+            self.assertEqual(len(bd["segments"]), 1)
+        finally:
+            os.remove(tpath)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

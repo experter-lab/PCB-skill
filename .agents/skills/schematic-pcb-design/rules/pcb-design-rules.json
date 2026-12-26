@@ -1,8 +1,8 @@
 {
-  "schema_version": "3.5.0",
-  "skill_version": "v3.5",
+  "schema_version": "3.6.0",
+  "skill_version": "v3.6",
   "updated_at": "2026-12-26",
-  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, motor drives/BMS, HV isolation/EMC, and JLCPCB DFM/PCBA signoff.",
+  "description": "Machine-validated engineering rules for schematic capture, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, motor drives/BMS, HV isolation/EMC, HDI BGA/WCSP/FPC, and JLCPCB DFM/PCBA signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -507,6 +507,64 @@
         "can_split_cm_cap_pf": 4700
       },
       "rationale": "Shunts IEC 61000-4-4 EFT (3M pulses) and IEC 61000-4-5 surge right at the connector before reaching logic ground; symmetric CANH/CANL across CMC prevents mode conversion."
+    },
+    {
+      "id": "HDI-BGA-001",
+      "domain": "domain07_hdi_fpc",
+      "title": "Fine-pitch BGA (<=0.5 mm) VCA PTH vs VIPPO/POFV breakout, DDR odd/even byte-lane stripline isolation, and pure GND planes",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_AM62x_SPRAD13A", "TI_AM654x_SPRUIL9", "TI_AM62Lx_SPRADI2", "OrangeCrab_r0.2.1_8L_BGA", "ButterStick_r1.0_8L_HDI", "Antmicro_CM4_Baseboard_HDI"],
+      "quantitative_gate": {
+        "full_grid_05mm_bga_vippo_or_microvia_required": true,
+        "unplugged_via_in_bga_pad_allowed": false,
+        "ddr_byte_lane_same_stripline_layer": true,
+        "ref_gnd_plane_contamination_max_pct": 1.0,
+        "pdn_routed_before_lowspeed_io": true,
+        "length_match_includes_via_barrel_z": true
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Full-grid <=0.5 mm BGAs without VCA channels require VIPPO/POFV (616 VIPPO on ButterStick) or laser microvias; keeping each DDR byte lane on one dual-GND stripline layer (SPRUIL9) equalizes via stubs and cuts crosstalk."
+    },
+    {
+      "id": "HDI-WCSP-001",
+      "domain": "domain07_hdi_fpc",
+      "title": "DSBGA/WCSP (0.3-0.5 mm) NSMD pad geometry, <=2/3 pad trace width, <1 oz outer Cu, and OSP/ENIG finish (no HASL)",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_DSBGA_WLCSP_SNVA009AI"],
+      "quantitative_gate": {
+        "nsmd_pad_preferred_over_smd": true,
+        "trace_to_pad_diameter_max_ratio": 0.67,
+        "outer_copper_max_oz": 0.5,
+        "hasl_finish_allowed": false,
+        "enig_gold_max_um": 0.2,
+        "symmetrical_xy_fanout_required": true
+      },
+      "check_entrypoint": "scripts/pcb_calc.py dfm-check",
+      "rationale": "TI AN-1112 proves NSMD pads with <=2/3 pad-diameter traces, <1 oz copper, and OSP/ENIG (<0.2 um Au) preserve solder stand-off height and prevent reflow skew or gold embrittlement."
+    },
+    {
+      "id": "FPC-BEND-001",
+      "domain": "domain07_hdi_fpc",
+      "title": "IPC-2223 Flex & Rigid-Flex bend radius (6x/12x/100x), RA copper, zero vias/meanders in bend zone, anti-I-beam stagger, and stiffener offset",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "standard",
+      "source_refs": ["IPC-2223", "Antmicro_RPi_LED_Flex_FPC", "Silvervest_CPQ_Curved_FPC", "Antmicro_Alvium_CSI2_Flex"],
+      "quantitative_gate": {
+        "static_bend_radius_1l_x_thickness": 6.0,
+        "static_bend_radius_2l_x_thickness": 12.0,
+        "dynamic_bend_radius_min_x_thickness": 100.0,
+        "vias_or_meanders_in_bend_zone_allowed": false,
+        "two_layer_staggered_traces_required": true,
+        "inner_cutout_fillet_min_mm": 1.5,
+        "zif_total_thickness_mm_target": 0.30
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Locking all vias and skew meanders inside stiffened heads (Antmicro Alvium 222 GND vias in heads, 0 in bend stem), staggering 2L copper, rounding inner cutouts, and offsetting stiffener vs coverlay edges prevent copper fatigue and polyimide tearing."
     }
   ]
 }
