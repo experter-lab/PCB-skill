@@ -119,3 +119,55 @@ $$I = k \cdot (\Delta T)^b \cdot A^c, \quad A = \left(\frac{I}{k \cdot (\Delta T
 3. **BOM 表**：含位号、数量、完整规格值、封装、制造商与完整 MPN（以及立创编号若做 SMT），标明 `DNP / 不贴` 器件。
 4. **CPL / 坐标文件（Pick & Place）**：含位号、X/Y 坐标、顶/底层、旋转角度（特别核对芯片 1 脚、二极管、电解电容、LED 在工厂贴片预览图中的旋转方向！）。
 5. **独立复查**：使用独立 Gerber 查看器（或嘉立创免费 DFM 客户端）逐层叠看阻焊开窗、钻孔对齐、丝印压盘、外框铣槽与 3D 装配图，确认无误再下单。
+
+---
+
+## 六、量产 DFA、MLCC 防弯曲裂纹、拼板应力、阶梯钢网与 ICT/飞针 DFT 签核（`v4.2`）
+
+> 样板手焊能亮 ≠ 万片量产高良率！本节融合 Murata/TDK MLCC 抗弯裂纹规范、TI `SLUA271C` / **IPC-7525** 钢网开孔标准、嘉立创/Sierra 拼板工艺及跨 8 大领域 **12 块真实量产/开源板坐标级 DFA 机检数据**（[`measurements/v42_dfa_mlcc_audit.csv`](./measurements/v42_dfa_mlcc_audit.csv)，由 [`scripts/dfa_auditor.py`](../scripts/dfa_auditor.py) 实测导出），建立量产级 DFA 硬门禁。
+
+### 6.1 MLCC 弯曲裂纹（Flex Crack）防断四铁律（Rule `DFA-MLCC-001`）
+MLCC 陶瓷体抗压不抗拉——在分板（V-Cut/邮票孔掰断）、锁装外壳螺丝、插拔紧配连接器或跌落冲击瞬间，PCB 弯曲拉应力沿端头焊脚向陶瓷内部斜向撕裂，**造成内电极短路起火**（往往在出厂测试时还是好的，到客户手里热循环几周后才突然爆烧！）：
+
+1. **长轴平行于折弯/V-Cut 边（100% 强制方向）**：距离板边或 V-Cut 线 `< 3.0 mm` 范围内的 `>= 0603`（尤其 `0805/1206/1210`）MLCC，**本体长轴必须严格平行于板边/V-Cut 线**；垂直于板边摆放时，分板弯矩直接拉扯两个焊端，抗裂强度骤降 50%+。
+2. **板边 / V-Cut / 螺丝柱硬禁布区**：
+   - **V-Cut / 分板边**：`>= 0805` 脆性大封装 MLCC 距板边/V-Cut 中心线 **`>= 2.0–3.0 mm`**（人工掰板建议 `3.0–5.0 mm`；`< 1.2 mm` 判 **P0 必裂红线**）；`0603` 至少 `>= 1.5 mm`。
+   - **螺丝安装孔扭矩应力区**：`>= 0603` MLCC 距 M3 安装孔中心 **`>= 4.6 mm`**（`>= r_drill + 3.0 mm`，高可靠性板 `>= 5.5–6.0 mm`；`>= 0805` 落入 `< 3.4 mm` 判 **P0**），必要时在螺丝孔与 MLCC 间加 **应力释放铣槽（Stress-Relief Slit）**。
+3. **高压/直挂电池母线防短路起火冗余**：凡直接挂在电池（`VBAT`）、24V/48V 工业母线或 230VAC 次级主电源上、一旦短路即起火的大封装 MLCC（`>= 0805`），量产必须采用 **软端头抗弯 MLCC（Soft-Termination / FlexiCap，含柔性导电树脂层，如 Murata `GCJ`/`GJ8`、TDK `CGA Soft`）**，或采用**两颗耐压全额 MLCC 串联**（防单颗微裂短路烧板）。
+4. **12 块真实开源板坐标机检证据**（运行 `scripts/dfa_auditor.py` 实测，见 [`v42_dfa_mlcc_audit.csv`](./measurements/v42_dfa_mlcc_audit.csv)）：
+   - 全库 12 块板零 P0 误报，但精准揪出 4 处真实 P1 MLCC 弯折隐患：`Antmicro_ECP5_DC_SCM`（`C97 0805` 距板边仅 **`1.34 mm`**）、`mjbots_moteus_x1`（`C82 1206` 距板边仅 **`1.50 mm`**）、`PocketPD_100W`（`C27 0805` **垂直板边**且仅 **`2.83 mm`**）、`Antmicro_CM4_Baseboard`（`C905 0805` 距 M3 螺丝孔中心仅 **`4.32 mm`**）。
+
+### 6.2 SMT 拼板（Panelization）与分板应力规范（Rule `DFA-PANEL-001`）
+使用 [`scripts/pcb_calc.py`](../scripts/pcb_calc.py) `panel-util` 核算拼板尺寸与面积利用率：
+```bash
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py panel-util --board-w-mm 60 --board-h-mm 40 --nx 2 --ny 3 --method vcut --rail-mm 5 --rail-sides 2
+```
+| 维度 | V-Cut（V 型槽分板） | 邮票孔 / 鼠咬孔（Tab-Routing / Mouse-Bites） |
+|---|---|---|
+| **适用外形** | 规则矩形、无探出板边器件的直边拼板 | 异形板、圆弧角、有 USB/排针探出板边的拼板 |
+| **板间间距 / 槽宽** | **`0 mm`**（直线贯通整拼板，不可中途拐弯或跳断） | **`2.0 mm`**（适配常规 `2.0 mm` 铣刀） |
+| **核心几何参数** | 残厚约 **`1/3` 板厚**（1.6 mm 板残厚 ~0.5 mm），公差 `±0.4 mm` | 钻孔 **`0.5–0.8 mm`**（典型 `0.5–0.6 mm`）、孔边间距 **`0.35–0.40 mm`**、5–7 孔一桥 |
+| **防裂与禁布硬线** | 铜距 V-Cut 中心 **`>= 0.4–0.6 mm`**；MLCC `>= 2.0–3.0 mm` 且平行 | **严禁把邮票孔连接桥设在 MLCC、晶振或 BGA 正旁边！** 桥中心距脆件 `>= 3.0–5.0 mm` |
+| **工艺边与尺寸** | 至少双长边加 **`5.0 mm` 工艺边**（大板/薄板四边）；常规 SMT 拼板 **`70×70 ~ 300×300 mm`**（防过炉下垂优先 `<= 250 mm`）；工艺边置 **3 颗非对称 1.0 mm 光学 Mark 点 + 3.0 mm 无铜定位孔** |
+
+### 6.3 钢网开孔面积比（IPC-7525 / TI `SLUA271C`）、阶梯钢网与波峰焊遮蔽（Rule `DFA-STENCIL-001`）
+使用 `pcb_calc.py stencil-ratio` 在下单开钢网前定量核验每一类最密焊盘：
+```bash
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py stencil-ratio --length-mm 0.24 --width-mm 0.24 --thickness-mm 0.12 --shape circle
+```
+1. **锡膏脱模双门槛（IPC-7525 + TI `SLUA271C`）**：
+   - **面积比（Area Ratio）**：矩形 $AR = \frac{L \cdot W}{2 T (L + W)}$、圆形 $AR = \frac{D}{4 T}$；**常规激光不锈钢钢网强制 `AR >= 0.66`**（宽厚比 `W/T >= 1.5`）；高端电铸镍钢网（Electroformed Nickel）下限可放宽至 **`AR >= 0.57`**。
+   - **典型临界例**：`0.5 mm` QFN 焊盘（`0.75 × 0.25 mm`）用 `0.12 mm` 钢网得 $AR = 0.78$（通过）；但 **`0.4 mm` BGA 圆形焊盘（`D = 0.24 mm`）在 `0.12 mm` 钢网上 $AR = 0.50 < 0.57$ 必然少锡开路**，必须减薄至 `<= 0.09 mm`（`0.08–0.10 mm`）或选用电铸镍钢网！
+2. **阶梯钢网（Step Stencil）触发条件**：同一贴片面同时混装**超细间距器件（`0.4 mm` BGA / `0201` / 密脚连接器，需 `0.08–0.10 mm` 薄锡防桥连）**与**大焊盘功率件/通孔回流件（大电感/D2PAK/大电容，需 `0.15 mm` 厚锡防虚焊）**时，必须指定局部阶梯减薄/加厚（Step-Down / Step-Up），且**阶梯台阶边沿距相邻焊盘开孔保留 `>= 3.0–5.0 mm` 净距**防刮刀悬空印刷漏锡。
+3. **波峰焊（Wave Soldering）专项防呆（若含底面插件过波峰）**：
+   - 底面贴片阻容长轴必须**垂直于过炉传送方向**（双焊端同步接触锡波防单端冷焊）；
+   - 高大元件与矮小片件沿波峰方向留出防**阴影效应（Shadowing）**间距（高件居后、矮件居前）；
+   - 底面密脚 SOIC 尾部末端引脚外侧加**偷锡焊盘（Solder Thief Pad）**吸走尾锡防连锡。
+
+### 6.4 量产 ICT 针床与飞针（Flying-Probe）DFT 规范（Rule `DFA-ICT-001`）
+- **单面集中**：将测试盘统一引至 **Bottom 面**（单面针床治具成本降一半）；
+- **测试盘几何**：ICT 针床推荐直径 **`0.8–1.0 mm`**（最小 `0.76 mm` 裸铜/沉金盘），中心距 **`>= 1.27 mm`**（优选 `>= 2.54 mm` 兼容标准低成本 100 mil 探针，飞针可收紧至 `>= 0.5–0.8 mm`）；
+- **防撞与防误判**：测试盘距高于 `5 mm` 的高器件本体 **`>= 2.5–3.0 mm`**、距板边 **`>= 3.0 mm`**；**严禁把 ICT 探针直接扎在器件焊盘或贴片引脚上**（探针下压力会把虚焊引脚压通造成“测过但出厂失效”假良品，或顶裂 MLCC！），必须从走线引出独立短枝测试盘；
+- **自动化坐标 DFA 机检**：投板前运行 `scripts/dfa_auditor.py <board.kicad_pcb>` 核查 `p0_count == 0`（0 脆性 MLCC 板边/螺丝区 P0 隐患）并复核 Mark 点、测试点与 `0°/90°` 丝印朝向。
+
+![v4.2 量产 DFA：MLCC 抗弯定向/应力禁布与 IPC-7525 钢网面积比曲线](./figures/v42_dfa_mlcc_panel_guide.png)

@@ -345,3 +345,17 @@
   - `pcb-design-rules.json` 升级至 **Schema `4.1.0`**，新增 `PDN-ZTARGET-001`、`PWR-PRECHG-001`、`FPC-RIGIDFLEX-001`、`EMB-BATT-001` 四条硬规则，**正式突破 `50` 条机检规则大关**；
   - 新增 2 张经逐图视觉质检的出版级图集：[`figures/v41_pdn_antiresonance.png`](./figures/v41_pdn_antiresonance.png) 与 [`figures/v41_gap_closure_atlas.png`](./figures/v41_gap_closure_atlas.png)。
 - **下一阶段**：**阶段 C（`v4.2` — 量产 DFA、MLCC 防弯曲裂纹定向与拼板应力签核收官）**。
+
+---
+
+### v4.2 — 2026-12-29 | 8 大领域系统回溯复审（阶段 C 收官）— 量产 DFA、MLCC 抗弯裂纹坐标审查器、阶梯钢网与 ICT/飞针 DFT 签核
+
+- **里程碑**：**三阶段全量复审与短板补齐计划（`v4.0 → v4.1 → v4.2`）圆满收官**——全 Skill 现具备 **54 条机检硬规则（Schema `4.2.0`）**、**三套零依赖坐标/原理图/DFA 自动化审查引擎**（`sch_auditor.py` + `route_auditor.py`/`route_surgeon.py` + `dfa_auditor.py`，共 **`27/27`** 项单元测试）、**17 类工程计算与 DFM/DFA 核算子命令**及 **19 张经视觉质检的出版级图集**。
+- **核心交付与实板验证**：
+  1. **新建坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器 [`scripts/dfa_auditor.py`](../scripts/dfa_auditor.py) + 4 项单测 [`scripts/test_dfa_auditor.py`](../scripts/test_dfa_auditor.py)**：
+     - 通过实测每颗 MLCC 双焊盘连线向量提取真实物理长轴方向（完全免疫封装库 0°/90° 约定差异），精确核查 `Edge.Cuts` V-Cut 垂直应力与安装孔扭矩禁布区、光学 Mark 点、测试点与 `0°/90°` 丝印朝向；
+     - 扫描全 8 领域 **12 块真实量产/开源板**并导出 [`measurements/v42_dfa_mlcc_audit.csv`](./measurements/v42_dfa_mlcc_audit.csv)：零 P0 误报，精准抓出 4 处真实 P1 隐患（`Antmicro ECP5` `C97 0805@1.34mm`、`moteus-x1` `C82 1206@1.50mm`、`PocketPD` `C27 0805 垂直板边@2.83mm`、`Antmicro CM4` `C905 0805@4.32mm 距 M3 中心`）。
+  2. **升级 [`scripts/pcb_calc.py`](../scripts/pcb_calc.py) 新增 2 项量产 DFA 计算器**：`stencil-ratio`（IPC-7525 / TI `SLUA271C` 激光 `AR >= 0.66` / 电铸镍 `>= 0.57` 与阶梯钢网触发核算）与 `panel-util`（V-Cut vs 邮票孔拼板尺寸/利用率/工艺边校核），全 **17 类** `self-test` 全绿；
+  3. **升级 [`references/dfm-manufacturing-jlcpcb.md`](./dfm-manufacturing-jlcpcb.md)（第六章量产 DFA/DFT 专章）**并渲染视觉质检高清图 [`figures/v42_dfa_mlcc_panel_guide.png`](./figures/v42_dfa_mlcc_panel_guide.png)；
+  4. **新增 4 条量产 DFA 硬规则**（`DFA-MLCC-001`、`DFA-PANEL-001`、`DFA-STENCIL-001`、`DFA-ICT-001`），规则总数达 **`54`** 条（Schema `4.2.0`）。
+- **迭代验证**：`validate_rules.py`（54 条）、`test_sch_auditor.py`（10/10）、`test_route_tools.py`（13/13）、`test_dfa_auditor.py`（4/4）、`pcb_calc.py self-test`（全 17 类核算）与全目录 Markdown/图片/CSV 链接 0 断链全绿通过，并自动同步双 GitHub 仓库。**全 8 大领域 × 原理图/布局/走线/信号完整/电源完整/安规隔离/软硬结合/量产 DFA 全栈专家级 Skill 圆满封版！**

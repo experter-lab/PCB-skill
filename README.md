@@ -19,7 +19,7 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── rules/
-            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 4.1.0，50 条带证据等级与量化门禁）
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 4.2.0，54 条带证据等级与量化门禁）
             ├── references/
             │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
             │   ├── domain-02-smps-power-integrity-10cases.md # 领域 2：开关电源与电源完整性 10/10 经典实板专著 + 图集
@@ -36,20 +36,22 @@
             │   ├── precision-analog-inamp-layout.md     # 精密模拟、仪表放大器 CMRR/RFI/C0G/REF<1Ω、保护环、开尔文与 LFCSP 工艺
             │   ├── learning-platforms.md                # 国内外权威大师与原厂学习平台清单与四阶段成长路线
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
-            │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B、ISO 7089 安装孔、0°/90° 丝印、DFT 与嘉立创 DFM
-            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v4.1，50 条规则全闭环）
+            │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B/7525、MLCC 防弯裂纹、拼板、阶梯钢网、ICT DFT 与嘉立创 DFM
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已圆满迭代至 v4.2，54 条规则全栈封版）
             │   ├── measurements/                        # SHA-256 校验的原始工程来源、48 板原理图审计、逐网坐标量测与试改 CSV 数据库
             │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
-                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（50 条规则）
+                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（54 条规则）
                 ├── sch_auditor.py                       # 多格式原理图架构/BOM/降额/电路陷阱审查器（KiCad 5-9 & EasyEDA .esch2/.epro2）
                 ├── test_sch_auditor.py                  # 原理图审查器自动化回归单元测试（10 项单测）
+                ├── dfa_auditor.py                       # 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（板边定向/螺丝应力/Mark/TP）
+                ├── test_dfa_auditor.py                  # 量产 DFA 审查器自动化回归单元测试（4 项单测）
                 ├── route_auditor.py                     # 多格式坐标级走线审查器（KiCad 5–9 / EasyEDA Pro .epcb/.epro2/board.json）
                 ├── route_surgeon.py                     # 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）
                 ├── test_route_tools.py                  # 规则与走线引擎自动化回归单元测试（13 项单测）
-                └── pcb_calc.py                          # 零依赖 Python 电路核算、走线/过孔/间隙计算与嘉立创 DFM 校核工具
+                └── pcb_calc.py                          # 零依赖 Python 电路/PDN/DFA 核算、走线/过孔/间隙计算与嘉立创 DFM 校核工具（17 类）
 ```
 
 ---
@@ -65,11 +67,17 @@
 ### 3. 独立运行工程计算与 DFM 校核脚本（Python 3，零第三方依赖）
 
 ```bash
-# 校验规则库 Schema + 原理图/走线双引擎单元测试 + 计算器自测
+# 校验规则库 Schema + 三大引擎 27 项单元测试 + 17 类计算器自测
 python .agents/skills/schematic-pcb-design/scripts/validate_rules.py
 python .agents/skills/schematic-pcb-design/scripts/test_sch_auditor.py
 python .agents/skills/schematic-pcb-design/scripts/test_route_tools.py
+python .agents/skills/schematic-pcb-design/scripts/test_dfa_auditor.py
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py self-test
+
+# 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查 + 钢网面积比 / 拼板利用率核算
+python .agents/skills/schematic-pcb-design/scripts/dfa_auditor.py board.kicad_pcb
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py stencil-ratio --length-mm 0.24 --width-mm 0.24 --thickness-mm 0.12 --shape circle
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py panel-util --board-w-mm 60 --board-h-mm 40 --nx 2 --ny 3 --method vcut --rail-mm 5
 
 # 多格式原理图架构、BOM/降额与电路陷阱审查（KiCad 5-9 .kicad_sch/.sch & EasyEDA .esch2/.epro2）
 python .agents/skills/schematic-pcb-design/scripts/sch_auditor.py root.kicad_sch

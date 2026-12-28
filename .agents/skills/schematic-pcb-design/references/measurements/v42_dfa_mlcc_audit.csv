@@ -1,0 +1,13 @@
+﻿domain,board,footprints,edge_segs,mounting_holes,mlcc_total,mlcc_ge_0603,mlcc_ge_0805,edge_p0,edge_p1,screw_p0,screw_p1,fiducials,test_points,inv_silk,p0_count,p1_count,sample_flags
+D1,OpenCOVG_DAQ_v2,600,4,4,211,211,7,0,0,0,0,0,7,239,0,0,
+D2,LibreSolar_MPPT_2420_HC,172,13,8,37,37,6,0,0,0,0,3,22,32,0,0,
+D3,Antmicro_ECP5_DC_SCM,506,67,2,261,17,3,0,1,0,0,0,16,73,0,1,edge_p1:C97(0805@1.34mm)
+D4,LibreVNA_6GHz_6L,592,4,0,274,32,17,0,0,0,0,0,19,2,0,0,
+D5,LibreSolar_BMS_C1,210,20,6,46,46,6,0,0,0,0,2,31,21,0,0,
+D5,mjbots_moteus_x1,187,12,4,82,52,45,0,1,0,0,0,4,70,0,1,edge_p1:C82(1206@1.5mm)
+D6,ESPGate_IsoRS485,203,24,7,22,22,18,0,0,0,0,0,0,6,0,0,
+D7,Antmicro_CM4_Baseboard,516,16,10,115,24,24,0,0,0,1,8,62,64,0,1,screw_p1:C905(0805@4.32mm)
+D8,PocketPD_100W_USBC,90,12,6,27,7,5,0,1,0,0,0,0,1,0,1,edge_p1:C27(0805@2.83mm)
+D8,LEVIA_H7_6L_FC,173,116,4,52,12,7,0,0,0,0,0,17,1,0,0,
+D8,STM32H7S3_600MHz,112,12,4,47,47,22,0,0,0,0,0,4,16,0,0,
+D8,Pandore_CS4272,804,0,17,270,112,57,0,0,0,0,3,12,51,0,0,

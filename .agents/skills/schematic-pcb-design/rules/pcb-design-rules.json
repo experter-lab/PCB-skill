@@ -1,8 +1,8 @@
 {
-  "schema_version": "4.1.0",
-  "skill_version": "v4.1",
+  "schema_version": "4.2.0",
+  "skill_version": "v4.2",
   "updated_at": "2026-12-29",
-  "description": "Machine-validated engineering rules for hierarchical schematic architecture, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, floorplan, stackup, micro-routing geometry, all 8 PCB domains, and JLCPCB DFM/PCBA signoff.",
+  "description": "Machine-validated engineering rules for hierarchical schematic architecture, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, floorplan, stackup, micro-routing geometry, all 8 PCB domains, and mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -870,6 +870,79 @@
       },
       "check_entrypoint": "scripts/pcb_calc.py battery-life",
       "rationale": "Direct system load across a standalone charger prevents charge termination (swelling/fire hazard); passive low-Z battery dividers (e.g. LEVIA-H7 10k/1k drawing 2.29 mA) or AMS1117 (5 mA Iq) destroy standby battery life by 100-300x."
+    },
+    {
+      "id": "DFA-MLCC-001",
+      "domain": "dfm_jlcpcb",
+      "title": "MLCC flex-crack prevention: long axis parallel to V-Cut/bend edges, >=2.0-3.0 mm edge & >=4.6 mm M3 screw keepout, Soft-Term on HV/VBAT",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "standard",
+      "source_refs": ["Murata_BoardBending_MLCC", "IPC_7351B", "v42_12Board_DFA_Audit"],
+      "quantitative_gate": {
+        "mlcc_ge0805_p0_edge_min_mm": 1.2,
+        "mlcc_ge0805_vcut_keepout_min_mm": 2.0,
+        "mlcc_parallel_to_edge_within_mm": 3.0,
+        "mlcc_ge0603_m3_screw_keepout_min_mm": 4.6,
+        "soft_termination_or_series_caps_on_hv_vbat": true
+      },
+      "check_entrypoint": "scripts/dfa_auditor.py",
+      "rationale": "Board depaneling and screw fastening induce diagonal flex cracks causing delayed short-circuit fires; dfa_auditor.py caught 4 real P1 hazards across 12 production boards (ECP5 C97@1.34mm, moteus-x1 C82@1.50mm, PocketPD C27 perp@2.83mm, CM4 C905@4.32mm from M3)."
+    },
+    {
+      "id": "DFA-PANEL-001",
+      "domain": "dfm_jlcpcb",
+      "title": "SMT panelization bounds (<=300x300 mm), >=5 mm breakaway rails, >=3 asymmetric fiducials, and V-Cut vs Mouse-Bite separation discipline",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "eda_doc",
+      "source_refs": ["JLCPCB_Panelization_Guide", "Sierra_Circuits_Panel_DFM"],
+      "quantitative_gate": {
+        "max_panel_dim_mm": 300.0,
+        "min_breakaway_rail_mm": 5.0,
+        "min_global_fiducials_per_smt_side": 3,
+        "vcut_copper_clearance_min_mm": 0.4,
+        "mouse_bite_slot_mm": 2.0,
+        "mouse_bite_tab_adjacent_to_mlcc_allowed": false
+      },
+      "check_entrypoint": "scripts/pcb_calc.py panel-util",
+      "rationale": "Improper panel dimensions cause reflow sag; placing mouse-bite tabs beside MLCCs or omitting >=5 mm rails/fiducials causes depanel fractures and SMT pick-and-place rejection."
+    },
+    {
+      "id": "DFA-STENCIL-001",
+      "domain": "dfm_jlcpcb",
+      "title": "IPC-7525 / TI SLUA271C stencil aperture area ratio (>=0.66 laser / >=0.57 Ni), step-stencil trigger, and wave-solder shadowing prevention",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["IPC_7525_Stencil_Design", "TI_SLUA271C_QFN_Attachment"],
+      "quantitative_gate": {
+        "laser_stencil_min_area_ratio": 0.66,
+        "electroformed_ni_min_area_ratio": 0.57,
+        "min_aspect_ratio": 1.5,
+        "step_stencil_keepout_from_pads_min_mm": 3.0,
+        "qfn_ep_paste_coverage_pct_range": [50, 70]
+      },
+      "check_entrypoint": "scripts/pcb_calc.py stencil-ratio",
+      "rationale": "0.4 mm BGA pads (0.24 mm dia) yield AR=0.50 on standard 0.12 mm laser stencils (severe insufficient solder); step-down to 0.08 mm restores AR=0.75 while preserving heavy paste for power parts."
+    },
+    {
+      "id": "DFA-ICT-001",
+      "domain": "dfm_jlcpcb",
+      "title": "Mass-production ICT / Flying-Probe DFT test-pad geometry (>=0.76 mm dia, >=1.27 mm pitch), single-side focus, and no direct component-pad probing",
+      "severity": "P2_ADVISORY",
+      "status": "verified",
+      "evidence_level": "standard",
+      "source_refs": ["IPC_7351B", "IPC_9701_ICT_DFT", "v42_12Board_DFA_Audit"],
+      "quantitative_gate": {
+        "min_test_pad_dia_mm": 0.76,
+        "ict_min_pitch_mm": 1.27,
+        "tall_component_clearance_min_mm": 2.5,
+        "board_edge_clearance_min_mm": 3.0,
+        "probe_directly_on_component_solder_pad_allowed": false
+      },
+      "check_entrypoint": "scripts/dfa_auditor.py",
+      "rationale": "Probing directly on component pads masks cold joints under spring pressure and cracks MLCCs; dedicated bottom-side test pads cut fixture cost in half and ensure 100% power/bus production coverage."
     }
   ]
 }

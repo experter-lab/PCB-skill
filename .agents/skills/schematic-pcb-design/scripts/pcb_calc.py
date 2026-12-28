@@ -736,6 +736,111 @@ def calc_battery_life(
     }
 
 
+def calc_stencil_ratio(
+    length_mm: float,
+    width_mm: float,
+    thickness_mm: float = 0.12,
+    shape: str = "rect",
+) -> dict[str, Any]:
+    """Calculate IPC-7525 / TI SLUA271C stencil aperture area ratio (>=0.66 laser, >=0.57 nickel) & aspect ratio."""
+    if length_mm <= 0 or width_mm <= 0 or thickness_mm <= 0:
+        raise ValueError("length_mm, width_mm, thickness_mm must be positive")
+    if shape not in ("rect", "circle"):
+        raise ValueError("shape must be 'rect' or 'circle'")
+    if shape == "circle":
+        d = min(length_mm, width_mm)
+        area_ratio = d / (4.0 * thickness_mm)
+        aspect_ratio = d / thickness_mm
+        max_t_066 = d / (4.0 * 0.66)
+    else:
+        area_ratio = (length_mm * width_mm) / (2.0 * thickness_mm * (length_mm + width_mm))
+        aspect_ratio = min(length_mm, width_mm) / thickness_mm
+        max_t_066 = (length_mm * width_mm) / (2.0 * 0.66 * (length_mm + width_mm))
+
+    if area_ratio >= 0.66 and aspect_ratio >= 1.5:
+        status = "PASS"
+        verdict = f"标准激光不锈钢钢网 ({thickness_mm:.2f} mm) 脱模良好（AR={area_ratio:.2f} >= 0.66, Aspect={aspect_ratio:.2f} >= 1.5）。"
+    elif area_ratio >= 0.57:
+        status = "WARN"
+        verdict = f"激光钢网脱模临界（AR={area_ratio:.2f} < 0.66）！建议减薄钢网至 <= {max_t_066:.3f} mm、做局部阶梯减薄（Step-Down）或选用电铸镍钢网（下限 0.57）。"
+    else:
+        status = "FAIL"
+        verdict = f"锡膏严重黏壁少锡风险（AR={area_ratio:.2f} < 0.57）！必须改用 <= {max_t_066:.3f} mm 钢网或局部阶梯减薄钢网（Step Stencil），并升级 Type 4 细锡膏！"
+    return {
+        "shape": shape,
+        "aperture_mm": f"{length_mm:.3f} x {width_mm:.3f}",
+        "stencil_thickness_mm": thickness_mm,
+        "area_ratio": round(area_ratio, 3),
+        "aspect_ratio": round(aspect_ratio, 2),
+        "ipc7525_laser_min_ar": 0.66,
+        "ti_slua271_electroform_min_ar": 0.57,
+        "max_thickness_for_ar066_mm": round(max_t_066, 3),
+        "status": status,
+        "note": verdict,
+    }
+
+
+def calc_panel_util(
+    board_w_mm: float,
+    board_h_mm: float,
+    nx: int = 2,
+    ny: int = 2,
+    method: str = "vcut",
+    rail_mm: float = 5.0,
+    rail_sides: int = 2,
+) -> dict[str, Any]:
+    """Calculate SMT panelization dimensions, utilization %, and JLCPCB / V-Cut / Mouse-Bite DFA compliance."""
+    if board_w_mm <= 0 or board_h_mm <= 0 or nx < 1 or ny < 1 or rail_mm < 0:
+        raise ValueError("invalid panel dimensions or counts")
+    if method not in ("vcut", "mouse_bite"):
+        raise ValueError("method must be 'vcut' or 'mouse_bite'")
+    if rail_sides not in (0, 2, 4):
+        raise ValueError("rail_sides must be 0, 2, or 4")
+
+    gap_mm = 0.0 if method == "vcut" else 2.0
+    arr_w = nx * board_w_mm + (nx - 1) * gap_mm
+    arr_h = ny * board_h_mm + (ny - 1) * gap_mm
+    if rail_sides == 0:
+        pan_w, pan_h = arr_w, arr_h
+    elif rail_sides == 2:
+        # Place breakaway rails on the two longest edges for SMT conveyor stability
+        if arr_w >= arr_h:
+            pan_w, pan_h = arr_w, arr_h + 2.0 * rail_mm
+        else:
+            pan_w, pan_h = arr_w + 2.0 * rail_mm, arr_h
+    else:
+        pan_w, pan_h = arr_w + 2.0 * rail_mm, arr_h + 2.0 * rail_mm
+
+    util_pct = 100.0 * (nx * ny * board_w_mm * board_h_mm) / max(pan_w * pan_h, 1e-6)
+    advisories = []
+    status = "PASS"
+    if pan_w > 300.0 or pan_h > 300.0:
+        status = "FAIL"
+        advisories.append(f"拼板尺寸 {pan_w:.1f}x{pan_h:.1f} mm 超出常规 SMT 拼板上限 (300x300 mm)，易过炉下垂变形！")
+    elif pan_w < 70.0 or pan_h < 70.0:
+        status = "WARN"
+        advisories.append(f"拼板尺寸 {pan_w:.1f}x{pan_h:.1f} mm 小于 70x70 mm 常规贴片最小夹持宽度，建议增大拼板阵列。")
+    if rail_sides > 0 and rail_mm < 5.0:
+        advisories.append(f"工艺边宽度 {rail_mm:.1f} mm < 5.0 mm，贴片机轨道夹持与 3.0 mm 定位孔/Mark 点空间紧张。")
+    if method == "vcut":
+        advisories.append("V-Cut 规则：残厚约 1/3 板厚；铜距 V-Cut >= 0.4–0.6 mm；>=0805 MLCC 距 V-Cut >= 2.0–3.0 mm 且长边平行于 V-Cut！")
+    else:
+        advisories.append("邮票孔规则：钻孔 0.5–0.8 mm、孔边间距 0.35–0.4 mm、铣槽 2.0 mm；连接桥严禁正对 MLCC 或脆弱晶振！")
+    return {
+        "method": method,
+        "array": f"{nx} x {ny} ({nx * ny} boards)",
+        "board_mm": f"{board_w_mm:.1f} x {board_h_mm:.1f}",
+        "inter_board_gap_mm": gap_mm,
+        "rail_mm": rail_mm,
+        "rail_sides": rail_sides,
+        "panel_w_mm": round(pan_w, 2),
+        "panel_h_mm": round(pan_h, 2),
+        "area_utilization_pct": round(util_pct, 1),
+        "status": status,
+        "advisories": advisories,
+    }
+
+
 def check_dfm(
     layers: int,
     tier: str,
@@ -992,7 +1097,18 @@ def run_self_test() -> int:
     bat_ok = calc_battery_life(1000.0, 3.7, 10.0, 0.1, 15.0, 3.0, 5.0, r_div_top_kohm=1000.0, r_div_bot_kohm=1000.0)
     assert bat_ok["status"] == "PASS" and bat_ok["estimated_runtime_days"] > 900.0, f"Unexpected bat_ok: {bat_ok}"
 
-    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, pdn-ztarget, snubber-rc, precharge-rc, battery-life, and 2L/4L JLCPCB DFM checks all verified.")
+    # 12. v4.2 Mass-Production DFA calculators: IPC-7525 Stencil Area Ratio & SMT Panelization
+    st_ok = calc_stencil_ratio(0.75, 0.25, 0.12, "rect")  # 0.5mm QFN pad -> AR = 0.781 >= 0.66 -> PASS
+    assert st_ok["status"] == "PASS" and 0.77 <= st_ok["area_ratio"] <= 0.79, f"Unexpected st_ok: {st_ok}"
+    st_fail = calc_stencil_ratio(0.24, 0.24, 0.12, "circle")  # 0.4mm BGA 0.24mm pad on 0.12mm stencil -> AR=0.50 -> FAIL!
+    assert st_fail["status"] == "FAIL" and 0.49 <= st_fail["area_ratio"] <= 0.51 and st_fail["max_thickness_for_ar066_mm"] <= 0.092, f"Unexpected st_fail: {st_fail}"
+
+    pn_ok = calc_panel_util(60.0, 40.0, 2, 3, "vcut", 5.0, 2)  # 120x130 mm -> PASS
+    assert pn_ok["status"] == "PASS" and pn_ok["panel_w_mm"] == 120.0 and pn_ok["panel_h_mm"] == 130.0, f"Unexpected pn_ok: {pn_ok}"
+    pn_big = calc_panel_util(160.0, 160.0, 2, 2, "mouse_bite", 5.0, 2)  # >300mm -> FAIL
+    assert pn_big["status"] == "FAIL", f"Expected oversize panel FAIL: {pn_big}"
+
+    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, pdn-ztarget, snubber-rc, precharge-rc, battery-life, stencil-ratio, panel-util, and 2L/4L JLCPCB DFM checks all verified.")
     return 0
 
 
@@ -1120,6 +1236,23 @@ def main(argv: list[str] | None = None) -> int:
     p_bat.add_argument("--r-div-bot-kohm", type=float, default=None)
     p_bat.add_argument("--json", action="store_true")
 
+    p_st = sub.add_parser("stencil-ratio", help="Calculate IPC-7525 / TI SLUA271C stencil aperture area ratio & step-stencil need")
+    p_st.add_argument("--length-mm", type=float, required=True)
+    p_st.add_argument("--width-mm", type=float, required=True)
+    p_st.add_argument("--thickness-mm", type=float, default=0.12)
+    p_st.add_argument("--shape", choices=["rect", "circle"], default="rect")
+    p_st.add_argument("--json", action="store_true")
+
+    p_pn = sub.add_parser("panel-util", help="Calculate SMT panel size, utilization %, and V-Cut/Mouse-Bite compliance")
+    p_pn.add_argument("--board-w-mm", type=float, required=True)
+    p_pn.add_argument("--board-h-mm", type=float, required=True)
+    p_pn.add_argument("--nx", type=int, default=2)
+    p_pn.add_argument("--ny", type=int, default=2)
+    p_pn.add_argument("--method", choices=["vcut", "mouse_bite"], default="vcut")
+    p_pn.add_argument("--rail-mm", type=float, default=5.0)
+    p_pn.add_argument("--rail-sides", type=int, choices=[0, 2, 4], default=2)
+    p_pn.add_argument("--json", action="store_true")
+
     p_dfm = sub.add_parser("dfm-check", help="Validate design rules against JLCPCB capabilities")
     p_dfm.add_argument("--layers", type=int, choices=[2, 4], required=True)
     p_dfm.add_argument("--tier", choices=["free", "standard"], default="free")
@@ -1205,6 +1338,14 @@ def main(argv: list[str] | None = None) -> int:
             args.i_sleep_ua, args.ldo_iq_ua, args.charger_iq_ua,
             args.r_div_top_kohm, args.r_div_bot_kohm,
         )
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
+    if args.command == "stencil-ratio":
+        res = calc_stencil_ratio(args.length_mm, args.width_mm, args.thickness_mm, args.shape)
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
+    if args.command == "panel-util":
+        res = calc_panel_util(args.board_w_mm, args.board_h_mm, args.nx, args.ny, args.method, args.rail_mm, args.rail_sides)
         _print_result(res, args.json)
         return 1 if res["status"] == "FAIL" else 0
     if args.command == "dfm-check":

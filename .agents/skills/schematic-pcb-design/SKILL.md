@@ -37,12 +37,13 @@ description: >-
 - **原理图工程架构、制图标准、48 板审计与三重签核手册**：阅读 [references/schematic-standards.md](./references/schematic-standards.md)。
 - **原理图 10 大核心电路范式与避坑手册（Schematic Patterns Cookbook）**：查阅电源树/时序/防倒灌、MLCC DC-Bias 降额、SAR ADC / 差分 CMRR / TIA、Buck 核算、I2C 上拉边界、电平转换器选型陷阱（禁 `TXB010x` 接 I2C）、复位监控 IC、栅驱/预充、230VAC 市电前级与 `Pandore` 引脚功能防呆表，阅读 [references/schematic-patterns-cookbook.md](./references/schematic-patterns-cookbook.md)。
 - **PCB 布局分区、2/4 层叠层、DC-DC/LDO/去耦、晶振、差分与总线走线**：阅读 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)。
-- **载流查表、IPC-2221 安规间隙、嘉立创 2/4 层工艺边界、SMT PCBA 与投板输出**：阅读 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md)。
+- **载流查表、IPC-2221 安规间隙、嘉立创 2/4 层工艺边界、量产 DFA（MLCC 防裂/拼板/阶梯钢网/ICT DFT）与投板输出**：阅读 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md)。
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.1.0` / **50 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.2.0` / **54 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
   - 多格式原理图架构、BOM/降额与电路陷阱审查器（支持 KiCad 5–9 `.kicad_sch`/`.sch` 与嘉立创EDA `.esch2`/`.epro2`）：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
+  - 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（KiCad `.kicad_pcb` 板边定向/螺丝应力/Mark/TP）：[scripts/dfa_auditor.py](./scripts/dfa_auditor.py)（单测：[scripts/test_dfa_auditor.py](./scripts/test_dfa_auditor.py)）；
   - 多格式坐标级走线审查器（支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epro2` 与 `board.json`）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
   - 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
   - 自动化回归单元测试：[scripts/test_route_tools.py](./scripts/test_route_tools.py)；
@@ -110,9 +111,12 @@ description: >-
 
 ### 阶段 5：DFM 校验与生产文件交付（DFM & Manufacturing Signoff）
 1. 按 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md) 检查板厂能力上限与 SMT 工艺要求（Mark 点、工艺边、阻焊桥、最小孔径与焊环）。
-2. 使用脚本核查关键几何工艺参数：
+2. 使用脚本核查关键几何工艺、钢网面积比、拼板利用率与 MLCC 防弯曲裂纹应力：
    ```bash
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py dfm-check --layers 2 --tier free --trace-mil 6 --space-mil 6 --via-drill-mm 0.3 --via-pad-mm 0.6 --silk-width-mil 6 --silk-height-mm 0.8 --edge-copper-mm 0.5
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py stencil-ratio --length-mm 0.75 --width-mm 0.25 --thickness-mm 0.12 --shape rect
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py panel-util --board-w-mm 60 --board-h-mm 40 --nx 2 --ny 3 --method vcut --rail-mm 5
+   python .agents/skills/schematic-pcb-design/scripts/dfa_auditor.py <board.kicad_pcb>
    ```
 3. 输出并复核全套生产包：Gerber + Excellon 钻孔 + BOM（含完整 MPN 与封装）+ CPL 坐标文件 + 3D/装配图，并用独立 Gerber 查看器复查各层对齐与开窗。
 4. **阶段门禁**：`dfm-check` 全部通过，且 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 全部关键项签核完成。
@@ -125,7 +129,7 @@ description: >-
    - 高频或致错率高的问题 → 升级为 [schematic-pcb-design.md](../../rules/schematic-pcb-design.md) 硬红线或 [design-review-checklist.md](./resources/design-review-checklist.md) P0 项；
    - 领域细节与电路反例 → 补充到对应 `references/*.md`；
    - 可量化校核的约束 → 写入 [scripts/pcb_calc.py](./scripts/pcb_calc.py) 并补充 `self-test` 断言。
-4. **回归验证与同步**：运行 `validate_rules.py`、`test_sch_auditor.py`、`test_route_tools.py`、`pcb_calc.py self-test` 与 Markdown 链接检查全绿通过后，视用户确认同步推送至 `PCB-skill` 仓库。
+4. **回归验证与同步**：运行 `validate_rules.py`、`test_sch_auditor.py`、`test_route_tools.py`、`test_dfa_auditor.py`、`pcb_calc.py self-test` 与 Markdown 链接检查全绿通过后，视用户确认同步推送至 `PCB-skill` 仓库。
 
 ---
 
