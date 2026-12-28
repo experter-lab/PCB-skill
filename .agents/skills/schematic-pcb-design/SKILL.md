@@ -41,7 +41,7 @@ description: >-
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.0.0` / 46 条规则）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.1.0` / **50 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
   - 多格式原理图架构、BOM/降额与电路陷阱审查器（支持 KiCad 5–9 `.kicad_sch`/`.sch` 与嘉立创EDA `.esch2`/`.epro2`）：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
   - 多格式坐标级走线审查器（支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epro2` 与 `board.json`）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
   - 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
@@ -75,6 +75,10 @@ description: >-
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py diff-cmrr --gain 1.0 --tol-pct 0.1
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py sar-rc --bits 16 --csh-pf 45 --tacq-ns 400
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py xcap-bleeder --cx-uf 0.47 --vac-rms 265 --t-sec 2.0
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py pdn-ztarget --vrail 1.35 --ripple-pct 5 --imax-a 1.4
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py snubber-rc --f0-mhz 80 --vbus-v 48 --fsw-khz 40 --f1-mhz 40 --c-test-pf 1500
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py precharge-rc --vbus-v 48 --cbus-uf 2200 --r-pre-ohm 47
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py battery-life --capacity-mah 1000 --vbat-v 3.7 --r-div-top-kohm 1000 --r-div-bot-kohm 1000
    ```
 3. 为所有电气器件绑定 100% 封装、完整 MPN/立创编号与降额规格（电容耐压/介质 `C0G/X7R`、电阻功率/耐压、电感 $I_{\text{sat}}$、TVS $V_C < V_{\text{AbsMax}}$），未用引脚显式放 NC，跨磁珠供电补 `PWR_FLAG`。
 4. **三重阶段门禁**：① EDA 原生 ERC 0 Error；② 运行 `scripts/sch_auditor.py <root.kicad_sch|root.sch|project.epro2>` 退出码 `0`（`p0_count == 0`、无二端穿体短路、无 `TXB010x` 接 I2C 等陷阱）；③ 逐项签核 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 原理图项（含隔离器/`YC124`/RJ45/FPC 逐脚功能网表核对）。

@@ -64,3 +64,20 @@
 ### 2. 领域 5 大功率电机驱动与 BMS 微观走线 4 联图集（栅驱 / 16S BMS / VESC / 双相差分采样）
 
 ![领域 5 大功率电机驱动与 BMS 微观走线 4 联图集](./figures/domain05_routing_atlas.png)
+
+---
+
+## 四、`v4.1` 深度补齐：栅极不对称驱动、开关节点 RC 吸收与 BMS 防打火预充定量设计
+
+> 基于 TI **`SLPA010`**（NexFET 开关节点振铃抑制）、TI **`SLUA618A`**（MOSFET/IGBT 栅极驱动基础）、`LibreSolar MPPT-2420-HC`（`dcdc.sch` 实板）与 `LibreSolar BMS-C1`（原理图 [`measurements/domain05_schematics.csv`](./measurements/domain05_schematics.csv)）补齐功率级原理图与计算闭环。
+
+1. **不对称栅极驱动与自举电阻振铃抑制（TI `SLPA010` §Optimized Boot Resistance + `MPPT-2420-HC`）**：
+   - **80% 耐压安全红线**：任何开关瞬间 MOSFET 漏-源峰值电压 $V_{\text{DS,pk}}$（含振铃首峰）严禁超过 **`80% BV_DSS`**（例：`25V` 管峰值 `≤ 20V`，`100V` 管峰值 `≤ 80V`）；示波器实测必须用**短接地弹簧直接贴 MOSFET 引脚**（3 英寸鳄鱼夹线会当成天线虚增振铃，跨铜皮远测则漏报 `1.5–2.2 V` 真实应力！）。
+   - **两种零额外关断损耗降振铃电路**：① 上管栅极 `R_on` 并联反向肖特基快关断二极管（`MPPT-2420-HC` 实测：`R1/R2 = 3.3 Ω || SS14FL`）；② 更省器件的**自举路径串阻 `R_boot`**（`SLPA010` Fig. 13，`0–4.7 Ω` 串联在 `BOOT` 脚，仅放慢上管开通边沿而零影响关断速度；`MPPT-2420-HC` 同步在 `LM5107` 自举支路配 `R3=3.3 Ω + D16 1N4148 (trr=4 ns) + R5=3.3 Ω + C10 100 nF`）。
+2. **开关节点 RC Snubber 精确提取与功率核算（联动 `pcb_calc.py snubber-rc`）**：
+   - **法一（TI `SLPA010` p. 12）**：由下管数据手册查出 $V_{\text{DS}}=V_{\text{in}}$ 处的 $C_p \approx C_{\text{oss}}$，测未加吸收时的振铃频率 $f_0$，则 $L_p = \frac{1}{(2\pi f_0)^2 C_p}$、$Z_0 = \sqrt{L_p/C_p}$、平行 LCR 临界阻尼 $R_{\text{snub}} = \frac{1}{2} Z_0 = \frac{1}{4\pi f_0 C_p}$。
+   - **法二（双频测试电容移频法）**：并联已知测试电容 $C_{\text{test}}$ 使振铃频率从 $f_0 \to f_1$（如降至约 $f_0/2$），反推出真实寄生电容 $C_p = \frac{C_{\text{test}}}{(f_0/f_1)^2 - 1}$ 与 $L_p$，取 $C_{\text{snub}} = (2\text{–}3) C_p$、$R_{\text{snub}} \in [0.5 Z_0, Z_0]$；
+   - **选型与功耗铁律**：$C_{\text{snub}}$ **强制 `C0G/NP0`（耐压 `≥ 2× V_bus`）**防 X7R 损耗过热炸裂；全周期稳态功耗 $P_R = C_{\text{snub}} V_{\text{bus}}^2 f_{\text{sw}}$，电阻额定功率须 **`≥ 2× P_R`**（直接仿 `MPPT-2420-HC`：`C6 = 2.2 nF 100V C0G` 配 **双颗 `4.7 Ω` 并联**均摊脉冲功率！）。
+3. **BMS / 逆变器母线防打火预充（Pre-charge，Rule `PWR-PRECHG-001`，联动 `pcb_calc.py precharge-rc`）**：
+   - 面对 `1000–4700 µF` 电机母线电容，主接触器/主 `DSG` MOSFET 闭合前必须先导通独立预充支路 `R_pre`，经 $t_{95\%} = 3 R_{\text{pre}} C_{\text{bus}}$ 充至 `≥ 95% V_bus` 再合主开关；
+   - 单次预充在电阻上耗散的脉冲能量 **$E_R = \frac{1}{2} C_{\text{bus}} V_{\text{bus}}^2$**（与阻值无关！例：`48V / 2200 µF` = **`2.53 J`**，`R_pre = 47 Ω` 时瞬态峰值功率 **`49.0 W`**、耗时 `310 ms`），必须选用抗浪涌线绕/厚膜脉冲电阻并核对单脉冲能量曲线，严禁普通厚膜贴片电阻！

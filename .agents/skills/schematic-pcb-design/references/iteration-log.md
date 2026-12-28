@@ -320,7 +320,7 @@
      - 实板适配 EAGLE `#` 电源符号、KiCad `(on_board no)` SPICE 仿真件，支持 EasyEDA v3 二端无源器件同网穿体短路自动拦截（P0），并自动检测孤儿图页、多页全局标签汤、未编号 `?` 位号、封装/MPN/电容耐压标注率、`TXB010x`+I2C 振荡陷阱、无 PD IC USB-C 缺 `5.1k` `Rd`、及 `Pandore` 3 类高危引脚功能审核靶标（`YC124` 排阻 / 数字隔离器 / RJ45）。
   2. **全 8 领域 48 块开源实板（236 张原理图）统一机检与目视拆解**：
      - 补齐导出 `measurements/domain01_schematics.csv`–`domain06_schematics.csv` 与全库总表 [`measurements/all_domains_schematics_summary.csv`](./measurements/all_domains_schematics_summary.csv)；
-     - 实测抓出真实现行：`AnyShake_ICM42688P` 将推挽 `TXB0104PW` 接在双模 `SCL_SCLK/SDA_DIN` 上、`JulianCoy`/`LogicBone` 遗留 119–123 个未编号位号与孤儿页、`Fred_ESP32S3` 封装绑定仅 17.2%、超 60% 开源板电容耐压/介质标注率为 `0%`；目视 `Deurnode 230V` 抓出 `ESP32 GPIO36/39` 无内部上拉且缺外置上拉与 `A4988` 缺 `VMOT` 电容、`OpenEVSE v5` 单电阻承压 `340 Vpk` 与全页叠字；树立 `LibreSolar BMS-C1`、`Antmicro CM4 Baseboard`、`OpenCOVG DAQ v2`、`HackRF OperaCake` 四大 100 分工业原理图母本。
+     - 实测抓出真实现行：`AnyShake_ICM42688P` 将推挽 `TXB0104PW` 接在双模 `SCL_SCLK/SDA_DIN` 上、`JulianCoy`/`LogicBone`/`OrangeCrab` 存在孤儿页与大量全局标签汤、`Fred_ESP32S3` 封装绑定仅 17.2%、超 60% 开源板电容耐压/介质标注率为 `0%`；目视 `Deurnode 230V` 抓出 `ESP32 GPIO36/39` 无内部上拉且缺外置上拉与 `A4988` 缺 `VMOT` 电容、`OpenEVSE v5` 单电阻承压 `340 Vpk` 与全页叠字；树立 `LibreSolar BMS-C1`、`Antmicro CM4 Baseboard`、`OpenCOVG DAQ v2`、`HackRF OperaCake` 四大 100 分工业原理图母本。
   3. **原理图知识库全面重写与新建**：
      - 将 [`references/schematic-standards.md`](./schematic-standards.md) 从 85 行重写升级为双 EDA（KiCad + 嘉立创 EDA）工业级架构、图内契约、降额属性与三重签核手册；
      - 新建 10 大电路范式专册 [`references/schematic-patterns-cookbook.md`](./schematic-patterns-cookbook.md)（电源树/时序/防倒灌、MLCC DC-Bias 降额、In-Amp/SAR ADC/差分 CMRR/TIA、Buck、高速端接、I2C 上拉边界与 `TXB` vs `TXS`/`AXC` 矩阵、电机栅驱/预充、230VAC Fuse→MOV→GDT→X2→Y2、高危引脚映射防呆、DFT `0 Ω` 隔离跳线）。
@@ -328,3 +328,20 @@
      - [`scripts/pcb_calc.py`](../scripts/pcb_calc.py) 新增 **5 个原理图电路核算子命令**（`i2c-pullup`、`buck-inductor`、`xcap-bleeder`、`diff-cmrr`、`sar-rc`）并全部纳入 `self-test` 断言；
      - [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 **Schema `4.0.0`**，新增 **10 条 `SCH-*` 机检硬规则**（`SCH-HIER-001`、`SCH-BOM-001`、`SCH-PINFUNC-001`、`SCH-DERATE-001`、`SCH-SEQ-001`、`SCH-LEVEL-001`、`SCH-I2C-001`、`SCH-RESET-001`、`SCH-PROT-001`、`SCH-DFT-001`），规则总数跃升至 **`46`** 条且全部绑定可运行校验入口。
 - **迭代验证**：`validate_rules.py`（46 条）、`test_sch_auditor.py`（9/9）、`test_route_tools.py`（13/13）、`pcb_calc.py self-test`（全 10 类核算）与全目录 Markdown/图片/CSV 链接 0 断链全绿通过。下一阶段：**阶段 B（`v4.1` — 各领域定向补齐：PDN 目标阻抗 + 2 开源 SMPS 板、电机/市电补全、真正软硬结合叠层、LiPo Power-Path + 开源飞控实板）与阶段 C（`v4.2` — 量产 DFA / MLCC 防弯曲裂纹与拼板应力签核）**。
+
+---
+
+### v4.1 — 2026-12-29 | 8 大领域系统回溯复审（阶段 B）— 领域 2/5/6/7/8 定向技术补齐、4 块新开源实板 5D 取证与 50 条规则里程碑
+
+- **新增一手实板与原厂文档（SHA-256 入库 [`measurements/v41_gap_closure_sources.csv`](./measurements/v41_gap_closure_sources.csv)）**：
+  - **7 份 TI 原厂一手 PDF**：PDN 目标阻抗与反谐振 `SPRABJ7`、NexFET 开关振铃与 RC Snubber `SLPA010`、栅极驱动基础 `SLUA618A`、1S 5A NVDC `BQ25895`、1S–4S 升降压 NVDC `BQ25703A`、电量计 `BQ27441 (SLUUAC9A)` & `BQ27421 (SLUUAC5)`；
+  - **4 块真实完整布线开源 KiCad 实板**（[`measurements/v41_new_boards_summary.csv`](./measurements/v41_new_boards_summary.csv)、[`measurements/v41_new_boards_nets.csv`](./measurements/v41_new_boards_nets.csv)）：
+    1. **领域 2 — `LibreSolar MPPT-2420-HC`（20A 同步降压）& `MPPT-1210-HUS`（10A 同步降压）**：实测 `R1/R2 3.3 Ω || SS14FL` 不对称栅驱、`C6 2.2 nF 100V C0G + 2×4.7 Ω` 并联 Snubber、`HS_DRV 6.63 mm / 0 孔`、`SHUNT_DCDC_P 43 孔`、`free90 28→1 / 21→1`；
+    2. **领域 7 — `UCLA Miniscope-v4` 真 6 层软硬结合板（Rigid-Flex）**：坐标 Y 带实证两段柔性桥（`Y=[88,92)` & `[104,108)`）**0 过孔、0 外层铜**，100% 锁入中性轴内层 `In2/In3` 聚酰亚胺芯（占全板 `65.3%`），刚区 `In1=0.0%` 纯地、`164` 颗 `0.15/0.35 mm` HDI 孔、`free90 8→0`；
+    3. **领域 8 — `piecol/LEVIA-H7` 真 6 层 `STM32H743` 多传感器飞控**：`In1/In4 = 0.0%` 纯地、`326` 原生真圆弧、`552` 孔（`65.2%` GND）、`IST8310` 磁力计距降压电感 `16.28–18.50 mm` 达标；同时坐标 + 原理图联审抓出 4 颗 MEMS 腹部违背 `ST TN0018` 穿线打孔、`VBAT`/`PDR_ON`/`IST8310 SETP` 悬空、`MICRO_SD VDD` 跨页断网、`I2C2/SPI1/4` 跨供电域上拉倒灌及 `10k/1k` 分压 `2.29 mA` 漏流。
+- **引擎、计算器与规则库三线升级**：
+  - `sch_auditor.py` 修复 KiCad 5 跨页 `F 0` / `AR Ref` 标注解析（消除 `JulianCoy`/`LogicBone`/`OrangeCrab`/`MPPT-2420-HC` 历史误报，新增第 10 项单测 `test_kicad5_ar_f0_annotated_ref_overrides_l_question_mark`，**`10/10` 全绿**并同步刷新全 48 板 CSV）；
+  - `pcb_calc.py` 新增 **4 项物理核算子命令**（`pdn-ztarget` 精确复数阻抗扫频验证 `10 µF || 0.1 µF` 在 `11.79 MHz` 产生 `321.2 mΩ` 尖峰超 `96.4 mΩ` 目标 `3.3×`、`snubber-rc`、`precharge-rc`、`battery-life`，**全 15 类自测全绿**）；
+  - `pcb-design-rules.json` 升级至 **Schema `4.1.0`**，新增 `PDN-ZTARGET-001`、`PWR-PRECHG-001`、`FPC-RIGIDFLEX-001`、`EMB-BATT-001` 四条硬规则，**正式突破 `50` 条机检规则大关**；
+  - 新增 2 张经逐图视觉质检的出版级图集：[`figures/v41_pdn_antiresonance.png`](./figures/v41_pdn_antiresonance.png) 与 [`figures/v41_gap_closure_atlas.png`](./figures/v41_gap_closure_atlas.png)。
+- **下一阶段**：**阶段 C（`v4.2` — 量产 DFA、MLCC 防弯曲裂纹定向与拼板应力签核收官）**。

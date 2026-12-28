@@ -19,7 +19,7 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── rules/
-            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 4.0.0，46 条带证据等级与量化门禁）
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 4.1.0，50 条带证据等级与量化门禁）
             ├── references/
             │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
             │   ├── domain-02-smps-power-integrity-10cases.md # 领域 2：开关电源与电源完整性 10/10 经典实板专著 + 图集
@@ -37,15 +37,15 @@
             │   ├── learning-platforms.md                # 国内外权威大师与原厂学习平台清单与四阶段成长路线
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B、ISO 7089 安装孔、0°/90° 丝印、DFT 与嘉立创 DFM
-            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v4.0 原理图深度大师化）
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v4.1，50 条规则全闭环）
             │   ├── measurements/                        # SHA-256 校验的原始工程来源、48 板原理图审计、逐网坐标量测与试改 CSV 数据库
             │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
-                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（46 条规则）
+                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（50 条规则）
                 ├── sch_auditor.py                       # 多格式原理图架构/BOM/降额/电路陷阱审查器（KiCad 5-9 & EasyEDA .esch2/.epro2）
-                ├── test_sch_auditor.py                  # 原理图审查器自动化回归单元测试（9 项单测）
+                ├── test_sch_auditor.py                  # 原理图审查器自动化回归单元测试（10 项单测）
                 ├── route_auditor.py                     # 多格式坐标级走线审查器（KiCad 5–9 / EasyEDA Pro .epcb/.epro2/board.json）
                 ├── route_surgeon.py                     # 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）
                 ├── test_route_tools.py                  # 规则与走线引擎自动化回归单元测试（13 项单测）
@@ -80,6 +80,12 @@ python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py buck-inductor --v
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py xcap-bleeder --cx-uf 0.47 --vac-rms 265 --t-sec 2.0
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py diff-cmrr --gain 1.0 --tol-pct 0.1
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py sar-rc --bits 16 --csh-pf 45 --tacq-ns 400
+
+# 电源完整性 / 功率级 / 低功耗核心核算（PDN 目标阻抗反谐振 / RC Snubber / 预充能量 / 锂电休眠漏流）
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py pdn-ztarget --vrail 1.35 --ripple-pct 5 --imax-a 1.4
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py snubber-rc --f0-mhz 80 --vbus-v 48 --fsw-khz 40 --f1-mhz 40 --c-test-pf 1500
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py precharge-rc --vbus-v 48 --cbus-uf 2200 --r-pre-ohm 47
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py battery-life --capacity-mah 1000 --vbat-v 3.7 --r-div-top-kohm 1000 --r-div-bot-kohm 1000
 
 # 多格式坐标级走线审查（支持 KiCad 5-9 .kicad_pcb / EasyEDA .epcb/.epcb2/.epro2 / board.json）
 python .agents/skills/schematic-pcb-design/scripts/route_auditor.py board.kicad_pcb --compact

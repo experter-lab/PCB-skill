@@ -222,12 +222,20 @@ def _audit_kicad_project(root_path: str) -> dict:
                 blk = cm.group(0)
                 ml = re.search(r'^L\s+(\S+)\s+(\S+)', blk, re.M)
                 lib_id = ml.group(1) if ml else ""
-                ref = ml.group(2) if ml else ""
+                l_ref = ml.group(2) if ml else ""
                 mu = re.search(r'^U\s+(\d+)\s+', blk, re.M)
                 unit = int(mu.group(1)) if mu else 1
                 fields = {}
                 for fm in re.finditer(r'^F\s+(\d+)\s+"([^"]*)"[^\r\n]*?(?:"([^"]*)")?\s*$', blk, re.M):
                     fields[int(fm.group(1))] = (fm.group(3) or f"F{fm.group(1)}", fm.group(2))
+                f0_ref = fields.get(0, ("Reference", ""))[1].strip()
+                ar_refs = [r.strip() for r in re.findall(r'^AR\s+[^\r\n]*Ref="([^"]+)"', blk, re.M) if r.strip() and not r.strip().endswith("?")]
+                if f0_ref and not f0_ref.endswith("?"):
+                    ref = f0_ref
+                elif ar_refs:
+                    ref = ar_refs[0]
+                else:
+                    ref = f0_ref or l_ref
                 val = fields.get(1, ("Value", ""))[1].strip()
                 fp = fields.get(2, ("Footprint", ""))[1].strip()
                 ds = fields.get(3, ("Datasheet", ""))[1].strip()

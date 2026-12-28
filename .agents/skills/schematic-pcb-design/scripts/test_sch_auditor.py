@@ -184,6 +184,29 @@ class TestSchAuditor(unittest.TestCase):
             self.assertEqual(rep["summary"]["electrical_parts"], 1)
             self.assertEqual(rep["summary"]["footprint_pct"], 100.0)
 
+    def test_kicad5_ar_f0_annotated_ref_overrides_l_question_mark(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = os.path.join(td, "mppt.sch")
+            with open(root, "w", encoding="utf-8") as f:
+                f.write("""EESchema Schematic File Version 4
+$Comp
+L Project:C C?
+U 1 1 5DADB2C3
+P 8700 2100
+AR Path="/58A68DC9/5DADB2C3" Ref="C?" Part="1"
+AR Path="/5DADB2C3" Ref="C8" Part="1"
+F 0 "C8" H 8720 2170 50 0000 L CNN
+F 1 "10nF" H 8720 2030 50 0000 L CNN
+F 2 "LibreSolar:C_0603" H 8700 2100 50 0001 C CNN
+F 5 "C0603X7R" H 6600 350 50 0001 C CNN "PartNumber"
+F 6 "100V, X7R" H 6100 0 60 0001 C CNN "Remarks"
+$EndComp
+""")
+            rep = sa.audit_schematic(root)
+            self.assertEqual(rep["summary"]["p0_count"], 0)
+            self.assertEqual(rep["summary"]["unique_parts"], 1)
+            self.assertEqual(rep["summary"]["cap_rated_pct"], 100.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

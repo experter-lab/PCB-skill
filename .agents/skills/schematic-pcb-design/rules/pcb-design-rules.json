@@ -1,8 +1,8 @@
 {
-  "schema_version": "4.0.0",
-  "skill_version": "v4.0",
+  "schema_version": "4.1.0",
+  "skill_version": "v4.1",
   "updated_at": "2026-12-29",
-  "description": "Machine-validated engineering rules for hierarchical schematic architecture, BOM/derating, power sequencing, level translation, pin-function netlist audit, floorplan, stackup, micro-routing geometry, precision analog, power integrity, high-speed digital/differential buses, RF/wireless/antennas, motor drives/BMS, HV isolation/EMC, HDI BGA/WCSP/FPC, embedded USB-C PD/MEMS/Audio fusion, and JLCPCB DFM/PCBA signoff.",
+  "description": "Machine-validated engineering rules for hierarchical schematic architecture, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, floorplan, stackup, micro-routing geometry, all 8 PCB domains, and JLCPCB DFM/PCBA signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -797,6 +797,79 @@
       },
       "check_entrypoint": "scripts/route_auditor.py",
       "rationale": "TI SLAA872 mandates unbroken L2 GND, L-first Class-D filtering, and 1 kOhm Kelvin VSNS at speaker terminals; Pandore Rev A0 bringup errata prove pin-function audits across isolators, YC124 arrays, and RJ45 pairs catch blocking faults missed by ERC."
+    },
+    {
+      "id": "PDN-ZTARGET-001",
+      "domain": "domain02_smps_pi",
+      "title": "PDN frequency-domain target impedance, anti-resonance damping, static IR drop, and <1.5 nH decap loop inductance",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_SPRABJ7_PDN_OMAP", "LibreSolar_MPPT_2420_HC", "LibreSolar_MPPT_1210_HUS"],
+      "quantitative_gate": {
+        "z_anti_peak_le_z_target": true,
+        "dc_ir_drop_no_sense_max_pct": 1.0,
+        "dc_ir_drop_remote_sense_max_pct": 2.5,
+        "decap_total_loop_inductance_max_nh": 1.5,
+        "shared_vias_between_decaps_allowed": false
+      },
+      "check_entrypoint": "scripts/pcb_calc.py pdn-ztarget",
+      "rationale": "TI SPRABJ7 proves naive mixed low-ESR MLCCs (e.g. 10uF || 0.1uF) create 3.3x anti-resonance impedance spikes (321 mOhm vs 96.4 mOhm target); multi-decade controlled-ESR banks and dedicated decap via pairs keep Z_eff below Z_target through 70 MHz."
+    },
+    {
+      "id": "PWR-PRECHG-001",
+      "domain": "domain05_motor_bms",
+      "title": "Switch-node <=80% BV_DSS margin, asymmetric gate/boot damping + C0G RC snubber, and pulse-energy-rated BMS pre-charge",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_SLPA010_NexFET_Snubber", "TI_SLUA618A_GateDriver", "LibreSolar_MPPT_2420_HC", "LibreSolar_BMS_C1"],
+      "quantitative_gate": {
+        "max_vds_peak_pct_of_bvdss": 80.0,
+        "snubber_cap_dielectric": "C0G_NP0",
+        "snubber_resistor_min_power_factor": 2.0,
+        "precharge_target_vbus_pct": 95.0,
+        "precharge_pulse_energy_verified": true
+      },
+      "check_entrypoint": "scripts/pcb_calc.py precharge-rc",
+      "rationale": "TI SLPA010 mandates <=80% BV_DSS ringing margin via tight hot loop + boot/asymmetric gate resistor + C0G RC snubber (MPPT-2420-HC uses 2.2nF 100V C0G + dual 4.7R parallel); high-capacitance DC buses require pulse-energy-rated pre-charge resistors to prevent welding main FETs/contactors."
+    },
+    {
+      "id": "FPC-RIGIDFLEX-001",
+      "domain": "domain07_hdi_fpc",
+      "title": "Multi-layer Rigid-Flex symmetric neutral-axis flex core, bikini coverlay, >=1.5 mm squeeze-out via keepout, and zero LPI mask on flex",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["IPC_2223_RigidFlex", "UCLA_Miniscope_v4_6L_RigidFlex"],
+      "quantitative_gate": {
+        "vias_in_flex_bridges": 0,
+        "outer_rigid_copper_in_flex_bridges": 0,
+        "rigid_flex_boundary_via_pad_keepout_min_mm": 1.5,
+        "bikini_coverlay_rigid_overlap_mm_range": [1.0, 1.5],
+        "lpi_soldermask_on_flex_allowed": false,
+        "inner_corner_tear_stop_radius_min_mm": 1.5
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Coordinate forensics on UCLA Miniscope-v4 6L Rigid-Flex confirm 0 vias and 0 F.Cu/B.Cu tracks in both flex bridges (100% locked to inner neutral-axis In2/In3 polyimide core) with explicit fab warnings banning rigid soldermask over flex bends."
+    },
+    {
+      "id": "EMB-BATT-001",
+      "domain": "domain08_embedded_fusion",
+      "title": "1S-4S Li-Ion/LiPo NVDC Power-Path isolation, real cell NTC, Kelvin fuel-gauge sense, and standby sleep-leakage ceiling",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_BQ25895_DS", "TI_BQ25703A_DS", "TI_BQ27441_SLUUAC9A", "LEVIA_H7_STM32H743_FC"],
+      "quantitative_gate": {
+        "nvdc_power_path_for_system_load_while_charging": true,
+        "real_cell_ntc_required": true,
+        "fuel_gauge_kelvin_sense": true,
+        "divider_leakage_max_pct_of_sleep_budget": 25.0,
+        "high_iq_ldo_ams1117_on_battery_allowed": false
+      },
+      "check_entrypoint": "scripts/pcb_calc.py battery-life",
+      "rationale": "Direct system load across a standalone charger prevents charge termination (swelling/fire hazard); passive low-Z battery dividers (e.g. LEVIA-H7 10k/1k drawing 2.29 mA) or AMS1117 (5 mA Iq) destroy standby battery life by 100-300x."
     }
   ]
 }

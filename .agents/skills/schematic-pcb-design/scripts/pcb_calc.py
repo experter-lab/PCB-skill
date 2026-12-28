@@ -512,6 +512,230 @@ def calc_sar_rc(
     }
 
 
+def calc_pdn_ztarget(
+    vrail: float = 1.35,
+    ripple_pct: float = 5.0,
+    imax_a: float = 1.4,
+    di_factor: float = 0.5,
+    c_big_uf: float = 10.0,
+    c_small_uf: float = 0.1,
+    l_loop_big_nh: float = 1.2,
+    l_loop_small_nh: float = 0.6,
+    esr_big_mohm: float = 10.0,
+    esr_small_mohm: float = 15.0,
+) -> dict[str, Any]:
+    """Calculate PDN target impedance (TI SPRABJ7 Eq. 3) & exact parallel MLCC anti-resonance peak."""
+    if vrail <= 0 or ripple_pct <= 0 or imax_a <= 0 or di_factor <= 0:
+        raise ValueError("vrail, ripple_pct, imax_a, di_factor must be positive")
+    if c_big_uf <= 0 or c_small_uf <= 0 or l_loop_big_nh <= 0 or l_loop_small_nh <= 0:
+        raise ValueError("capacitance and loop inductance must be positive")
+    delta_v = vrail * (ripple_pct / 100.0)
+    delta_i = di_factor * imax_a
+    z_target_ohm = delta_v / delta_i
+    z_target_mohm = z_target_ohm * 1e3
+
+    c1 = c_big_uf * 1e-6
+    c2 = c_small_uf * 1e-6
+    l1 = l_loop_big_nh * 1e-9
+    l2 = l_loop_small_nh * 1e-9
+    r1 = esr_big_mohm * 1e-3
+    r2 = esr_small_mohm * 1e-3
+
+    f_srf_big_mhz = 1.0 / (2.0 * math.pi * math.sqrt(l1 * c1)) / 1e6
+    f_srf_small_mhz = 1.0 / (2.0 * math.pi * math.sqrt(l2 * c2)) / 1e6
+    c_eq = (c1 * c2) / (c1 + c2)
+    f_anti_mhz = 1.0 / (2.0 * math.pi * math.sqrt((l1 + l2) * c_eq)) / 1e6
+
+    # Exact complex parallel impedance sweep strictly between f_srf_big and f_srf_small (the parallel anti-resonance band)
+    f_lo_srf = min(f_srf_big_mhz, f_srf_small_mhz) * 1e6
+    f_hi_srf = max(f_srf_big_mhz, f_srf_small_mhz) * 1e6
+    if f_hi_srf > f_lo_srf * 1.05:
+        f_lo = f_lo_srf * 1.02
+        f_hi = f_hi_srf * 0.98
+    else:
+        f_lo = f_lo_srf * 0.9
+        f_hi = f_hi_srf * 1.1
+    peak_z_ohm = 0.0
+    peak_f_hz = f_anti_mhz * 1e6
+    steps = 400
+    log_lo, log_hi = math.log10(max(f_lo, 1e3)), math.log10(max(f_hi, 1e4))
+    for k in range(steps + 1):
+        f = 10.0 ** (log_lo + (log_hi - log_lo) * k / steps)
+        w = 2.0 * math.pi * f
+        z1 = complex(r1, w * l1 - 1.0 / (w * c1))
+        z2 = complex(r2, w * l2 - 1.0 / (w * c2))
+        z_par = (z1 * z2) / (z1 + z2)
+        mag = abs(z_par)
+        if mag > peak_z_ohm:
+            peak_z_ohm = mag
+            peak_f_hz = f
+
+    peak_z_mohm = peak_z_ohm * 1e3
+    status = "PASS" if peak_z_mohm <= z_target_mohm else ("WARN" if peak_z_mohm <= 2.0 * z_target_mohm else "FAIL")
+    return {
+        "vrail_V": vrail,
+        "ripple_pct": ripple_pct,
+        "delta_I_A": round(delta_i, 3),
+        "z_target_mOhm": round(z_target_mohm, 2),
+        "dc_ir_drop_limit_no_sense_mV": round(vrail * 0.01 * 1e3, 1),
+        "dc_ir_drop_limit_remote_sense_mV": round(vrail * 0.025 * 1e3, 1),
+        "f_srf_big_MHz": round(f_srf_big_mhz, 2),
+        "f_srf_small_MHz": round(f_srf_small_mhz, 2),
+        "f_anti_resonance_MHz": round(peak_f_hz / 1e6, 2),
+        "z_anti_peak_mOhm": round(peak_z_mohm, 1),
+        "status": status,
+        "note": (
+            f"目标阻抗 Z_target={z_target_mohm:.1f} mΩ；并联组合 ({c_big_uf}uF || {c_small_uf}uF) 在 {peak_f_hz/1e6:.2f} MHz 处产生反谐振尖峰 {peak_z_mohm:.1f} mΩ。"
+            + (
+                " 反谐振峰受控，满足目标阻抗。"
+                if status == "PASS"
+                else " 反谐振尖峰超出 Z_target！建议增加中间值/同值多颗并联、选用受控 ESR 阻尼电容（聚合物或 50-100 mΩ 阻尼支路）或缩减过孔回路电感 L_loop。"
+            )
+        ),
+    }
+
+
+def calc_snubber_rc(
+    f0_mhz: float,
+    vbus_v: float,
+    fsw_khz: float,
+    c_oss_pf: float | None = None,
+    f1_mhz: float | None = None,
+    c_test_pf: float | None = None,
+    c_mult: float = 3.0,
+) -> dict[str, Any]:
+    """Calculate switch-node RC snubber via TI SLPA010 (Coss) or 2-frequency test-cap shift method (f0 -> f1)."""
+    if f0_mhz <= 0 or vbus_v <= 0 or fsw_khz <= 0 or c_mult <= 0:
+        raise ValueError("f0_mhz, vbus_v, fsw_khz, c_mult must be positive")
+    f0_hz = f0_mhz * 1e6
+    if f1_mhz is not None and c_test_pf is not None:
+        if f1_mhz <= 0 or f1_mhz >= f0_mhz or c_test_pf <= 0:
+            raise ValueError("require 0 < f1_mhz < f0_mhz and c_test_pf > 0")
+        method = "2-frequency test-cap shift (f0 -> f1)"
+        cp_f = (c_test_pf * 1e-12) / ((f0_mhz / f1_mhz) ** 2 - 1.0)
+    elif c_oss_pf is not None and c_oss_pf > 0:
+        method = "TI SLPA010 (Sync-FET Coss @ Vin)"
+        cp_f = c_oss_pf * 1e-12
+    else:
+        raise ValueError("provide either (--c-oss-pf) or (--f1-mhz and --c-test-pf)")
+
+    lp_h = 1.0 / (((2.0 * math.pi * f0_hz) ** 2) * cp_f)
+    z0_ohm = math.sqrt(lp_h / cp_f)
+    r_slpa010_ohm = 0.5 * z0_ohm  # TI SLPA010 parallel-LCR critical damping (1 / (4*pi*f0*Cp))
+    c_snub_f = c_mult * cp_f
+    p_single_edge_w = 0.5 * c_snub_f * (vbus_v ** 2) * (fsw_khz * 1e3)
+    p_full_cycle_w = 2.0 * p_single_edge_w
+    return {
+        "method": method,
+        "f0_ringing_MHz": f0_mhz,
+        "extracted_Cp_pF": round(cp_f * 1e12, 1),
+        "extracted_Lp_nH": round(lp_h * 1e9, 2),
+        "tank_Z0_ohm": round(z0_ohm, 2),
+        "r_snub_series_Z0_ohm": round(z0_ohm, 2),
+        "r_snub_SLPA010_halfZ0_ohm": round(r_slpa010_ohm, 2),
+        "c_snub_pF": round(c_snub_f * 1e12, 1),
+        "power_single_edge_W": round(p_single_edge_w, 3),
+        "power_full_cycle_W": round(p_full_cycle_w, 3),
+        "min_resistor_rating_W_2x": round(2.0 * p_full_cycle_w, 3),
+        "dielectric": "C0G / NP0 >= 2x Vbus (mandatory; never X7R)",
+        "note": f"选 C_snub≈{c_snub_f*1e12:.0f} pF (C0G/NP0, 耐压>={2*vbus_v:.0f}V) + R_snub∈[{r_slpa010_ohm:.1f}, {z0_ohm:.1f}] Ω；全周期功耗 {p_full_cycle_w:.2f} W，电阻须按 >={2*p_full_cycle_w:.2f} W 选型（可如 MPPT-2420-HC 用两颗电阻并联均摊功率）。",
+    }
+
+
+def calc_precharge_rc(
+    vbus_v: float,
+    cbus_uf: float,
+    r_pre_ohm: float | None = None,
+    target_95pct_ms: float | None = None,
+) -> dict[str, Any]:
+    """Calculate BMS / DC-Link anti-spark pre-charge resistor, 3*tau time, pulse energy, and peak power."""
+    if vbus_v <= 0 or cbus_uf <= 0:
+        raise ValueError("vbus_v and cbus_uf must be positive")
+    c_f = cbus_uf * 1e-6
+    if r_pre_ohm is None:
+        if target_95pct_ms is None or target_95pct_ms <= 0:
+            raise ValueError("provide either --r-pre-ohm or --target-ms")
+        r_pre_ohm = (target_95pct_ms * 1e-3) / (3.0 * c_f)
+    elif r_pre_ohm <= 0:
+        raise ValueError("r_pre_ohm must be positive")
+
+    tau_ms = r_pre_ohm * c_f * 1e3
+    t_95_ms = 3.0 * tau_ms
+    t_98_ms = 4.0 * tau_ms
+    i_peak_a = vbus_v / r_pre_ohm
+    energy_j = 0.5 * c_f * (vbus_v ** 2)
+    p_peak_w = (vbus_v ** 2) / r_pre_ohm
+    p_avg_3tau_w = energy_j / max(t_95_ms * 1e-3, 1e-6)
+    return {
+        "vbus_V": vbus_v,
+        "cbus_uF": cbus_uf,
+        "r_precharge_ohm": round(r_pre_ohm, 2),
+        "tau_ms": round(tau_ms, 1),
+        "t_95pct_3tau_ms": round(t_95_ms, 1),
+        "t_98pct_4tau_ms": round(t_98_ms, 1),
+        "i_peak_A": round(i_peak_a, 2),
+        "pulse_energy_J": round(energy_j, 3),
+        "p_peak_instant_W": round(p_peak_w, 1),
+        "p_avg_over_3tau_W": round(p_avg_3tau_w, 2),
+        "note": f"预充至 95% Vbus 需 {t_95_ms:.0f} ms，单次脉冲能量 {energy_j:.2f} J、瞬态峰值功率 {p_peak_w:.0f} W（峰值电流 {i_peak_a:.2f} A）——必须选用抗浪涌线绕/厚膜脉冲电阻并核对单脉冲 I²t / 能量降额曲线，严禁普通 0805 贴片电阻！",
+    }
+
+
+def calc_battery_life(
+    capacity_mah: float = 1000.0,
+    vbat_v: float = 3.7,
+    i_active_ma: float = 20.0,
+    duty_pct: float = 1.0,
+    i_sleep_ua: float = 15.0,
+    ldo_iq_ua: float = 5.0,
+    charger_iq_ua: float = 10.0,
+    r_div_top_kohm: float | None = None,
+    r_div_bot_kohm: float | None = None,
+    usable_factor: float = 0.85,
+) -> dict[str, Any]:
+    """Calculate 1S-6S Li-Ion/LiPo runtime and catch passive voltage-divider / LDO Iq sleep-leakage traps."""
+    if capacity_mah <= 0 or vbat_v <= 0 or i_active_ma < 0 or not (0.0 <= duty_pct <= 100.0):
+        raise ValueError("invalid battery capacity, voltage, or duty cycle")
+    i_div_ua = 0.0
+    if r_div_top_kohm is not None and r_div_bot_kohm is not None:
+        if r_div_top_kohm + r_div_bot_kohm <= 0:
+            raise ValueError("divider sum must be positive")
+        i_div_ua = (vbat_v / ((r_div_top_kohm + r_div_bot_kohm) * 1e3)) * 1e6
+
+    sleep_total_ua = i_sleep_ua + ldo_iq_ua + charger_iq_ua + i_div_ua
+    duty = duty_pct / 100.0
+    i_avg_ma = duty * i_active_ma + (1.0 - duty) * (sleep_total_ua / 1e3)
+    usable_mah = capacity_mah * usable_factor
+    hours = usable_mah / max(i_avg_ma, 1e-6)
+    days = hours / 24.0
+    div_share_pct = round(100.0 * i_div_ua / max(sleep_total_ua, 1e-6), 1)
+    status = "PASS"
+    if i_div_ua > 0 and div_share_pct >= 50.0:
+        status = "FAIL"
+    elif i_div_ua > 0 and div_share_pct >= 25.0:
+        status = "WARN"
+    return {
+        "capacity_mAh": capacity_mah,
+        "usable_mAh_85pct": round(usable_mah, 1),
+        "vbat_V": vbat_v,
+        "i_divider_leakage_uA": round(i_div_ua, 1),
+        "i_sleep_total_uA": round(sleep_total_ua, 1),
+        "divider_share_of_sleep_pct": div_share_pct,
+        "i_avg_mA": round(i_avg_ma, 4),
+        "estimated_runtime_hours": round(hours, 1),
+        "estimated_runtime_days": round(days, 1),
+        "status": status,
+        "note": (
+            f"休眠总漏流 {sleep_total_ua:.1f} µA（分压电阻占 {div_share_pct}% = {i_div_ua:.1f} µA），综合续航约 {days:.1f} 天。"
+            + (
+                ""
+                if status == "PASS"
+                else " 警告：常挂电池分压电阻漏流过高！须改用高阻分压（>=1 MΩ 配 100 nF 电荷桶）或加 PMOS/负载开关按需使能采样！"
+            )
+        ),
+    }
+
+
 def check_dfm(
     layers: int,
     tier: str,
@@ -746,7 +970,29 @@ def run_self_test() -> int:
     sar = calc_sar_rc(16, 45.0, 400.0, 20.0)
     assert sar["recommended_Cfilt_pF"] == 900.0 and 37.0 <= sar["max_Rfilt_ohm"] <= 38.5, f"Unexpected sar-rc: {sar}"
 
-    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, and 2L/4L JLCPCB DFM checks all verified.")
+    # 11. v4.1 Domain gap-closure calculators: PDN Ztarget, RC Snubber, Precharge, Battery life
+    # TI SPRABJ7 p.13 benchmark: 1.35V, 5%, Imax=1.4A, di_factor=0.5 -> Ztarget = 96.43 mOhm
+    # Undamped 10uF (1.2nH, 10mOhm) || 0.1uF (0.6nH, 15mOhm) spikes ~321.2 mOhm at ~11.79 MHz -> FAIL!
+    pdn = calc_pdn_ztarget(1.35, 5.0, 1.4, 0.5, 10.0, 0.1, 1.2, 0.6, 10.0, 15.0)
+    assert 96.0 <= pdn["z_target_mOhm"] <= 96.8 and 11.0 <= pdn["f_anti_resonance_MHz"] <= 12.5 and 300.0 <= pdn["z_anti_peak_mOhm"] <= 340.0 and pdn["status"] == "FAIL", f"Unexpected pdn: {pdn}"
+    # Adding intermediate decade 10uF || 1.0uF with controlled ESR (40/30 mOhm) -> ~30 mOhm <= 96.4 mOhm -> PASS!
+    pdn_damped = calc_pdn_ztarget(1.35, 5.0, 1.4, 0.5, 10.0, 1.0, 1.2, 0.6, 40.0, 30.0)
+    assert pdn_damped["status"] == "PASS" and pdn_damped["z_anti_peak_mOhm"] < 96.4, f"Expected damped PDN PASS: {pdn_damped}"
+
+    snb = calc_snubber_rc(f0_mhz=80.0, vbus_v=48.0, fsw_khz=40.0, f1_mhz=40.0, c_test_pf=1500.0, c_mult=3.0)
+    assert 495.0 <= snb["extracted_Cp_pF"] <= 505.0 and 7.5 <= snb["extracted_Lp_nH"] <= 8.3 and snb["c_snub_pF"] == 1500.0, f"Unexpected snubber: {snb}"
+    snb_ti = calc_snubber_rc(f0_mhz=100.0, vbus_v=19.0, fsw_khz=500.0, c_oss_pf=600.0, c_mult=2.0)
+    assert 1.25 <= snb_ti["r_snub_SLPA010_halfZ0_ohm"] <= 1.40, f"Unexpected SLPA010 snubber: {snb_ti}"
+
+    pre = calc_precharge_rc(vbus_v=48.0, cbus_uf=2200.0, r_pre_ohm=47.0)
+    assert 305.0 <= pre["t_95pct_3tau_ms"] <= 315.0 and 2.50 <= pre["pulse_energy_J"] <= 2.56, f"Unexpected precharge: {pre}"
+
+    bat_bad = calc_battery_life(1000.0, 25.2, 5.0, 0.5, 15.0, 5.0, 10.0, r_div_top_kohm=10.0, r_div_bot_kohm=1.0)
+    assert bat_bad["status"] == "FAIL" and bat_bad["i_divider_leakage_uA"] > 2200.0, f"Unexpected bat_bad: {bat_bad}"
+    bat_ok = calc_battery_life(1000.0, 3.7, 10.0, 0.1, 15.0, 3.0, 5.0, r_div_top_kohm=1000.0, r_div_bot_kohm=1000.0)
+    assert bat_ok["status"] == "PASS" and bat_ok["estimated_runtime_days"] > 900.0, f"Unexpected bat_ok: {bat_ok}"
+
+    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, pdn-ztarget, snubber-rc, precharge-rc, battery-life, and 2L/4L JLCPCB DFM checks all verified.")
     return 0
 
 
@@ -832,6 +1078,48 @@ def main(argv: list[str] | None = None) -> int:
     p_sar.add_argument("--cfilt-mult", type=float, default=20.0)
     p_sar.add_argument("--json", action="store_true")
 
+    p_pdn = sub.add_parser("pdn-ztarget", help="Calculate PDN target impedance (TI SPRABJ7) & parallel MLCC anti-resonance")
+    p_pdn.add_argument("--vrail", type=float, default=1.35)
+    p_pdn.add_argument("--ripple-pct", type=float, default=5.0)
+    p_pdn.add_argument("--imax-a", type=float, default=1.4)
+    p_pdn.add_argument("--di-factor", type=float, default=0.5)
+    p_pdn.add_argument("--c-big-uf", type=float, default=10.0)
+    p_pdn.add_argument("--c-small-uf", type=float, default=0.1)
+    p_pdn.add_argument("--l-big-nh", type=float, default=1.2)
+    p_pdn.add_argument("--l-small-nh", type=float, default=0.6)
+    p_pdn.add_argument("--esr-big-mohm", type=float, default=10.0)
+    p_pdn.add_argument("--esr-small-mohm", type=float, default=15.0)
+    p_pdn.add_argument("--json", action="store_true")
+
+    p_snb = sub.add_parser("snubber-rc", help="Calculate switch-node RC snubber (TI SLPA010 or f0->f1 test-cap shift)")
+    p_snb.add_argument("--f0-mhz", type=float, required=True)
+    p_snb.add_argument("--vbus-v", type=float, required=True)
+    p_snb.add_argument("--fsw-khz", type=float, required=True)
+    p_snb.add_argument("--c-oss-pf", type=float, default=None)
+    p_snb.add_argument("--f1-mhz", type=float, default=None)
+    p_snb.add_argument("--c-test-pf", type=float, default=None)
+    p_snb.add_argument("--c-mult", type=float, default=3.0)
+    p_snb.add_argument("--json", action="store_true")
+
+    p_pre = sub.add_parser("precharge-rc", help="Calculate BMS/DC-link anti-spark pre-charge R, 3*tau, and pulse energy")
+    p_pre.add_argument("--vbus-v", type=float, required=True)
+    p_pre.add_argument("--cbus-uf", type=float, required=True)
+    p_pre.add_argument("--r-pre-ohm", type=float, default=None)
+    p_pre.add_argument("--target-ms", type=float, default=None)
+    p_pre.add_argument("--json", action="store_true")
+
+    p_bat = sub.add_parser("battery-life", help="Calculate 1S-6S Li-Ion runtime & passive divider/LDO sleep leakage")
+    p_bat.add_argument("--capacity-mah", type=float, default=1000.0)
+    p_bat.add_argument("--vbat-v", type=float, default=3.7)
+    p_bat.add_argument("--i-active-ma", type=float, default=20.0)
+    p_bat.add_argument("--duty-pct", type=float, default=1.0)
+    p_bat.add_argument("--i-sleep-ua", type=float, default=15.0)
+    p_bat.add_argument("--ldo-iq-ua", type=float, default=5.0)
+    p_bat.add_argument("--charger-iq-ua", type=float, default=10.0)
+    p_bat.add_argument("--r-div-top-kohm", type=float, default=None)
+    p_bat.add_argument("--r-div-bot-kohm", type=float, default=None)
+    p_bat.add_argument("--json", action="store_true")
+
     p_dfm = sub.add_parser("dfm-check", help="Validate design rules against JLCPCB capabilities")
     p_dfm.add_argument("--layers", type=int, choices=[2, 4], required=True)
     p_dfm.add_argument("--tier", choices=["free", "standard"], default="free")
@@ -894,6 +1182,31 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "sar-rc":
         _print_result(calc_sar_rc(args.bits, args.csh_pf, args.tacq_ns, args.cfilt_mult), args.json)
         return 0
+    if args.command == "pdn-ztarget":
+        res = calc_pdn_ztarget(
+            args.vrail, args.ripple_pct, args.imax_a, args.di_factor,
+            args.c_big_uf, args.c_small_uf, args.l_big_nh, args.l_small_nh,
+            args.esr_big_mohm, args.esr_small_mohm,
+        )
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
+    if args.command == "snubber-rc":
+        _print_result(
+            calc_snubber_rc(args.f0_mhz, args.vbus_v, args.fsw_khz, args.c_oss_pf, args.f1_mhz, args.c_test_pf, args.c_mult),
+            args.json,
+        )
+        return 0
+    if args.command == "precharge-rc":
+        _print_result(calc_precharge_rc(args.vbus_v, args.cbus_uf, args.r_pre_ohm, args.target_ms), args.json)
+        return 0
+    if args.command == "battery-life":
+        res = calc_battery_life(
+            args.capacity_mah, args.vbat_v, args.i_active_ma, args.duty_pct,
+            args.i_sleep_ua, args.ldo_iq_ua, args.charger_iq_ua,
+            args.r_div_top_kohm, args.r_div_bot_kohm,
+        )
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
     if args.command == "dfm-check":
         res = check_dfm(
             args.layers,

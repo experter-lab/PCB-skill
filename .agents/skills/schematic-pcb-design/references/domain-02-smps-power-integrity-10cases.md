@@ -61,3 +61,28 @@
 ### 2. 领域 2 开关电源微观走线 4 联图集（精确坐标重绘）
 
 ![领域 2 开关电源微观走线 4 联图集](./figures/domain02_routing_atlas.png)
+
+---
+
+## 四、`v4.1` 深度补齐：PDN 目标阻抗 / 反谐振抑制 & 2 块高质量开源同步降压实板拆解
+
+> 针对首轮仅含 2 块基础开源 Buck 板、且缺少频域 PDN 目标阻抗（FDTIM）定量建模的短板，本节引入原厂 TI **`SPRABJ7`**（OMAP/AM37xx PDN 设计规范）与 2 块量产级开源同步降压实板（**`LibreSolar MPPT-2420-HC` 20A** + **`MPPT-1210-HUS` 10A**）的全量坐标与原理图取证（完整哈希与实测见 [`measurements/v41_gap_closure_sources.csv`](./measurements/v41_gap_closure_sources.csv)、[`measurements/v41_new_boards_summary.csv`](./measurements/v41_new_boards_summary.csv) 及 [`measurements/domain02_schematics.csv`](./measurements/domain02_schematics.csv)）。
+
+### 4.1 PDN 目标阻抗 $Z_{\text{target}}$ 与并联 MLCC 反谐振（Anti-Resonance）铁律（TI `SPRABJ7` + `PDN-ZTARGET-001`）
+1. **目标阻抗公式（`SPRABJ7` Eq. 3）**：
+   $$Z_{\text{target}} = \frac{V_{\text{rail}} \cdot \text{Ripple\%}}{\Delta I_{\text{transient}}} = \frac{V_{\text{rail}} \cdot \text{Ripple\%}}{0.5 \cdot I_{\max}}$$
+   - **TI 基准例**：`VDD_MPU = 1.35 V`、允许 `5%` 纹波、峰值电流 `Imax = 1.4 A`（阶跃 `0.5 × Imax = 0.7 A`）$\Rightarrow Z_{\text{target}} = 96.4\text{ m}\Omega$（从 DC 覆盖至 `60–70 MHz`，总安装回路电感 `L_eff < 1.5 nH`）。
+   - **静态 IR 压降门禁（`SPRABJ7` §5）**：无远端反馈取样（Remote Sense）时 PCB 静态压降须 **`≤ 0.5–1.0% V_rail`**；将 PMIC `FB/SENSE` 直接 Kelvin 挂接在**最靠近处理器端的储能电容焊盘**后，可放宽至 **`≤ 2.5% V_rail`**（例：`1.2 V` 轨 `≤ 30 mV`）。
+2. **反谐振陷阱（为什么盲目混搭 `10 µF + 0.1 µF` 超低 ESR MLCC 反而爆炸？）**：
+   - 大电容过自谐振频率（SRF）后呈**感性**（$j\omega L_1$），与小电容尚处**容性**区（$1/j\omega C_2$）并联构成高 Q 并联 LC 槽路！
+   - 用 [`scripts/pcb_calc.py`](../scripts/pcb_calc.py) `pdn-ztarget` 精确复数阻抗扫频验证：`10 µF (1.2 nH, 10 mΩ)` 并联 `0.1 µF (0.6 nH, 15 mΩ)` 在 **`11.79 MHz`** 处激起高达 **`321.2 mΩ`** 的反谐振尖峰（超 `96.4 mΩ` 目标 **`3.3×`**！）；
+   - **四条工程根治手段**：① 插入中间十倍频容值（如 `10 µF || 1 µF || 0.1 µF`）或采用 **TI `SPRABJ7` 多频段黄金配比**（`2×22 µF + 8×100 nF + 2×47 nF + 2×10 nF`）；② 引入受控中等 ESR 阻尼支路（如聚合物固态铝电容或 `50–150 mΩ` 阻尼电容压低 Q 值）；③ 紧耦平面层间距（薄介质 `2–4 mil` 增大平面间高频电容）；④ 去耦电容严禁共享过孔（`SPRABJ7` Fig. 6 “Via Starvation” 反例），每颗独立双孔/盘边孔把单颗总电感压到 **`0.4–0.5 nH`**。
+
+### 4.2 新增 2 块量产级开源同步降压实板拆解（`MPPT-2420-HC` & `MPPT-1210-HUS`）
+- **`LibreSolar MPPT-2420-HC`（`100 × 100 mm`, 2L 2 oz 20A 同步降压 + 高边负载开关 + CAN）**：
+  - **原理图审计（`95/100 A+`）**：6 页 `0` 孤儿、`46` 个层次标签/`0` 全局标签、`100%` 封装、`48.9%` 电容耐压介质标注，且图内明文写明 `"If not stated otherwise, all MLCC 50V X7R"` 及自绕 `53 µH` 铁硅铝电感绕制规范（`2× MS-130060-2, 21 turns, 40×AWG27`）。
+  - **微观坐标实测**：1,263 段走线（Top `83.4%` / Bottom `16.6%` 保底层地完整）、282 颗过孔（含 `226` 颗 `0.4/0.8 mm` 大流/散热孔、`SW_NODE` 独占 `24` 颗、`SHUNT_DCDC_P` 独占 `43` 颗！）；功率管 `Q1/Q2`（`IPA045N10N3G`）放底面贴铝散热器，高频旁路 `C3/C4`（`1 µF + 100 nF`）与 Snubber（`C6 2.2 nF 100V C0G + R4||R12 4.7 Ω`）放顶面距功率管脚仅 **`3–6 mm`**；`LM5107` 驱动 `HS_DRV` 仅 **`6.63 mm` 零过孔**；`route_surgeon` 净空试改将 `free90` 从 **`28 → 1`**（消掉 `162` 处微碎折！）。
+- **`LibreSolar MPPT-1210-HUS`（`90 × 85 mm`, 2L 10A 同步降压 + 双路 USB 降压）**：
+  - 1,023 段走线（Top `88.4%` / Bottom `11.6%`）、212 颗过孔（39.2% GND）、`100%` 封装与 `100%` MPN、`free90` 试改 **`21 → 1`**；原理图 `88 (A)` 暴露早期 4 页采用 37 个全局标签（0 层级标签），与后期 `MPPT-2420-HC`（`46 H-labels / 0 G-labels`）形成同作者清晰进化对照。
+
+![v4.1 PDN 反谐振阻抗曲线与实板补齐图集](./figures/v41_pdn_antiresonance.png)

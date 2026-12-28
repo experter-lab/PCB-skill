@@ -92,3 +92,34 @@
 - 完整 10 例源文件哈希与出处：[measurements/domain08_sources.csv](./measurements/domain08_sources.csv)。
 - 7 套开源原理图审计表：[measurements/domain08_schematics.csv](./measurements/domain08_schematics.csv)。
 - 694 条网络实测库与 25 处几何试改库：[measurements/domain08_nets.csv](./measurements/domain08_nets.csv)、[measurements/domain08_turns_and_surgery.csv](./measurements/domain08_turns_and_surgery.csv)。
+
+---
+
+## 六、`v4.1` 深度补齐：1S–4S 锂电 NVDC 电源路径 / 电量计 / 休眠漏流 & 真正完成布线的 6 层开源多传感器飞控实测
+
+> 针对首轮缺少**可充电锂电池系统（Charger + Power-Path + Fuel Gauge + Sleep Leakage）**专章、且飞控案例仅完成原理图核查的缺口，本节引入 TI **`BQ25895`**（1S 5A NVDC）、**`BQ25703A`**（1S–4S Buck-Boost NVDC）、**`BQ27441`/`BQ27421`** 电量计手册，并对开源完整布线 6 层飞控 **`piecol/LEVIA-H7`**（`LEVIA_H7.kicad_pcb`, **4.43 MB**, `STM32H743` TFBGA-100 + 双 `ICM-42688-P` + `DPS368` + `IST8310` + CAN + 8 路电调 + 双图传 + SD）实施全量 5D 取证（见 [`measurements/v41_new_boards_summary.csv`](./measurements/v41_new_boards_summary.csv)）。
+
+### 6.1 1S–4S 锂电充电、NVDC 电源路径、电量计与超低功耗休眠铁律（Rule `EMB-BATT-001`）
+1. **为什么严禁用“充电芯片直接挂系统负载”（无 Power-Path 的致命坑）？**
+   - 若系统负载直接并接在电池两端（如裸 `TP4056` 直接供 MCU/Wi-Fi），① 深度过放电池接入 USB 时无法立即开机；② 系统动态负载电流会被充电芯片误判为“电池未充满”，导致永不截止充电（永不触发 $I_{\text{term}}$ 终止）造成锂电池长期浮充鼓包起火！
+   - **量产正解（NVDC Power-Path）**：1S 选用 **`BQ25895` / `BQ24195` / `ETA6003`**（`VBUS → Buck → VSYS`，再经独立 `Q4 BATFET` 接 `VBAT`）；2S–4S 选用 **`BQ25703A` / `BQ25792`**（四开关升降压 NVDC）。电池彻底放空或拔除电池时 `VSYS` 仍瞬间稳压 `3.5–3.7V` 立即开机，且充电截止判断完全独立于系统负载！
+   - **布局铁律（TI `BQ25895`/`BQ25703A` §Layout）**：① `PMID` 高频陶瓷电容（OTG 升压需 `40–60 µF`）紧贴 `PMID–PGND` 形成最小高频开关环路；② `REGN` 电容紧贴 `REGN–AGND`；③ `AGND` 与 `PGND` 仅在芯片底部散热盘（EP）单点星形汇合；④ `NTC` 热敏电阻必须贴近电芯（严禁直接用固定 10k 电阻骗过 `TS` 脚——低温 `< 0°C` 充电析锂、高温 `> 45°C` 充电热失控！）。
+2. **高精度电量计（Fuel Gauge，`BQ27441` / `MAX17048`）**：
+   - 库仑计型（`BQ27441-G1`）采用 **`10 mΩ` 精密采样电阻 + 4 线 Kelvin 差分走线（`SRP/SRN`）**并串联 `100 Ω` + `100 nF` 紧贴芯片引脚滤波；纯电压建模型（`MAX17048`）`CELL` 采样脚须直接从电池座正极焊盘单独走 Kelvin 线，严禁从大电流电源铜皮中段分支采样（大电流 IR 压降会致 SOC 读数狂跳！）。
+3. **休眠漏电流隐形杀手（联动 `pcb_calc.py battery-life`）**：
+   - **常挂分压电阻陷阱**：实测 `LEVIA-H7` 电池检测采用 `10 kΩ / 1 kΩ` 分压——在 6S `25.2 V` 下持续抽走 **`2,291 µA`**！在常驻锂电设备中，这颗分压电阻的静态漏流比休眠 MCU（`10–15 µA`）高出 **150 倍**！
+   - **根治措施**：① 改用高阻分压（`1 MΩ + 1 MΩ` 仅 `1.85 µA` @ 3.7V）并在 ADC 脚并 `100 nF` C0G 电荷桶（配合低采样率）；② 最彻底方案：用 **低漏流 PMOS / 负载开关（如 `TPS22916`）** 仅在 MCU 唤醒采样的 `1 ms` 内打开分压回路，其余 99.9% 时间 **`0 µA`**；③ 全链核查 LDO $I_q$（选 `< 1–5 µA` 超低静态型号如 `TPS7A02`/`XC6206`，避开 `AMS1117` **`5 mA` 巨额空载电流**！）与充电芯片 Ship-Mode（运输模式 `< 15 µA`）。
+
+### 6.2 真正完成布线的 6 层开源多传感器飞控 5D 取证：`piecol/LEVIA-H7`（`39.53 × 39.53 mm`）
+- **PCB 优秀工艺实测（6L `S-G-S/P-S/P-G-S`）**：
+  - `In1.Cu = 0.0%` 信号线（1 整面纯地）+ `In4.Cu = 0.0%` 信号线（1 整面纯地），`1,679` 段走线 + **`326` 条原生真圆弧**、`0` 歪角、仅 `2` 处自由直角、`552` 颗统一 `0.25/0.40 mm` 过孔（**`360` 颗 GND 过孔占 `65.2%`**，`L18 <= 1.0 mm = 58.9%`，中位 `0.886 mm`）；
+  - **磁力计隔离达标**：`IST8310`（`U17`, `F.Cu`）距两路底面降压电感 `L1`/`L2`（`B.Cu`）实测 **`16.28 mm` 与 `18.50 mm`**，距 `U4`/`U5` 降压芯片 `20.78–23.52 mm`（全面通过 `≥ 10–15 mm` 磁净空红线！）；双路独立 `AP7361C` LDO 分供 `+3V3_MCU` 与 `+3V3_SENS`；`SPI2.CS` 配 `10 kΩ` 上拉且图内附 LCSC 二供对照表。
+- **坐标 + 原理图联合审计抓出的 6 项真实 Rev 0.1 硬件隐患（极佳反面教材）**：
+  1. **违反 ST `TN0018`（P0/P1）**：实测 4 颗 MEMS LGA 腹部均有同面穿线与底部打孔——`U14 ICM-42688-P` 腹部 `2` 孔（`0.22/0.55 mm`）+ `2` 条 `SPI1.MOSI`；`U15 ICM-42688-P` 腹部 **`9` 条 GND 线 + `3` 孔**；`U17 IST8310` 腹部 **`4` 条 `+3V3_SENS` + `3` 孔（含 `UART6.TX/RX` @ `0.22 mm`！）**；
+  2. **STM32H743 `VBAT`（B2）与 `PDR_ON`（F7）均打 `X` 悬空（P0！）**：`PDR_ON` 悬空直接导致内部复位监控异常无法稳定开机，`VBAT` 无电池时必须直连 `VDD`；
+  3. **`MICRO_SD` 供电标签断网（P0！）**：页 11 去耦电容接 `+3V3_MCU`，但 `J1.VDD` 与上拉电阻接本地标签 `VDD`（与 `MCU` 页 `NT1` 后的 `VDD` 跨页不连通！），且 `SDIO.CK` 误加 `10 kΩ` 上拉；
+  4. **`IST8310` 磁力计 `SETP/SETC` 打 `X` 悬空（P1）**：缺省置位/复位消磁电容导致磁偏漂移无法自校准；
+  5. **跨供电域上拉倒灌（P1）**：`SENSORS` 页 `I2C2`（`4.7k`）与 `SPI1/4 CS`（`10k`）上拉至 `+3V3_MCU`，而传感器本体由 `+3V3_SENS` 供电；
+  6. **跨平台文件名规范（P2）**：子页命名含 Linux 管道符 `I2C1|SPI3.kicad_sch`，在 Windows `git checkout` 直接报错失败（工程文件名必须仅用 `A-Z0-9_-`）。
+
+![v4.1 同步降压、真 6L 刚挠结合板与 6L 多传感器飞控实板图集](./figures/v41_gap_closure_atlas.png)

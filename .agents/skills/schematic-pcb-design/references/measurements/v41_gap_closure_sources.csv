@@ -1,0 +1,15 @@
+﻿domain,asset,kind,file,bytes,sha256,url
+domain02,TI_SPRABJ7_PDN_TargetImpedance,vendor_pdf,D2_PDN_TI_SPRABJ7.pdf,757167,fb8147c4db7960daa74ba92dadf0b7ed358c16cd75feb38c8ca2f6e48c8eb89c,https://www.ti.com/lit/pdf/SPRABJ7
+domain05,TI_SLPA010_NexFET_Ringing_Snubber,vendor_pdf,D5_Snubber_TI_SLPA010.pdf,1395759,889462b50e2618dd3d947d7a81cd4b23b8dc75305924c23cf31beaf1b0c36ec2,https://www.ti.com/lit/pdf/SLPA010
+domain05,TI_SLUA618A_MOSFET_GateDriver,vendor_pdf,D5_GateDrive_TI_SLUA618A.pdf,845235,d23f420a294804f4e62db64b1eace6069111ac3d06886ee37dbfef2c0239de87,https://www.ti.com/lit/pdf/SLUA618
+domain08,TI_BQ25895_1S_NVDC_PowerPath,vendor_pdf,D8_NVDC_1S_TI_BQ25895_DS.pdf,2681280,2667a8d185cbf9138aed63f47616d35c0d0d29da877702b32b301caa55f8d404,https://www.ti.com/lit/ds/symlink/bq25895.pdf
+domain08,TI_BQ25703A_1S4S_NVDC_PowerPath,vendor_pdf,D8_NVDC_1S4S_TI_BQ25703A_DS.pdf,2086218,106fc021e2f91f3f304daa02e81f754adc6724304925878385b663687410a4fa,https://www.ti.com/lit/ds/symlink/bq25703a.pdf
+domain08,TI_BQ27441_SLUUAC9A_FuelGauge,vendor_pdf,D8_FuelGauge_TI_BQ27441_SLUUAC9A.pdf,547500,ce7b802bf85c96e3c3c6780eb05832f25cbc854a4577571c43911b78e02cd43e,https://www.ti.com/lit/pdf/SLUUAC9A
+domain08,TI_BQ27421_SLUUAC5_FuelGauge,vendor_pdf,D8_FuelGauge_TI_BQ27421_SLUUAC5.pdf,416521,413aa83835eca79d19d6ee889c1ac80b0cdca4fe9c1cddcd25c912b32d3a02c5,https://www.ti.com/lit/pdf/SLUUAC5
+domain02,LibreSolar_MPPT_2420_HC,kicad_pcb,mppt-2420-hc.kicad_pcb,1177825,7020a749aae1be103a52b736ff53e132049af2f8394520c82488309c8b084eab,https://github.com/LibreSolar/mppt-2420-hc
+domain02,LibreSolar_MPPT_2420_HC_SCH,kicad_sch,mppt-2420-hc.sch,16531,28c56f476e1558296d56e22449459ed11fdb6e2c699917651766066ccf0071e9,https://github.com/LibreSolar/mppt-2420-hc
+domain02,LibreSolar_MPPT_1210_HUS,kicad_pcb,mppt-1210-hus.kicad_pcb,769979,d62a0551f706d5051e4107df1adab94a832d8e5b268ec85aaa93190088cb1385,https://github.com/LibreSolar/mppt-1210-hus
+domain02,LibreSolar_MPPT_1210_HUS_SCH,kicad_sch,mppt-1210-hus.sch,4060,2317016e8f17be27804a4a416ca0456e6379f8d61720337da705f9066a06dd33,https://github.com/LibreSolar/mppt-1210-hus
+domain07,UCLA_Miniscope_v4_RigidFlex,kicad_pcb,Miniscope-v4-Rigid-Flex.kicad_pcb,1216937,55ddba14035ad8ddec3997bbecf677dc4d86a03b3719d2347e163ab59340084e,https://github.com/Aharoni-Lab/Miniscope-v4
+domain08,LEVIA_H7_STM32H743_FC,kicad_pcb,LEVIA_H7.kicad_pcb,4542313,d062589e44d26a5f2cb64105fb9a7df71a42984a45275a46d0ad600f0405f767,https://github.com/piecol/LEVIA-H7
+domain08,LEVIA_H7_STM32H743_FC_SCH,kicad_sch,LEVIA_H7.kicad_sch,155808,9e615e0de7e75fb7d1a29da5777dbf9032086c911df7a34cfcb481df6430e0bf,https://github.com/piecol/LEVIA-H7

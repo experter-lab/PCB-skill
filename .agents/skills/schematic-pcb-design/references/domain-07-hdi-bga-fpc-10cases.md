@@ -98,3 +98,26 @@
 - 完整 10 例源文件哈希与出处：[measurements/domain07_sources.csv](./measurements/domain07_sources.csv)。
 - 6 套开源原理图结构审计数据：[measurements/domain07_schematics.csv](./measurements/domain07_schematics.csv)。
 - 659 条网络实测库与 27 处几何试改库：[measurements/domain07_nets.csv](./measurements/domain07_nets.csv)、[measurements/domain07_turns_and_surgery.csv](./measurements/domain07_turns_and_surgery.csv)。
+
+---
+
+## 六、`v4.1` 深度补齐：真正多层软硬结合板（Rigid-Flex）过渡叠层实测 & BGA 多频段 PDN 去耦
+
+> 针对首轮仅覆盖纯柔性 FPC（单/双层软板 + 补强）、缺少真正多层 **Rigid-Flex（刚挠结合过渡区）** 实板的缺口，本节引入开源神经科学旗舰硬件 **`UCLA Aharoni Lab Miniscope-v4 Rigid-Flex`**（`Miniscope-v4-Rigid-Flex.kicad_pcb`, **1.21 MB**, **真实 6 层刚挠结合板**，完整坐标与哈希见 [`measurements/v41_gap_closure_sources.csv`](./measurements/v41_gap_closure_sources.csv) 与 [`measurements/v41_new_boards_summary.csv`](./measurements/v41_new_boards_summary.csv)）。
+
+### 6.1 实板坐标透视：`UCLA Miniscope-v4` 6 层对称刚挠结合叠层
+- **板卡规格**：`30.0 × 57.12 mm`，集成 `NOIP1SP0480A` CMOS 传感器、`BNO055` 9 轴 IMU、`DS90UB913A` FPD-Link III 同轴串行器、`MAX14574` 电润湿镜头驱动与 `ATmega328-MU`，**`1,047` 段走线、`164` 颗 `0.15/0.35 mm` HDI 微孔、`free90` 经 `route_surgeon` 净空试改 `8 → 0`（0 冲突）**。
+- **Y 轴分带坐标实证（铁板钉钉证明真实刚挠分层！）**：
+  - **柔性桥 #1（`Y = [88.0, 92.0) mm`）与柔性桥 #2（`Y = [104.0, 108.0) mm`）**：实测 **`0` 颗过孔、`0` 段 `F.Cu`、`0` 段 `B.Cu`**——100% 信号线被严格锁死在处于中性弯曲轴（Neutral Axis）中心的 **内层 2L 聚酰亚胺柔性芯（`In2.Cu` 33.8% + `In3.Cu` 31.5% = 占全板 `65.3%`！）**；
+  - **刚性岛区（`Y = [92, 104)` & `[108, 132) mm`）**：6 层完整 FR4 刚性叠层（`F.Cu 19.5%` / `In1.Cu 0.0% 纯地 4 铜区` / `In2.Cu` / `In3.Cu` / `In4.Cu 0.4% 电源地 5 铜区` / `B.Cu 14.8%`），全部 `164` 颗 `0.15/0.35 mm` 过孔与 `110` 颗器件均落于刚性岛内；
+  - **板内真实工艺注释**：`"Make sure arcs on flex are not covered by mask"`（防刚性阻焊油墨溢入弯折区开裂！）与 `"1mm longer than theoretical length. 0.5mm shorter than previous"`（3D 装配弯折余量实板微调）。
+
+### 6.2 多层 Rigid-Flex 过渡区六大制造与可靠性硬红线（IPC-2223 + Rule `FPC-RIGIDFLEX-001`）
+1. **对称居中中性轴叠层（Symmetric Bookbinder/Core Stackup）**：柔性芯层（如 6L 中的 `L3/L4` 或 4L 中的 `L2/L3`）必须对称居于刚性板厚中心，避免热压翘曲并使弯折应变最小化。
+2. **比基尼覆盖膜（Bikini Coverlay）**：聚酰亚胺覆盖膜仅覆盖柔性区并伸入刚性区 **`1.0–1.5 mm`**，**严禁铺满整个刚性内层**（避免刚性区压合流胶不均与 Z 轴热膨胀爆孔）。
+3. **溢胶净空带（Adhesive Squeeze-Out Keepout）**：刚挠交界线向刚性区内部 **`≥ 1.5–2.0 mm`** 内**严禁放置过孔、SMD 焊盘与器件**（吸收 `0.3–0.8 mm` 胶层溢胶公差与弯曲剪切应力集中）。
+4. **过孔与内角止裂（Tear-Stop & Teardrops）**：刚挠过渡边界处所有走线强制加泪滴且垂直穿越交界线，绝不在交界线处突然变窄线宽或设 `45°/90°` 拐点；柔性外轮廓内切角倒 **`R ≥ 1.5 mm`** 并加止裂铜筋。
+5. **刚性区阻焊禁入柔区**：柔性区必须使用聚酰亚胺 Coverlay（覆盖膜），**严禁把普通刚性液态感光阻焊（LPI Soldermask）涂刷至弯折柔区**（弯一次即脆裂拉断铜线，正如 `Miniscope-v4` 板面警示！）。
+6. **BGA 多频段 PDN 去耦协同**：细间距 BGA 背面/周边按 TI `SPRABJ7` 布置多频段容值组合（`22 µF` 储能 + `100 nF/47 nF/10 nF` 0402/0201 高频阵列），单颗独立盘边孔或 VIPPO 控总回路电感 **`< 1.5 nH`**，杜绝反谐振峰值击穿 `Z_target`（详见 `domain-02` §4.1 及 `pcb_calc.py pdn-ztarget`）。
+
+![v4.1 同步降压、真 6L 刚挠结合板与 6L 多传感器飞控实板图集](./figures/v41_gap_closure_atlas.png)
