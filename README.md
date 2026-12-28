@@ -19,7 +19,7 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── rules/
-            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 3.7.0，36 条带证据等级与量化门禁）
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 4.0.0，46 条带证据等级与量化门禁）
             ├── references/
             │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
             │   ├── domain-02-smps-power-integrity-10cases.md # 领域 2：开关电源与电源完整性 10/10 经典实板专著 + 图集
@@ -31,22 +31,25 @@
             │   ├── domain-08-embedded-sensor-fusion-10cases.md # 领域 8：USB-C PD / MEMS IMU / 音频 Codec / 多核飞控 10/10 五维收官专著 + 图集
             │   ├── reference-board-teardowns.md         # 跨领域真实大师 PCB/TI 官方 EVM + 反例板逐层拆解图鉴
             │   ├── layout-patterns-cookbook.md          # 9 大工程级几何布局与微观走线范式图谱（直接查表复用）
+            │   ├── schematic-standards.md               # 原理图双 EDA 工程架构、48 块实板（236 页）审计与三重签核手册（v4.0）
+            │   ├── schematic-patterns-cookbook.md       # 原理图 10 大核心电路范式与降额避坑手册（电源树/MLCC/I2C/电平/市电/引脚映射）
             │   ├── precision-analog-inamp-layout.md     # 精密模拟、仪表放大器 CMRR/RFI/C0G/REF<1Ω、保护环、开尔文与 LFCSP 工艺
             │   ├── learning-platforms.md                # 国内外权威大师与原厂学习平台清单与四阶段成长路线
-            │   ├── schematic-standards.md               # 原理图、符号封装、STM32 最小系统、电平兼容与 ERC 手册
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B、ISO 7089 安装孔、0°/90° 丝印、DFT 与嘉立创 DFM
-            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已圆满迭代至 v3.7，8/8 领域全通关）
-            │   ├── measurements/                        # SHA-256 校验的原始工程来源、逐网坐标量测与试改 CSV 数据库
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v4.0 原理图深度大师化）
+            │   ├── measurements/                        # SHA-256 校验的原始工程来源、48 板原理图审计、逐网坐标量测与试改 CSV 数据库
             │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
-                ├── validate_rules.py                    # 规则库 JSON Schema 校验器
+                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（46 条规则）
+                ├── sch_auditor.py                       # 多格式原理图架构/BOM/降额/电路陷阱审查器（KiCad 5-9 & EasyEDA .esch2/.epro2）
+                ├── test_sch_auditor.py                  # 原理图审查器自动化回归单元测试（9 项单测）
                 ├── route_auditor.py                     # 多格式坐标级走线审查器（KiCad 5–9 / EasyEDA Pro .epcb/.epro2/board.json）
                 ├── route_surgeon.py                     # 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）
-                ├── test_route_tools.py                  # 规则与走线引擎自动化回归单元测试
-                └── pcb_calc.py                          # 零依赖 Python 工程计算与嘉立创 DFM 校核工具
+                ├── test_route_tools.py                  # 规则与走线引擎自动化回归单元测试（13 项单测）
+                └── pcb_calc.py                          # 零依赖 Python 电路核算、走线/过孔/间隙计算与嘉立创 DFM 校核工具
 ```
 
 ---
@@ -62,10 +65,21 @@
 ### 3. 独立运行工程计算与 DFM 校核脚本（Python 3，零第三方依赖）
 
 ```bash
-# 校验规则库 Schema + 运行走线审查/试改单元测试 + 计算器自测
+# 校验规则库 Schema + 原理图/走线双引擎单元测试 + 计算器自测
 python .agents/skills/schematic-pcb-design/scripts/validate_rules.py
+python .agents/skills/schematic-pcb-design/scripts/test_sch_auditor.py
 python .agents/skills/schematic-pcb-design/scripts/test_route_tools.py
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py self-test
+
+# 多格式原理图架构、BOM/降额与电路陷阱审查（KiCad 5-9 .kicad_sch/.sch & EasyEDA .esch2/.epro2）
+python .agents/skills/schematic-pcb-design/scripts/sch_auditor.py root.kicad_sch
+
+# 原理图电路关键参数定量核算（I2C 上拉边界 / Buck 电感 / X2 泄放电阻 / 差分 CMRR / SAR ADC RC）
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py i2c-pullup --vdd 3.3 --cb-pf 150 --mode fast
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py buck-inductor --vin 24 --vout 5 --iout 2.0 --fsw-khz 500
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py xcap-bleeder --cx-uf 0.47 --vac-rms 265 --t-sec 2.0
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py diff-cmrr --gain 1.0 --tol-pct 0.1
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py sar-rc --bits 16 --csh-pf 45 --tacq-ns 400
 
 # 多格式坐标级走线审查（支持 KiCad 5-9 .kicad_pcb / EasyEDA .epcb/.epcb2/.epro2 / board.json）
 python .agents/skills/schematic-pcb-design/scripts/route_auditor.py board.kicad_pcb --compact

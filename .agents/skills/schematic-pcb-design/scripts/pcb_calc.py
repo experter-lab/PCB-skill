@@ -346,6 +346,172 @@ def calc_mounting_hole(size: str = "M3", actual_keepout_diameter_mm: float | Non
     }
 
 
+I2C_MODE_TR_MAX_NS = {
+    "standard": 1000.0,   # 100 kHz (NXP UM10204)
+    "fast": 300.0,        # 400 kHz
+    "fast_plus": 120.0,   # 1 MHz
+}
+
+
+def calc_i2c_pullup(
+    vdd: float = 3.3,
+    cb_pf: float = 100.0,
+    mode: str = "fast",
+    vol_max: float = 0.4,
+    iol_ma: float = 3.0,
+) -> dict[str, Any]:
+    """Calculate NXP UM10204 I2C pull-up resistance lower & upper bounds."""
+    if vdd <= vol_max or cb_pf <= 0 or iol_ma <= 0:
+        raise ValueError("vdd must exceed vol_max and cb_pf, iol_ma must be positive")
+    if mode not in I2C_MODE_TR_MAX_NS:
+        raise ValueError(f"mode must be one of {list(I2C_MODE_TR_MAX_NS.keys())}")
+    tr_max_ns = I2C_MODE_TR_MAX_NS[mode]
+    rp_min_ohm = (vdd - vol_max) / (iol_ma * 1e-3)
+    rp_max_ohm = (tr_max_ns * 1e-9) / (0.8473 * (cb_pf * 1e-12))
+    feasible = rp_min_ohm < rp_max_ohm
+    e24_rec = None
+    if feasible:
+        geom_mid = math.sqrt(rp_min_ohm * rp_max_ohm)
+        std_vals = [1000, 1200, 1500, 1800, 2200, 2700, 3300, 3900, 4700, 5600, 6800, 8200, 10000]
+        candidates = [v for v in std_vals if rp_min_ohm <= v <= rp_max_ohm]
+        e24_rec = min(candidates, key=lambda v: abs(v - geom_mid)) if candidates else round(geom_mid, 0)
+    return {
+        "vdd_V": vdd,
+        "mode": mode,
+        "bus_capacitance_pF": cb_pf,
+        "tr_max_ns": tr_max_ns,
+        "rp_min_ohm": round(rp_min_ohm, 1),
+        "rp_max_ohm": round(rp_max_ohm, 1),
+        "window_feasible": feasible,
+        "recommended_e24_ohm": e24_rec,
+        "status": "PASS" if feasible else "FAIL",
+        "note": (
+            f"合法上拉窗口 [{rp_min_ohm:.0f} Ω, {rp_max_ohm:.0f} Ω]，推荐 {e24_rec} Ω（若挂多个自带上拉的模块，须核算并联等效阻值 >= {rp_min_ohm:.0f} Ω）。"
+            if feasible
+            else f"无可行阻值窗口！Rp_min ({rp_min_ohm:.0f} Ω) >= Rp_max ({rp_max_ohm:.0f} Ω)，须降低总线电容 Cb、改用 20 mA Fast-Mode+ 缓冲器或降频。"
+        ),
+    }
+
+
+def calc_buck_inductor(
+    vin: float,
+    vout: float,
+    iout: float,
+    fsw_khz: float = 500.0,
+    ripple_ratio: float = 0.30,
+) -> dict[str, Any]:
+    """Calculate synchronous/asynchronous Buck inductor value, ripple, peak current, and min Isat."""
+    if vin <= vout or vout <= 0 or iout <= 0 or fsw_khz <= 0 or not (0.05 <= ripple_ratio <= 0.8):
+        raise ValueError("require vin > vout > 0, iout > 0, fsw_khz > 0, 0.05 <= ripple_ratio <= 0.8")
+    duty = vout / vin
+    delta_il = ripple_ratio * iout
+    fsw_hz = fsw_khz * 1e3
+    l_h = (vout * (1.0 - duty)) / (fsw_hz * delta_il)
+    l_uh = l_h * 1e6
+    i_peak = iout + delta_il / 2.0
+    i_rms = math.sqrt(iout ** 2 + (delta_il ** 2) / 12.0)
+    i_sat_min = 1.35 * i_peak
+    return {
+        "vin_V": vin,
+        "vout_V": vout,
+        "duty_cycle": round(duty, 4),
+        "iout_A": iout,
+        "fsw_kHz": fsw_khz,
+        "ripple_ratio": ripple_ratio,
+        "delta_iL_A": round(delta_il, 3),
+        "calculated_L_uH": round(l_uh, 2),
+        "i_peak_A": round(i_peak, 3),
+        "i_rms_A": round(i_rms, 3),
+        "min_Isat_A_1p35x": round(i_sat_min, 3),
+        "note": f"推荐选取最接近标准感值 >= {l_uh:.1f} uH，且饱和电流 Isat >= {i_sat_min:.2f} A、温升电流 Irms >= {1.2 * i_rms:.2f} A。",
+    }
+
+
+def calc_xcap_bleeder(
+    cx_uf: float = 0.47,
+    vac_rms: float = 265.0,
+    t_sec: float = 2.0,
+    vsafe_v: float = 60.0,
+    max_vpk_per_res: float = 150.0,
+) -> dict[str, Any]:
+    """Calculate IEC 62368-1 X-capacitor discharge bleeder resistance, series resistor split, and power."""
+    if cx_uf <= 0 or vac_rms <= 0 or t_sec <= 0 or vsafe_v <= 0 or max_vpk_per_res <= 0:
+        raise ValueError("all inputs must be positive")
+    v_peak = vac_rms * math.sqrt(2.0)
+    if v_peak <= vsafe_v:
+        raise ValueError("vac peak must exceed vsafe_v")
+    cx_f = cx_uf * 1e-6
+    r_max_ohm = t_sec / (cx_f * math.log(v_peak / vsafe_v))
+    # Recommended conservative 80% of max resistance (accounts for +20% X-cap tolerance)
+    r_design_ohm = 0.80 * r_max_ohm
+    min_series_count = max(2, math.ceil(v_peak / max_vpk_per_res))
+    r_each_kohm = (r_design_ohm / min_series_count) / 1e3
+    p_total_w = (vac_rms ** 2) / r_design_ohm
+    p_each_w = p_total_w / min_series_count
+    v_each_pk = v_peak / min_series_count
+    return {
+        "cx_uF": cx_uf,
+        "vac_rms_V": vac_rms,
+        "v_peak_V": round(v_peak, 1),
+        "discharge_time_s": t_sec,
+        "v_safe_V": vsafe_v,
+        "r_bleeder_max_kOhm": round(r_max_ohm / 1e3, 1),
+        "r_bleeder_design_80pct_kOhm": round(r_design_ohm / 1e3, 1),
+        "min_series_resistors": min_series_count,
+        "each_resistor_kOhm": round(r_each_kohm, 1),
+        "v_peak_per_resistor_V": round(v_each_pk, 1),
+        "power_total_mW": round(p_total_w * 1e3, 1),
+        "power_per_resistor_mW": round(p_each_w * 1e3, 1),
+        "note": f"至少串联 {min_series_count} 颗 1206 (>=200V) 电阻，每颗约 {r_each_kohm:.0f} kΩ，单颗承压 {v_each_pk:.1f} Vpk、稳态功耗 {p_each_w*1e3:.1f} mW（需留 >=2x 功率余量）。",
+    }
+
+
+def calc_diff_cmrr(gain: float = 1.0, tol_pct: float = 0.1) -> dict[str, Any]:
+    """Calculate worst-case CMRR floor of a 4-resistor difference amplifier due to resistor tolerance."""
+    if gain <= 0 or tol_pct <= 0:
+        raise ValueError("gain and tol_pct must be positive")
+    t = tol_pct / 100.0
+    cmrr_worst_db = 20.0 * math.log10((gain + 1.0) / (4.0 * t))
+    cmrr_rss_db = 20.0 * math.log10((gain + 1.0) / (2.0 * t))
+    return {
+        "gain_V_per_V": gain,
+        "resistor_tolerance_pct": tol_pct,
+        "worst_case_cmrr_dB": round(cmrr_worst_db, 1),
+        "typical_rss_cmrr_dB": round(cmrr_rss_db, 1),
+        "recommendation": (
+            "满足一般差分检测；若需 >75 dB CMRR 请改用激光修调电阻网络（如 LT5400 0.01%）或集成仪表放大器。"
+            if cmrr_worst_db >= 50.0
+            else "警告：电阻容差已将最坏 CMRR 锁死在 <50 dB！至少升级至 0.1% 薄膜电阻或改用集成仪表放大器。"
+        ),
+    }
+
+
+def calc_sar_rc(
+    bits: int = 16,
+    csh_pf: float = 45.0,
+    tacq_ns: float = 400.0,
+    cfilt_mult: float = 20.0,
+) -> dict[str, Any]:
+    """Calculate SAR ADC charge-kickback RC filter bounds for < 0.5 LSB settling."""
+    if bits < 8 or bits > 24 or csh_pf <= 0 or tacq_ns <= 0 or cfilt_mult < 10.0:
+        raise ValueError("invalid SAR ADC parameters (require 8<=bits<=24, cfilt_mult>=10)")
+    cfilt_pf = cfilt_mult * csh_pf
+    k_tau = math.log(2.0 ** (bits + 1))
+    rfilt_max_ohm = (tacq_ns * 1e-9) / (k_tau * (cfilt_pf * 1e-12))
+    fc_mhz = 1.0 / (2.0 * math.pi * rfilt_max_ohm * (cfilt_pf * 1e-12)) / 1e6
+    return {
+        "adc_bits": bits,
+        "c_sh_pF": csh_pf,
+        "t_acq_ns": tacq_ns,
+        "settling_time_constants_K": round(k_tau, 2),
+        "recommended_Cfilt_pF": round(cfilt_pf, 1),
+        "max_Rfilt_ohm": round(rfilt_max_ohm, 1),
+        "corner_freq_MHz": round(fc_mhz, 2),
+        "dielectric": "C0G / NP0 (mandatory)",
+        "note": f"选 Cfilt >= {cfilt_pf:.0f} pF (C0G/NP0) 且 Rfilt <= {rfilt_max_ohm:.1f} Ω（确保 {tacq_ns:.0f} ns 内建立至 <0.5 LSB @ {bits}-bit），同时核查驱动运放对 {cfilt_pf:.0f} pF 容性负载的相位裕度。",
+    }
+
+
 def check_dfm(
     layers: int,
     tier: str,
@@ -561,7 +727,26 @@ def run_self_test() -> int:
     mh_pass = calc_mounting_hole("M3", actual_keepout_diameter_mm=8.0)
     assert mh_pass["status"] == "PASS", f"Expected M3 8.0mm PASS: {mh_pass}"
 
-    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, and 2L/4L JLCPCB DFM checks all verified.")
+    # 10. Schematic circuit calculators (v4.0): I2C pull-up, Buck inductor, X-cap bleeder, Diff CMRR, SAR RC
+    i2c_ok = calc_i2c_pullup(3.3, 150.0, "fast")
+    assert i2c_ok["status"] == "PASS" and 960 <= i2c_ok["rp_min_ohm"] <= 975 and 2300 <= i2c_ok["rp_max_ohm"] <= 2400, f"Unexpected i2c: {i2c_ok}"
+    i2c_bad = calc_i2c_pullup(3.3, 450.0, "fast")
+    assert i2c_bad["status"] == "FAIL", f"Expected high-Cb I2C FAIL: {i2c_bad}"
+
+    bk = calc_buck_inductor(24.0, 5.0, 2.0, 500.0, 0.30)
+    assert 13.0 <= bk["calculated_L_uH"] <= 13.5 and 2.25 <= bk["i_peak_A"] <= 2.35 and bk["min_Isat_A_1p35x"] >= 3.1, f"Unexpected buck: {bk}"
+
+    xb = calc_xcap_bleeder(0.47, 265.0, 2.0, 60.0, 150.0)
+    assert xb["min_series_resistors"] == 3 and 2200 <= xb["r_bleeder_max_kOhm"] <= 2400, f"Unexpected xcap: {xb}"
+
+    dc1 = calc_diff_cmrr(1.0, 1.0)
+    dc01 = calc_diff_cmrr(1.0, 0.1)
+    assert 33.8 <= dc1["worst_case_cmrr_dB"] <= 34.2 and 53.8 <= dc01["worst_case_cmrr_dB"] <= 54.2, f"Unexpected diff-cmrr: {dc1}, {dc01}"
+
+    sar = calc_sar_rc(16, 45.0, 400.0, 20.0)
+    assert sar["recommended_Cfilt_pF"] == 900.0 and 37.0 <= sar["max_Rfilt_ohm"] <= 38.5, f"Unexpected sar-rc: {sar}"
+
+    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, and 2L/4L JLCPCB DFM checks all verified.")
     return 0
 
 
@@ -611,6 +796,42 @@ def main(argv: list[str] | None = None) -> int:
     p_mh.add_argument("--actual-keepout-mm", type=float, default=None)
     p_mh.add_argument("--json", action="store_true")
 
+    p_i2c = sub.add_parser("i2c-pullup", help="Calculate NXP UM10204 I2C pull-up resistance min/max window")
+    p_i2c.add_argument("--vdd", type=float, default=3.3)
+    p_i2c.add_argument("--cb-pf", type=float, default=100.0, help="Total bus capacitance in pF")
+    p_i2c.add_argument("--mode", choices=["standard", "fast", "fast_plus"], default="fast")
+    p_i2c.add_argument("--vol", type=float, default=0.4)
+    p_i2c.add_argument("--iol-ma", type=float, default=3.0)
+    p_i2c.add_argument("--json", action="store_true")
+
+    p_bk = sub.add_parser("buck-inductor", help="Calculate Buck inductor L, ripple, peak current, and min Isat")
+    p_bk.add_argument("--vin", type=float, required=True)
+    p_bk.add_argument("--vout", type=float, required=True)
+    p_bk.add_argument("--iout", type=float, required=True)
+    p_bk.add_argument("--fsw-khz", type=float, default=500.0)
+    p_bk.add_argument("--ripple-ratio", type=float, default=0.30)
+    p_bk.add_argument("--json", action="store_true")
+
+    p_xc = sub.add_parser("xcap-bleeder", help="Calculate IEC 62368-1 X-cap bleeder resistor, series split, and power")
+    p_xc.add_argument("--cx-uf", type=float, default=0.47)
+    p_xc.add_argument("--vac-rms", type=float, default=265.0)
+    p_xc.add_argument("--t-sec", type=float, default=2.0)
+    p_xc.add_argument("--vsafe-v", type=float, default=60.0)
+    p_xc.add_argument("--max-vpk-per-res", type=float, default=150.0)
+    p_xc.add_argument("--json", action="store_true")
+
+    p_dc = sub.add_parser("diff-cmrr", help="Calculate 4-resistor differential amp worst-case CMRR floor")
+    p_dc.add_argument("--gain", type=float, default=1.0)
+    p_dc.add_argument("--tol-pct", type=float, default=0.1)
+    p_dc.add_argument("--json", action="store_true")
+
+    p_sar = sub.add_parser("sar-rc", help="Calculate SAR ADC charge-kickback RC filter bounds for <0.5 LSB")
+    p_sar.add_argument("--bits", type=int, default=16)
+    p_sar.add_argument("--csh-pf", type=float, default=45.0)
+    p_sar.add_argument("--tacq-ns", type=float, default=400.0)
+    p_sar.add_argument("--cfilt-mult", type=float, default=20.0)
+    p_sar.add_argument("--json", action="store_true")
+
     p_dfm = sub.add_parser("dfm-check", help="Validate design rules against JLCPCB capabilities")
     p_dfm.add_argument("--layers", type=int, choices=[2, 4], required=True)
     p_dfm.add_argument("--tier", choices=["free", "standard"], default="free")
@@ -657,6 +878,22 @@ def main(argv: list[str] | None = None) -> int:
         res = calc_mounting_hole(args.size, args.actual_keepout_mm)
         _print_result(res, args.json)
         return 1 if res["status"] == "FAIL" else 0
+    if args.command == "i2c-pullup":
+        res = calc_i2c_pullup(args.vdd, args.cb_pf, args.mode, args.vol, args.iol_ma)
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
+    if args.command == "buck-inductor":
+        _print_result(calc_buck_inductor(args.vin, args.vout, args.iout, args.fsw_khz, args.ripple_ratio), args.json)
+        return 0
+    if args.command == "xcap-bleeder":
+        _print_result(calc_xcap_bleeder(args.cx_uf, args.vac_rms, args.t_sec, args.vsafe_v, args.max_vpk_per_res), args.json)
+        return 0
+    if args.command == "diff-cmrr":
+        _print_result(calc_diff_cmrr(args.gain, args.tol_pct), args.json)
+        return 0
+    if args.command == "sar-rc":
+        _print_result(calc_sar_rc(args.bits, args.csh_pf, args.tacq_ns, args.cfilt_mult), args.json)
+        return 0
     if args.command == "dfm-check":
         res = check_dfm(
             args.layers,

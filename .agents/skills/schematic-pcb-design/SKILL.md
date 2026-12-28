@@ -34,17 +34,19 @@ description: >-
 - **工程级布局与走线几何范式图谱（Layout Patterns Cookbook）**：动手布局和走线前，按模块直接查表套用经实板验证的 8 大几何配方，阅读 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md)。
 - **高精度模拟、仪表放大器（AD8231/INA）、有源滤波与 LFCSP 工艺**：阅读 [references/precision-analog-inamp-layout.md](./references/precision-analog-inamp-layout.md)。
 - **学习平台与成长路径**：当用户询问去哪学画原理图/PCB 走线或需要学习路线时，阅读 [references/learning-platforms.md](./references/learning-platforms.md)。
-- **原理图绘制、器件选型、STM32/MCU 最小系统与 ERC**：阅读 [references/schematic-standards.md](./references/schematic-standards.md)。
+- **原理图工程架构、制图标准、48 板审计与三重签核手册**：阅读 [references/schematic-standards.md](./references/schematic-standards.md)。
+- **原理图 10 大核心电路范式与避坑手册（Schematic Patterns Cookbook）**：查阅电源树/时序/防倒灌、MLCC DC-Bias 降额、SAR ADC / 差分 CMRR / TIA、Buck 核算、I2C 上拉边界、电平转换器选型陷阱（禁 `TXB010x` 接 I2C）、复位监控 IC、栅驱/预充、230VAC 市电前级与 `Pandore` 引脚功能防呆表，阅读 [references/schematic-patterns-cookbook.md](./references/schematic-patterns-cookbook.md)。
 - **PCB 布局分区、2/4 层叠层、DC-DC/LDO/去耦、晶振、差分与总线走线**：阅读 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)。
 - **载流查表、IPC-2221 安规间隙、嘉立创 2/4 层工艺边界、SMT PCBA 与投板输出**：阅读 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md)。
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.0.0` / 46 条规则）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 多格式原理图架构、BOM/降额与电路陷阱审查器（支持 KiCad 5–9 `.kicad_sch`/`.sch` 与嘉立创EDA `.esch2`/`.epro2`）：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
   - 多格式坐标级走线审查器（支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epro2` 与 `board.json`）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
   - 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
   - 自动化回归单元测试：[scripts/test_route_tools.py](./scripts/test_route_tools.py)；
-  - 工程计算与 DFM 自动化校核脚本：[scripts/pcb_calc.py](./scripts/pcb_calc.py)。
+  - 工程计算、原理图电路核算与 DFM 自动化校核脚本：[scripts/pcb_calc.py](./scripts/pcb_calc.py)。
 
 ---
 
@@ -64,11 +66,18 @@ description: >-
    ```
 4. **阶段门禁**：电源预算、板层叠构、DRC 规则表已明确，无拍脑袋估算。
 
-### 阶段 1：原理图绘制与电气检查（Schematic & ERC）
-1. 按 [references/schematic-standards.md](./references/schematic-standards.md) 分模块规划图页、标题栏、信号流向、网络命名与 Net Class。
-2. 逐引脚核对核心芯片（MCU、电源 IC、通信收发器、传感器接口）的 Datasheet：供电引脚去耦、复位、启动模式、调试口、电平兼容性（如 5V 与 3.3V 混接）及极性方向。
-3. 为所有器件绑定已核对的封装与完整型号（MPN/立创编号）；为未用引脚放置 NC 标识。
-4. **阶段门禁**：ERC 0 Error；逐项勾选 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 中的“原理图评审项”。
+### 阶段 1：原理图绘制、电路核算与三重签核（Schematic, Calc & Audit）
+1. 按 [references/schematic-standards.md](./references/schematic-standards.md) 规划层次化分页架构（`>= 3` 页采用具名层级总线框图、0 孤儿页）、图内设计契约（电源预算、I2C 地址表、计算依据、布局强约束）与 Net Class。
+2. 对照 [references/schematic-patterns-cookbook.md](./references/schematic-patterns-cookbook.md) 与原厂最新 Datasheet 完成电路设计与关键参数定量核算：
+   ```bash
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py i2c-pullup --vdd 3.3 --cb-pf 150 --mode fast
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py buck-inductor --vin 24 --vout 5 --iout 2.0 --fsw-khz 500
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py diff-cmrr --gain 1.0 --tol-pct 0.1
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py sar-rc --bits 16 --csh-pf 45 --tacq-ns 400
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py xcap-bleeder --cx-uf 0.47 --vac-rms 265 --t-sec 2.0
+   ```
+3. 为所有电气器件绑定 100% 封装、完整 MPN/立创编号与降额规格（电容耐压/介质 `C0G/X7R`、电阻功率/耐压、电感 $I_{\text{sat}}$、TVS $V_C < V_{\text{AbsMax}}$），未用引脚显式放 NC，跨磁珠供电补 `PWR_FLAG`。
+4. **三重阶段门禁**：① EDA 原生 ERC 0 Error；② 运行 `scripts/sch_auditor.py <root.kicad_sch|root.sch|project.epro2>` 退出码 `0`（`p0_count == 0`、无二端穿体短路、无 `TXB010x` 接 I2C 等陷阱）；③ 逐项签核 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 原理图项（含隔离器/`YC124`/RJ45/FPC 逐脚功能网表核对）。
 
 ### 阶段 2：机械约束与功能分区布局（Floorplan & Placement）
 1. 导入板框，优先锁定固定结构件（安装孔、外部接插件、开关、显示/传感器、天线净空区）。
@@ -112,7 +121,7 @@ description: >-
    - 高频或致错率高的问题 → 升级为 [schematic-pcb-design.md](../../rules/schematic-pcb-design.md) 硬红线或 [design-review-checklist.md](./resources/design-review-checklist.md) P0 项；
    - 领域细节与电路反例 → 补充到对应 `references/*.md`；
    - 可量化校核的约束 → 写入 [scripts/pcb_calc.py](./scripts/pcb_calc.py) 并补充 `self-test` 断言。
-4. **回归验证与同步**：运行 `validate_rules.py`、`test_route_tools.py`、`pcb_calc.py self-test` 与 Markdown 链接检查全绿通过后，视用户确认同步推送至 `PCB-skill` 仓库。
+4. **回归验证与同步**：运行 `validate_rules.py`、`test_sch_auditor.py`、`test_route_tools.py`、`pcb_calc.py self-test` 与 Markdown 链接检查全绿通过后，视用户确认同步推送至 `PCB-skill` 仓库。
 
 ---
 

@@ -308,3 +308,23 @@
   - 新增 3 条嵌入式混合信号硬规则（`EMB-USBC-001`、`EMB-MEMS-001`、`EMB-AUDIO-001`，规则总数达 **`36`** 条，Schema `3.7.0`）。
   - 新增 `domain-08-embedded-sensor-fusion-10cases.md`、`measurements/domain08_sources.csv`（20 份原件 SHA-256）、`domain08_schematics.csv`（7 套原理图审计）、`domain08_nets.csv`（694 条网）、`domain08_turns_and_surgery.csv`（25 处试改）与 2 张出版级高清图集（`figures/domain08_corner_surgery.png`、`figures/domain08_routing_atlas.png`）。
 - **迭代验证**：`validate_rules.py`（36 条）、`test_route_tools.py`（13/13）、`pcb_calc.py self-test` 与全目录 Markdown/图片链接 0 断链全绿通过，并已同步推送至双 GitHub 仓库。**8 大领域全量深度研习圆满毕业，可随时承接百满分工程级实板重绘与评审！**
+
+---
+
+### v4.0 — 2026-12-29 | 8 大领域系统回溯复审（阶段 A）— 原理图深度大师化升级与全 48 块实板（236 页）跨 EDA 机检闭环
+
+- **触发原因**：8 大领域通关后执行全局缺口审计，发现此前工作重 PCB 布局走线、轻原理图深度设计——36 条机检规则中仅 1 条属于 `schematic` 域、`schematic-standards.md` 停留在 `v1.1`（85 行）、且领域 1–6 本地沉淀的开源原理图未做统一自动化审计。
+- **核心交付与突破**：
+  1. **新建跨 EDA 原理图自动化审查器 [`scripts/sch_auditor.py`](../scripts/sch_auditor.py) + 9 项回归单测 [`scripts/test_sch_auditor.py`](../scripts/test_sch_auditor.py)**：
+     - 零第三方依赖支持 **KiCad 6–9 `.kicad_sch`、KiCad 5 `.sch`、嘉立创 EDA 专业版 `.esch2`/`.epru`/`.epro2`**（含实测 `SmartParking_6Slot_4L_Final.epro2` 5 页 103 器件 `100/100 A+` 验证）；
+     - 实板适配 EAGLE `#` 电源符号、KiCad `(on_board no)` SPICE 仿真件，支持 EasyEDA v3 二端无源器件同网穿体短路自动拦截（P0），并自动检测孤儿图页、多页全局标签汤、未编号 `?` 位号、封装/MPN/电容耐压标注率、`TXB010x`+I2C 振荡陷阱、无 PD IC USB-C 缺 `5.1k` `Rd`、及 `Pandore` 3 类高危引脚功能审核靶标（`YC124` 排阻 / 数字隔离器 / RJ45）。
+  2. **全 8 领域 48 块开源实板（236 张原理图）统一机检与目视拆解**：
+     - 补齐导出 `measurements/domain01_schematics.csv`–`domain06_schematics.csv` 与全库总表 [`measurements/all_domains_schematics_summary.csv`](./measurements/all_domains_schematics_summary.csv)；
+     - 实测抓出真实现行：`AnyShake_ICM42688P` 将推挽 `TXB0104PW` 接在双模 `SCL_SCLK/SDA_DIN` 上、`JulianCoy`/`LogicBone` 遗留 119–123 个未编号位号与孤儿页、`Fred_ESP32S3` 封装绑定仅 17.2%、超 60% 开源板电容耐压/介质标注率为 `0%`；目视 `Deurnode 230V` 抓出 `ESP32 GPIO36/39` 无内部上拉且缺外置上拉与 `A4988` 缺 `VMOT` 电容、`OpenEVSE v5` 单电阻承压 `340 Vpk` 与全页叠字；树立 `LibreSolar BMS-C1`、`Antmicro CM4 Baseboard`、`OpenCOVG DAQ v2`、`HackRF OperaCake` 四大 100 分工业原理图母本。
+  3. **原理图知识库全面重写与新建**：
+     - 将 [`references/schematic-standards.md`](./schematic-standards.md) 从 85 行重写升级为双 EDA（KiCad + 嘉立创 EDA）工业级架构、图内契约、降额属性与三重签核手册；
+     - 新建 10 大电路范式专册 [`references/schematic-patterns-cookbook.md`](./schematic-patterns-cookbook.md)（电源树/时序/防倒灌、MLCC DC-Bias 降额、In-Amp/SAR ADC/差分 CMRR/TIA、Buck、高速端接、I2C 上拉边界与 `TXB` vs `TXS`/`AXC` 矩阵、电机栅驱/预充、230VAC Fuse→MOV→GDT→X2→Y2、高危引脚映射防呆、DFT `0 Ω` 隔离跳线）。
+  4. **计算引擎与结构化规则库双升级**：
+     - [`scripts/pcb_calc.py`](../scripts/pcb_calc.py) 新增 **5 个原理图电路核算子命令**（`i2c-pullup`、`buck-inductor`、`xcap-bleeder`、`diff-cmrr`、`sar-rc`）并全部纳入 `self-test` 断言；
+     - [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 **Schema `4.0.0`**，新增 **10 条 `SCH-*` 机检硬规则**（`SCH-HIER-001`、`SCH-BOM-001`、`SCH-PINFUNC-001`、`SCH-DERATE-001`、`SCH-SEQ-001`、`SCH-LEVEL-001`、`SCH-I2C-001`、`SCH-RESET-001`、`SCH-PROT-001`、`SCH-DFT-001`），规则总数跃升至 **`46`** 条且全部绑定可运行校验入口。
+- **迭代验证**：`validate_rules.py`（46 条）、`test_sch_auditor.py`（9/9）、`test_route_tools.py`（13/13）、`pcb_calc.py self-test`（全 10 类核算）与全目录 Markdown/图片/CSV 链接 0 断链全绿通过。下一阶段：**阶段 B（`v4.1` — 各领域定向补齐：PDN 目标阻抗 + 2 开源 SMPS 板、电机/市电补全、真正软硬结合叠层、LiPo Power-Path + 开源飞控实板）与阶段 C（`v4.2` — 量产 DFA / MLCC 防弯曲裂纹与拼板应力签核）**。
