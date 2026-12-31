@@ -474,6 +474,72 @@ $EndComp
             # Also verify LFCSP-16(4X4) does NOT trigger multi-element resistor array false positive!
             self.assertFalse(any("multi-element resistor array" in f["message"] for f in rep_ok["findings"]))
 
+    def test_kicad6_catches_tps54302_en_absmax_and_inamp_openloop_ref(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = os.path.join(td, "kicad_phys.kicad_sch")
+            with open(root, "w", encoding="utf-8") as f:
+                f.write("""(kicad_sch (version 20231120)
+  (lib_symbols
+    (symbol "Reg:TPS54302"
+      (symbol "TPS54302_1_1"
+        (pin input line (at 10 0 180) (length 2.54) (name "EN") (number "5"))
+      )
+    )
+    (symbol "Device:R"
+      (symbol "R_1_1"
+        (pin passive line (at -5 0 0) (length 2.54) (name "~") (number "1"))
+        (pin passive line (at 5 0 180) (length 2.54) (name "~") (number "2"))
+      )
+    )
+    (symbol "power:+12V"
+      (symbol "+12V_1_1"
+        (pin power_in line (at 0 0 90) (length 0) (name "+12V") (number "1"))
+      )
+    )
+    (symbol "Amp:AD8231"
+      (symbol "AD8231_1_1"
+        (pin input line (at 0 -5 90) (length 2.54) (name "REF") (number "9"))
+      )
+    )
+    (symbol "Amp:OPA365"
+      (symbol "OPA365_1_1"
+        (pin output line (at 5 0 180) (length 2.54) (name "OUT") (number "1"))
+        (pin input line (at -5 5 0) (length 2.54) (name "IN-") (number "4"))
+      )
+    )
+  )
+  (symbol (lib_id "Reg:TPS54302") (at 50 50 0) (unit 1)
+    (property "Reference" "U1") (property "Value" "TPS54302") (property "Footprint" "SOT-23-6") (property "MPN" "TPS54302DDCR")
+  )
+  (symbol (lib_id "Device:R") (at 75 50 0) (unit 1)
+    (property "Reference" "R3") (property "Value" "100k") (property "Footprint" "R_0603") (property "MPN" "RC0603")
+  )
+  (symbol (lib_id "power:+12V") (at 90 50 0) (unit 1)
+    (property "Reference" "#PWR01") (property "Value" "+12V")
+  )
+  (wire (pts (xy 60 50) (xy 70 50)))
+  (wire (pts (xy 80 50) (xy 90 50)))
+
+  (symbol (lib_id "Amp:OPA365") (at 50 100 0) (unit 1)
+    (property "Reference" "U14") (property "Value" "OPA365") (property "Footprint" "SOT-23-5") (property "MPN" "OPA365AIDBVR")
+  )
+  (symbol (lib_id "Device:R") (at 70 100 0) (unit 1)
+    (property "Reference" "R34") (property "Value" "100R") (property "Footprint" "R_0603") (property "MPN" "RC0603")
+  )
+  (symbol (lib_id "Amp:AD8231") (at 90 95 0) (unit 1)
+    (property "Reference" "U3") (property "Value" "AD8231") (property "Footprint" "LFCSP-16") (property "MPN" "AD8231ACPZ")
+  )
+  (wire (pts (xy 55 100) (xy 65 100)))
+  (wire (pts (xy 45 95) (xy 55 95)))
+  (wire (pts (xy 55 95) (xy 55 100)))
+  (wire (pts (xy 75 100) (xy 90 100)))
+  (label "VREF_1V65" (at 82 100 0))
+)""")
+            rep = sa.audit_schematic(root)
+            p0_rules = {f["rule_id"] for f in rep["findings"] if f["severity"] == "P0"}
+            self.assertIn("SCH-ABSMAX-001", p0_rules)
+            self.assertIn("SCH-ANA-001", p0_rules)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

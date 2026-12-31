@@ -21,7 +21,7 @@ import re
 import sys
 import zipfile
 
-RULES_VERSION = "4.4.0"
+RULES_VERSION = "4.5.0"
 MIL_TO_MM = 0.0254
 
 
@@ -1055,6 +1055,23 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
 
     tot_len = sum(by_layer_len.values()) or 1.0
     tot_ex = exit_orth + exit_45 + exit_other
+    frag_pct = round(100.0 * len(fragments) / max(1, len(segs)), 2)
+    short_jogs_pct = round(100.0 * len(short_jogs) / max(1, len(segs)), 2)
+    real_board = len(segs) >= 30
+
+    gate_failures = []
+    if len(right_free) > 0:
+        gate_failures.append(f"free_space_right_angles={len(right_free)} (>0)")
+    if len(acute_free) > 0:
+        gate_failures.append(f"free_space_acute_foldbacks={len(acute_free)} (>0)")
+    if len(unprotected_nc_th) > 0:
+        gate_failures.append(f"unprotected_nc_th_pads={len(unprotected_nc_th)} (>0)")
+    if len(pads) > 0 and len(dangling_stubs) > 0:
+        gate_failures.append(f"dangling_stubs={len(dangling_stubs)} (>0)")
+    if real_board and frag_pct > 30.0:
+        gate_failures.append(f"fragments_lt_0_5mm_pct={frag_pct}% (>30.0%)")
+    if real_board and short_jogs_pct > 10.0:
+        gate_failures.append(f"short_jogs_pct={short_jogs_pct}% (>10.0%)")
 
     summary = {
         "rules_version": RULES_VERSION,
@@ -1077,8 +1094,9 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
         "bends_45": bends_45,
         "off_axis_segments": len(off_axis),
         "short_jogs": len(short_jogs),
+        "short_jogs_pct": short_jogs_pct,
         "fragments_lt_0_5mm": len(fragments),
-        "fragments_lt_0_5mm_pct": round(100.0 * len(fragments) / max(1, len(segs)), 2),
+        "fragments_lt_0_5mm_pct": frag_pct,
         "branches": len(branches),
         "dangling_stubs": len(dangling_stubs),
         "detour_or_many_vias_nets": len(detour_findings),
@@ -1096,7 +1114,8 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "le_1_5mm_pct": round(100.0 * ret_le15 / len(sig_vias), 1) if (gnd_vias and sig_vias) else None,
             "median_mm": ret_med,
         },
-        "gate_passed": (len(right_free) == 0 and len(acute_free) == 0 and len(unprotected_nc_th) == 0),
+        "gate_failures": gate_failures,
+        "gate_passed": (len(gate_failures) == 0),
     }
 
     return {

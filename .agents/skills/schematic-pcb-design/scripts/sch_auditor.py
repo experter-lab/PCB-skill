@@ -22,7 +22,7 @@ import re
 import sys
 import zipfile
 
-AUDITOR_VERSION = "4.4.0"
+AUDITOR_VERSION = "4.5.0"
 
 LOW_EN_ABSMAX_ICS = (
     "TPS54302", "TPS54202", "TPS54331", "TPS54231", "TPS54560", "TPS54360",
@@ -142,6 +142,444 @@ def _is_mechanical_or_virtual(ref: str, lib_id: str, val: str) -> bool:
     return any(k in u for k in ("MOUNTINGHOLE", "FIDUCIAL", "TESTPOINT", "NET_TIE", "NETTIE", "GRAPHIC", "LOGO", "MECHANICAL"))
 
 
+def _run_circuit_physics_guards(global_comp_details: dict, global_net_to_pins: dict) -> list:
+    """
+    Unified cross-EDA (EasyEDA Pro + KiCad 6-9) circuit-physics guard engine (v4.5.0):
+      - SCH-ABSMAX-001: Low-AbsMax Buck EN (<=7V) single pull-up to >=9V rail
+      - SCH-XTAL-001  : Crystal rated CL vs load cap C1/C2 mismatch (>15% P0)
+      - SCH-POLARITY-001: Reverse-biased LED & inverted SMD Pin 1=A / Pin 2=K library swap
+      - SCH-PINFUNC-001: 4-pin tactile switch internally-shorted pin split-net
+      - SCH-SW-001    : 3-pin SPDT power switch OFF throw shorted to GND
+      - SCH-ANA-001   : In-Amp REF open-loop series R > 1 Ohm vs valid TI In-the-Loop Dual Feedback & X7R input caps
+    """
+    findings = []
+    checked_inamp_ref_nets = set()
+
+    for ref, info in global_comp_details.items():
+        sname = info.get("sheet", "")
+        ref_u = ref.upper()
+        txt_u = f"{info['val']} {info['mpn']} {info['sym_title']}".upper()
+        pdetails = info["pins"]
+
+        # 1. SCH-POLARITY-001: Semantic LED polarity & inverted SMD LED Pin 1=A / Pin 2=K
+        if re.match(r'^LED\d+', ref_u) and len(pdetails) == 2:
+            by_name = {pd["name"].upper(): pd for pd in pdetails if pd["name"]}
+            by_num = {pd["num"]: pd for pd in pdetails if pd["num"]}
+            pa_pin = by_name.get("A") or by_name.get("ANODE") or by_name.get("+")
+            pk_pin = by_name.get("K") or by_name.get("C") or by_name.get("CATHODE") or by_name.get("-")
+            if pa_pin and pk_pin:
+                if pa_pin["net"] and not pa_pin["net"].startswith("$") and GND_NET_RE.match(pa_pin["net"]):
+                    findings.append({
+                        "severity": "P0", "rule_id": "SCH-POLARITY-001",
+                        "message": f"{sname}:{ref} ({info['val']}) LED Anode (Pin {pa_pin['num']}) connected directly to GND ({pa_pin['net']}) — reverse-biased LED!",
+                    })
+                if pk_pin["net"] and not pk_pin["net"].startswith("$") and POS_PWR_NET_RE.search(pk_pin["net"]):
+                    findings.append({
+                        "severity": "P0", "rule_id": "SCH-POLARITY-001",
+                        "message": f"{sname}:{ref} ({info['val']}) LED Cathode (Pin {pk_pin['num']}) connected directly to positive supply ({pk_pin['net']}) — reverse-biased LED!",
+                    })
+            p1_nm = (by_num.get("1") or {}).get("name", "").upper()
+            p2_nm = (by_num.get("2") or {}).get("name", "").upper()
+            if p1_nm in ("A", "ANODE", "+") and p2_nm in ("K", "C", "CATHODE", "-"):
+                lcsc_id = info.get("attrs", {}).get("Supplier Part", "")
+                findings.append({
+                    "severity": "P1", "rule_id": "SCH-POLARITY-001",
+                    "message": (
+                        f"{sname}:{ref} ({info['val']}, {lcsc_id or info['mpn']}) SMD LED symbol defines Pin 1=A / Pin 2=K "
+                        f"(opposite standard JEDEC/datasheet Pin 1=K / Pin 2=A) — verify PCB footprint cathode silkscreen & JLCPCB CPL rotation!"
+                    ),
+                })
+
+        # 2. SCH-PINFUNC-001: 4-pin tactile switch split-net check
+        if re.match(r'^SW\d+', ref_u) and len(pdetails) == 4:
+            by_num = {pd["num"]: pd["net"] for pd in pdetails if pd["num"]}
+            n1, n2, n3, n4 = by_num.get("1", ""), by_num.get("2", ""), by_num.get("3", ""), by_num.get("4", "")
+            if (n1 and n2 and n1 != n2) or (n3 and n4 and n3 != n4):
+                findings.append({
+                    "severity": "P0", "rule_id": "SCH-PINFUNC-001",
+                    "message": f"{sname}:{ref} ({info['val']}) 4-pin switch internally-shorted pair has conflicting nets (1={n1}, 2={n2}, 3={n3}, 4={n4})!",
+                })
+
+        # 3. SCH-ABSMAX-001: Buck IC low-AbsMax EN pin pulled up to >=9V rail via single resistor (no lower divider!)
+        if any(ic in txt_u for ic in LOW_EN_ABSMAX_ICS):
+            for pd in pdetails:
+                if pd["name"].upper() in ("EN", "ENABLE", "EN/UVLO") and pd["net"]:
+                    en_net = pd["net"]
+                    if HIGH_VOLT_NET_RE.search(en_net):
+                        findings.append({
+                            "severity": "P0", "rule_id": "SCH-ABSMAX-001",
+                            "message": f"{sname}:{ref} ({info['val']}) EN pin directly tied to high-voltage rail '{en_net}' (exceeds 7V EN AbsMax! Leave EN floating or use 2-resistor UVLO divider).",
+                        })
+                    else:
+                        peers = [x for x in global_net_to_pins.get(en_net, []) if x[0] != ref]
+                        res_peers = [x for x in peers if re.match(r'^R\d+', x[0].upper())]
+                        if len(res_peers) == 1:
+                            r_ref = res_peers[0][0]
+                            r_info = global_comp_details.get(r_ref)
+                            if r_info:
+                                other_nets = [rp["net"] for rp in r_info["pins"] if rp["net"] and rp["net"] != en_net]
+                                if any(HIGH_VOLT_NET_RE.search(on) for on in other_nets):
+                                    findings.append({
+                                        "severity": "P0", "rule_id": "SCH-ABSMAX-001",
+                                        "message": (
+                                            f"{sname}:{ref} ({info['val']}) EN pin pulled to high-voltage rail {other_nets} via single resistor "
+                                            f"{r_ref} ({r_info['val']}) with NO lower divider to GND — violates EN <=7V AbsMax! "
+                                            f"(Run `pcb_calc.py pin-absmax`; float EN if internally pulled up or add lower divider resistor.)"
+                                        ),
+                                    })
+
+        # 4. SCH-XTAL-001: Crystal CL annotation & load-cap consistency check (ST AN2867)
+        if re.match(r'^(?:Y|X|XTAL)\d+', ref_u) and ("MHZ" in txt_u or "KHZ" in txt_u or "XTAL" in txt_u or "CRYSTAL" in txt_u):
+            all_xtal_txt = " ".join([info["val"], info["mpn"]] + [str(v) for v in info.get("attrs", {}).values()])
+            m_cl = CL_ANNOT_RE.search(all_xtal_txt)
+            load_caps = []
+            for pd in pdetails:
+                if pd["net"] and not GND_NET_RE.match(pd["net"]):
+                    for pref, pval, _, _ in global_net_to_pins.get(pd["net"], []):
+                        if re.match(r'^C\d+', pref.upper()):
+                            m_pf = PF_VAL_RE.search(pval)
+                            if m_pf:
+                                load_caps.append((pref, float(m_pf.group(1))))
+            if not m_cl:
+                if load_caps:
+                    cap_desc = ", ".join(f"{r}={v:g}pF" for r, v in load_caps)
+                    findings.append({
+                        "severity": "P1", "rule_id": "SCH-XTAL-001",
+                        "message": (
+                            f"{sname}:{ref} ({info['val']}, MPN={info['mpn'] or 'N/A'}) omits rated load capacitance CL on schematic "
+                            f"(connected load caps: {cap_desc}) — verify MPN datasheet CL via `pcb_calc.py crystal-cl` to prevent habit mismatch!"
+                        ),
+                    })
+            elif len(load_caps) >= 2:
+                cl_rated = float(m_cl.group(1))
+                c1_v, c2_v = load_caps[0][1], load_caps[1][1]
+                cl_eff = (c1_v * c2_v) / (c1_v + c2_v) + 4.5
+                err_pct = 100.0 * (cl_eff - cl_rated) / max(cl_rated, 1e-6)
+                if abs(err_pct) > 15.0:
+                    findings.append({
+                        "severity": "P0", "rule_id": "SCH-XTAL-001",
+                        "message": (
+                            f"{sname}:{ref} rated CL={cl_rated:g}pF but load caps {load_caps[0][0]}/{load_caps[1][0]} ({c1_v:g}/{c2_v:g}pF) "
+                            f"yield CL_eff={cl_eff:.1f}pF ({err_pct:+.1f}% > 15% limit; recommended ~{2*(cl_rated-4.5):.0f}pF C0G)!"
+                        ),
+                    })
+
+        # 5. SCH-SW-001: 3-pin SPDT power switch shorting supply/DC input directly to GND in OFF position
+        if re.match(r'^SW\d+', ref_u) and len(pdetails) == 3:
+            by_num = {pd["num"]: pd["net"] for pd in pdetails if pd["num"]}
+            n1, n2, n3 = by_num.get("1", ""), by_num.get("2", ""), by_num.get("3", "")
+            gnd_pins = [pn for pn, nt in (("1", n1), ("2", n2), ("3", n3)) if nt and GND_NET_RE.match(nt)]
+            if gnd_pins:
+                def _is_power_feed_net(nt: str) -> bool:
+                    if not nt or GND_NET_RE.match(nt):
+                        return False
+                    if POS_PWR_NET_RE.search(nt) or re.search(r'(?:VIN|VCC|VBUS|BATT|DC_?IN|PWR)', nt, re.I):
+                        return True
+                    for pref, pval, pnum, pname in global_net_to_pins.get(nt, []):
+                        if pref == ref:
+                            continue
+                        pu = pref.upper()
+                        if re.match(r'^(?:DC|PWR|BAT)\d*', pu):
+                            return True
+                        if re.match(r'^D\d+', pu) and not pu.startswith("DNP"):
+                            return True
+                        if re.match(r'^U\d+', pu) and pname.upper() in ("IN", "VIN", "VI", "VCC", "VDD"):
+                            return True
+                    return False
+
+                pwr_pins = [pn for pn, nt in (("1", n1), ("2", n2), ("3", n3)) if pn not in gnd_pins and _is_power_feed_net(nt)]
+                if "2" in pwr_pins and ("1" in gnd_pins or "3" in gnd_pins):
+                    findings.append({
+                        "severity": "P0", "rule_id": "SCH-SW-001",
+                        "message": (
+                            f"{sname}:{ref} ({info['val']}) 3-pin SPDT power switch connects Common Pin 2 ({n2}) to power feed "
+                            f"while throw Pin {gnd_pins[0]} is tied to GND — flipping switch OFF dead-shorts supply to GND! "
+                            f"(Leave unused throw NC and add inner-plane NO_POURS keepout.)"
+                        ),
+                    })
+                elif "2" in gnd_pins and len(pwr_pins) >= 1:
+                    findings.append({
+                        "severity": "P0", "rule_id": "SCH-SW-001",
+                        "message": (
+                            f"{sname}:{ref} ({info['val']}) 3-pin SPDT switch ties Common Pin 2 to GND while Pin {pwr_pins[0]} connects directly to power rail!"
+                        ),
+                    })
+
+        # 6. SCH-ANA-001: Instrumentation Amplifier REF pin (< 1 Ohm) & input cap dielectric (C0G/NP0)
+        if any(ic in txt_u for ic in INAMP_ICS):
+            for pd in pdetails:
+                pnm_u = pd["name"].upper().strip()
+                net_nm = pd["net"]
+                if not net_nm:
+                    continue
+                if pnm_u in ("REF", "VREF") and not GND_NET_RE.match(net_nm) and net_nm not in checked_inamp_ref_nets:
+                    checked_inamp_ref_nets.add(net_nm)
+                    peers = [
+                        x for x in global_net_to_pins.get(net_nm, [])
+                        if not any(ic in f"{global_comp_details.get(x[0], {}).get('val', '')} {global_comp_details.get(x[0], {}).get('mpn', '')}".upper() for ic in INAMP_ICS)
+                    ]
+                    direct_driver = False
+                    for pref, pval, pnum, pname in peers:
+                        if re.match(r'^U\d+', pref.upper()):
+                            p_u = pname.upper()
+                            if any(tok in p_u for tok in ("OUT", "VOUT", "VO")) or p_u in ("1", "6"):
+                                direct_driver = True
+                    if not direct_driver:
+                        res_peers = [x for x in peers if re.match(r'^R\d+', x[0].upper())]
+                        for r_ref, r_val, _, _ in res_peers:
+                            r_info = global_comp_details.get(r_ref)
+                            if not r_info:
+                                continue
+                            r_ohms = _parse_ohms(r_val)
+                            if r_ohms is None:
+                                r_ohms = _parse_ohms(r_info.get("attrs", {}).get("Value", "") or r_info.get("attrs", {}).get("Resistance", ""))
+                            if r_ohms is None or r_ohms <= 1.0:
+                                continue
+                            other_nets = [rp["net"] for rp in r_info["pins"] if rp["net"] and rp["net"] != net_nm]
+                            for onet in other_nets:
+                                for uref, uval, upnum, upname in global_net_to_pins.get(onet, []):
+                                    if not re.match(r'^U\d+', uref.upper()):
+                                        continue
+                                    uinfo = global_comp_details.get(uref, {})
+                                    u_txt = f"{uinfo.get('val', '')} {uinfo.get('mpn', '')} {uinfo.get('sym_title', '')}".upper()
+                                    if not any(h in u_txt for h in OPAMP_HINTS):
+                                        continue
+                                    up_u = (upname or "").upper().strip()
+                                    is_opamp_out = any(tok in up_u for tok in ("OUT", "VOUT", "VO")) or (not up_u and upnum in ("1", "6"))
+                                    if not is_opamp_out:
+                                        continue
+                                    inv_nets = [
+                                        up["net"] for up in uinfo.get("pins", [])
+                                        if up["net"] and (
+                                            any(k in up["name"].upper() for k in ("IN-", "-IN", "INV", "V-IN", "FB"))
+                                            or up["name"].strip() == "-"
+                                        )
+                                    ]
+                                    in_loop = False
+                                    for inet in inv_nets:
+                                        if inet == net_nm:
+                                            in_loop = True
+                                            break
+                                        for fref, _, _, _ in global_net_to_pins.get(inet, []):
+                                            if re.match(r'^R\d+', fref.upper()) and fref != r_ref:
+                                                finfo = global_comp_details.get(fref, {})
+                                                if any(fp["net"] == net_nm for fp in finfo.get("pins", [])):
+                                                    in_loop = True
+                                                    break
+                                        if in_loop:
+                                            break
+                                    if not in_loop:
+                                        findings.append({
+                                            "severity": "P0", "rule_id": "SCH-ANA-001",
+                                            "message": (
+                                                f"{sname}:{ref} ({info['val']}) REF net '{net_nm}' is driven OPEN-LOOP through series resistor "
+                                                f"{r_ref} ({r_val or f'{r_ohms:g}R'} = {r_ohms:g} Ohm >> 1 Ohm limit) from {uref} ({uinfo.get('val', '') or uinfo.get('sym_title', '')}) — "
+                                                f"collapses In-Amp CMRR! Use TI In-the-Loop Dual Feedback (Kelvin feedback resistor from '{net_nm}' back to {uref}.IN-) "
+                                                f"and verify with `pcb_calc.py ref-cmrr`."
+                                            ),
+                                        })
+                        if len(res_peers) >= 2 and all((_parse_ohms(rv) or 0) >= 100.0 for _, rv, _, _ in res_peers):
+                            has_opamp_upstream = False
+                            for r_ref, _, _, _ in res_peers:
+                                r_info = global_comp_details.get(r_ref, {})
+                                for rp in r_info.get("pins", []):
+                                    if rp["net"] and rp["net"] != net_nm:
+                                        for uref, _, _, _ in global_net_to_pins.get(rp["net"], []):
+                                            if re.match(r'^U\d+', uref.upper()):
+                                                uinfo = global_comp_details.get(uref, {})
+                                                u_txt = f"{uinfo.get('val', '')} {uinfo.get('mpn', '')}".upper()
+                                                if any(h in u_txt for h in OPAMP_HINTS):
+                                                    has_opamp_upstream = True
+                            if not has_opamp_upstream:
+                                findings.append({
+                                    "severity": "P0", "rule_id": "SCH-ANA-001",
+                                    "message": (
+                                        f"{sname}:{ref} ({info['val']}) REF net '{net_nm}' driven directly by passive resistive divider "
+                                        f"{[x[0] for x in res_peers]} with no low-Z (<1 Ohm) buffer op-amp — severely degrades CMRR!"
+                                    ),
+                                })
+
+                if pnm_u in ("+IN", "-IN", "IN+", "IN-", "+INA", "-INA", "VIN+", "VIN-"):
+                    for cref, cval, _, _ in global_net_to_pins.get(net_nm, []):
+                        if re.match(r'^C\d+', cref.upper()):
+                            cinfo = global_comp_details.get(cref, {})
+                            c_txt = " ".join([cval] + list(cinfo.get("attrs", {}).values())).upper()
+                            m_uf = re.search(r'(\d+(?:\.\d+)?)\s*(?:U|µ)F\b', c_txt)
+                            m_v = re.search(r'(\d+(?:\.\d+)?)\s*V\b', c_txt)
+                            is_derated_bulk_ac = bool(m_uf and float(m_uf.group(1)) >= 1.0 and m_v and float(m_v.group(1)) >= 50.0)
+                            if FERRO_DIEL_RE.search(c_txt) and not C0G_DIEL_RE.search(c_txt) and not is_derated_bulk_ac:
+                                findings.append({
+                                    "severity": "P1", "rule_id": "SCH-ANA-001",
+                                    "message": (
+                                        f"{sname}:{cref} ({cval}) on precision In-Amp {ref}.{pd['name']} uses ferroelectric dielectric (X7R/X5R/Y5V) "
+                                        f"instead of C0G/NP0 — degrades CMRR and adds microphonics/DC-bias distortion!"
+                                    ),
+                                })
+    return findings
+
+
+def _extract_kicad_modern_sheet_graph(txt: str, sh_name: str, global_comp_details: dict, global_net_to_pins: dict, two_pin_shorts: list) -> None:
+    """Extract pin-to-net topology from a KiCad 6-9 .kicad_sch sheet (wires + labels + power symbols + lib_symbols pins)."""
+    lib_pins = {}  # lib_id -> list of {num, name, x, y}
+    idx_ls = txt.find("(lib_symbols")
+    if idx_ls != -1:
+        ls_blk, _ = _extract_sexpr_block(txt, idx_ls)
+        # Walk top-level (symbol "LIB:NAME" ...) inside lib_symbols
+        pos = len("(lib_symbols")
+        while True:
+            m = re.search(r'\(symbol\s+"([^"]+)"', ls_blk[pos:])
+            if not m:
+                break
+            sym_start = pos + m.start()
+            sym_blk, sym_end = _extract_sexpr_block(ls_blk, sym_start)
+            sym_id = m.group(1)
+            pins = []
+            for pm in re.finditer(r'\(pin\s+\S+\s+\S+\s+', sym_blk):
+                pblk, _ = _extract_sexpr_block(sym_blk, pm.start())
+                mat = re.search(r'\(at\s+([-\d.]+)\s+([-\d.]+)', pblk)
+                mnm = re.search(r'\(name\s+"([^"]*)"', pblk)
+                mnb = re.search(r'\(number\s+"([^"]*)"', pblk)
+                if mat:
+                    pins.append({
+                        "x": float(mat.group(1)),
+                        "y": float(mat.group(2)),
+                        "name": (mnm.group(1) if mnm else "").strip(),
+                        "num": (mnb.group(1) if mnb else "").strip(),
+                    })
+            if pins:
+                lib_pins[sym_id] = pins
+            pos = sym_end
+
+    if not lib_pins:
+        return
+
+    no_lib = _strip_lib_symbols(txt)
+    wires = []
+    for wm in re.finditer(r'\(wire\s+', no_lib):
+        wblk, _ = _extract_sexpr_block(no_lib, wm.start())
+        xys = [(float(a), float(b)) for a, b in re.findall(r'\(xy\s+([-\d.]+)\s+([-\d.]+)\)', wblk)]
+        for k in range(len(xys) - 1):
+            x1, y1 = xys[k]
+            x2, y2 = xys[k + 1]
+            if math.hypot(x2 - x1, y2 - y1) > 1e-4:
+                wires.append((f"kw{len(wires)}", x1, y1, x2, y2))
+
+    # Build wire + point union-find
+    parent_uf = {}
+
+    def uf_find(x):
+        parent_uf.setdefault(x, x)
+        while parent_uf[x] != x:
+            parent_uf[x] = parent_uf[parent_uf[x]]
+            x = parent_uf[x]
+        return x
+
+    def uf_union(a, b):
+        ra, rb = uf_find(a), uf_find(b)
+        if ra != rb:
+            parent_uf[ra] = rb
+
+    for idx_a, (wa, x1, y1, x2, y2) in enumerate(wires):
+        uf_find(("W", wa))
+        for idx_b in range(idx_a + 1, len(wires)):
+            wb, u1, v1, u2, v2 = wires[idx_b]
+            if (
+                _pt_on_seg(u1, v1, x1, y1, x2, y2, tol=0.12)
+                or _pt_on_seg(u2, v2, x1, y1, x2, y2, tol=0.12)
+                or _pt_on_seg(x1, y1, u1, v1, u2, v2, tol=0.12)
+                or _pt_on_seg(x2, y2, u1, v1, u2, v2, tol=0.12)
+            ):
+                uf_union(("W", wa), ("W", wb))
+
+    def _pt_key(x, y):
+        return ("P", round(x, 2), round(y, 2))
+
+    def _bind_point(x, y, node):
+        uf_union(node, _pt_key(x, y))
+        for wa, x1, y1, x2, y2 in wires:
+            if _pt_on_seg(x, y, x1, y1, x2, y2, tol=0.12):
+                uf_union(node, ("W", wa))
+
+    # Bind local, global, hierarchical labels
+    for lm in re.finditer(r'\((?:label|global_label|hierarchical_label)\s+"([^"]+)"', no_lib):
+        lblk, _ = _extract_sexpr_block(no_lib, lm.start())
+        mat = re.search(r'\(at\s+([-\d.]+)\s+([-\d.]+)', lblk)
+        if mat:
+            _bind_point(float(mat.group(1)), float(mat.group(2)), ("N", lm.group(1).strip()))
+
+    def _kicad_pin_to_sheet(px, py, cx, cy, rot_deg, mirror):
+        if mirror == "x":
+            py = -py
+        elif mirror == "y":
+            px = -px
+        rad = math.radians(rot_deg)
+        ca, sa = math.cos(rad), math.sin(rad)
+        rx = px * ca - py * sa
+        ry = px * sa + py * ca
+        # KiCad symbol space is Y-up; schematic sheet space is Y-down
+        return (cx + rx, cy - ry)
+
+    sym_instances = []
+    for sm in re.finditer(r'\(symbol\s+\(lib_id\s+"([^"]+)"\)', no_lib):
+        sblk, _ = _extract_sexpr_block(no_lib, sm.start())
+        lib_id = sm.group(1)
+        mat = re.search(r'\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)', sblk)
+        if not mat:
+            continue
+        cx, cy, rot = float(mat.group(1)), float(mat.group(2)), float(mat.group(3) or 0.0)
+        mmir = re.search(r'\(mirror\s+([xy])\)', sblk)
+        mirror = mmir.group(1) if mmir else ""
+        props = dict(re.findall(r'\(property\s+"([^"]+)"\s+"([^"]*)"', sblk))
+        ref = props.get("Reference", "").strip()
+        val = props.get("Value", "").strip()
+        fp = props.get("Footprint", "").strip()
+        pins = lib_pins.get(lib_id, [])
+
+        if ref.startswith("#") or lib_id.lower().startswith("power:"):
+            if val and "PWR_FLAG" not in val.upper():
+                for p in pins:
+                    wx, wy = _kicad_pin_to_sheet(p["x"], p["y"], cx, cy, rot, mirror)
+                    _bind_point(wx, wy, ("N", val))
+            continue
+        if "(on_board no)" in sblk or "(in_bom no)" in sblk:
+            continue
+        if not ref or not pins:
+            continue
+        mapped_pts = []
+        for p in pins:
+            wx, wy = _kicad_pin_to_sheet(p["x"], p["y"], cx, cy, rot, mirror)
+            pk = _pt_key(wx, wy)
+            _bind_point(wx, wy, pk)
+            mapped_pts.append((p, pk))
+        sym_instances.append((ref, val, fp, lib_id, props, mapped_pts))
+
+    # Map every UF root to canonical net label
+    root_names = collections.defaultdict(set)
+    for node in list(parent_uf.keys()):
+        if isinstance(node, tuple) and node[0] == "N":
+            root_names[uf_find(node)].add(node[1])
+
+    for ref, val, fp, lib_id, props, mapped_pts in sym_instances:
+        pdetails = []
+        roots_list = []
+        for p, pk in mapped_pts:
+            rt = uf_find(pk)
+            nms = sorted(root_names.get(rt, ()))
+            net_nm = nms[0] if nms else f"$KLOCAL_{sh_name}_{rt}"
+            pdetails.append({"num": p["num"], "name": p["name"], "net": net_nm})
+            roots_list.append(rt)
+            global_net_to_pins[net_nm].append((ref, val, p["num"], p["name"]))
+
+        mpn = next((v.strip() for k, v in props.items() if any(mk in k.upper() for mk in MPN_KEYS) and v.strip()), "")
+        global_comp_details[ref] = {
+            "val": val, "fp": fp, "mpn": mpn, "sym_title": lib_id, "attrs": props, "pins": pdetails, "sheet": sh_name,
+        }
+        ref_u = ref.upper()
+        is_passive_ref = bool(re.match(r'^(?:R|C|L|D|FB)\d+', ref_u))
+        if is_passive_ref and len(roots_list) == 2 and roots_list[0] == roots_list[1] and wires:
+            two_pin_shorts.append(f"{sh_name}:{ref}({val})")
+
+
 def _audit_kicad_project(root_path: str) -> dict:
     folder = os.path.dirname(os.path.abspath(root_path))
     ext = os.path.splitext(root_path)[1].lower()
@@ -197,11 +635,15 @@ def _audit_kicad_project(root_path: str) -> dict:
     # Track ref + unit per sheet instance to catch true duplicate designators (not multi-unit ICs)
     ref_unit_seen = collections.defaultdict(list)
     unannotated_refs = []
+    kicad_global_comps = {}
+    kicad_global_nets = collections.defaultdict(list)
+    kicad_two_pin_shorts = []
 
     for sh in referenced_sheets:
         with open(os.path.join(folder, sh), encoding="utf-8", errors="ignore") as f:
             txt = f.read()
         if is_modern:
+            _extract_kicad_modern_sheet_graph(txt, sh, kicad_global_comps, kicad_global_nets, kicad_two_pin_shorts)
             no_lib = _strip_lib_symbols(txt)
             no_connects += len(re.findall(r'\(no_connect\s+\(at\s+', no_lib))
             hier_labels.extend(re.findall(r'\(hierarchical_label\s+"([^"]+)"', no_lib))
@@ -328,6 +770,8 @@ def _audit_kicad_project(root_path: str) -> dict:
         if len(shs) > 1
     ]
 
+    kicad_circuit_findings = _run_circuit_physics_guards(kicad_global_comps, kicad_global_nets) if is_modern else []
+
     return _finalize_audit(
         source_path=os.path.abspath(root_path),
         fmt="kicad_sch (v6-9)" if is_modern else "legacy .sch (v5)",
@@ -345,7 +789,8 @@ def _audit_kicad_project(root_path: str) -> dict:
         text_notes=text_notes,
         unannotated_refs=unannotated_refs,
         duplicate_refs=duplicate_refs,
-        two_pin_shorts=[],
+        two_pin_shorts=kicad_two_pin_shorts,
+        extra_findings=kicad_circuit_findings,
     )
 
 

@@ -993,6 +993,87 @@ def calc_pin_absmax(
     }
 
 
+LDO_PKG_RTHETA_JA = {
+    "SOT-23-5": 180.0,
+    "SOT-23-3": 200.0,
+    "SOT-89": 110.0,
+    "SOT-223": 75.0,
+    "SOIC-8": 115.0,
+    "TO-252": 55.0,
+    "DPAK": 55.0,
+    "TO-263": 40.0,
+    "QFN-16": 50.0,
+}
+
+
+def calc_ldo_thermal(
+    vin: float,
+    vout: float,
+    iout_ma: float,
+    iq_ma: float = 5.0,
+    rtheta_ja: float | None = None,
+    package: str = "SOT-223",
+    ta_c: float = 40.0,
+    tj_max_c: float = 125.0,
+    v_dropout: float = 0.0,
+) -> dict[str, Any]:
+    """Calculate linear regulator (LDO/78xx) power dissipation, junction temp Tj, and max safe Vin."""
+    if vin <= 0 or vout <= 0 or iout_ma < 0 or iq_ma < 0 or tj_max_c <= ta_c:
+        raise ValueError("Invalid thermal parameters")
+    pkg_u = package.upper()
+    rja = rtheta_ja if (rtheta_ja is not None and rtheta_ja > 0) else LDO_PKG_RTHETA_JA.get(pkg_u, 75.0)
+    iout_a = iout_ma / 1000.0
+    iq_a = iq_ma / 1000.0
+    p_diss_w = max(0.0, (vin - vout) * iout_a + vin * iq_a)
+    delta_t = p_diss_w * rja
+    tj_c = ta_c + delta_t
+    tj_safe_target = tj_max_c - 25.0  # 25C derating margin (100C for 125C IC)
+    p_max_safe = max(0.0, (tj_safe_target - ta_c) / rja)
+    vin_max_safe = (p_max_safe + vout * iout_a) / max(iout_a + iq_a, 1e-6)
+
+    status = "PASS"
+    notes: list[str] = []
+    if v_dropout > 0 and vin < (vout + v_dropout):
+        status = "FAIL"
+        notes.append(f"P0 压差不足：Vin={vin:.2f}V < Vout+Vdo={vout + v_dropout:.2f}V，稳压器无法正常稳压！")
+    elif v_dropout > 0 and vin < (vout + v_dropout + 0.3):
+        status = "WARN"
+        notes.append(f"压差余量偏紧：Vin={vin:.2f}V 仅高于 Vout+Vdo={vout + v_dropout:.2f}V 不足 0.3V，纹波抑制比(PSRR)将大幅恶化。")
+
+    if tj_c > (tj_max_c - 15.0):
+        status = "FAIL"
+        notes.append(
+            f"P0 过热阻断：功耗 {p_diss_w:.3f} W 使结温达 {tj_c:.1f}°C（距 {tj_max_c:.0f}°C 极限不足 15°C）！"
+            f"请将输入降至 <= {vin_max_safe:.2f} V、换更低热阻封装/加散热铜皮，或改用同步 Buck 降压！"
+        )
+    elif tj_c > (tj_safe_target - 5.0):
+        if status == "PASS":
+            status = "WARN"
+        notes.append(
+            f"温升偏高：功耗 {p_diss_w:.3f} W，结温 {tj_c:.1f}°C（建议安全上限 <= {tj_safe_target:.0f}°C，推荐输入 <= {vin_max_safe:.2f} V）。"
+        )
+    else:
+        notes.append(
+            f"热裕量充足：功耗 {p_diss_w:.3f} W，结温 {tj_c:.1f}°C（温升 +{delta_t:.1f}°C，安全输入上限 {vin_max_safe:.2f} V）。"
+        )
+
+    return {
+        "package": pkg_u,
+        "rtheta_ja_C_per_W": round(rja, 1),
+        "vin_V": vin,
+        "vout_V": vout,
+        "iout_mA": iout_ma,
+        "iq_mA": iq_ma,
+        "power_dissipation_W": round(p_diss_w, 4),
+        "temp_rise_C": round(delta_t, 1),
+        "estimated_Tj_C": round(tj_c, 1),
+        "tj_max_C": tj_max_c,
+        "safe_vin_max_V": round(vin_max_safe, 2),
+        "status": status,
+        "notes": notes,
+    }
+
+
 def check_dfm(
     layers: int,
     tier: str,
@@ -1271,7 +1352,13 @@ def run_self_test() -> int:
     en_ok = calc_pin_absmax(vin_nom=12.0, vin_max=24.4, pin_absmax=7.0, r_top_kohm=100.0, r_bot_kohm=22.0, i_pullup_ua=1.6, v_en_on=1.22)
     assert en_ok["status"] == "PASS" and en_ok["v_pin_max_V"] < 5.0 and en_ok["v_pin_nom_V"] > 2.0, f"Unexpected en_ok: {en_ok}"
 
-    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, pdn-ztarget, snubber-rc, precharge-rc, battery-life, stencil-ratio, panel-util, crystal-cl, pin-absmax, and 2L/4L JLCPCB DFM checks all verified.")
+    # 14. v4.5 LDO / linear regulator thermal dissipation & junction temperature check
+    ldo_ok = calc_ldo_thermal(vin=9.0, vout=5.0, iout_ma=80.0, iq_ma=5.0, package="TO-252", ta_c=40.0, tj_max_c=125.0, v_dropout=2.0)
+    assert ldo_ok["status"] == "PASS" and 55.0 <= ldo_ok["estimated_Tj_C"] <= 65.0, f"Unexpected ldo_ok: {ldo_ok}"
+    ldo_hot = calc_ldo_thermal(vin=12.0, vout=5.0, iout_ma=250.0, iq_ma=5.0, package="SOT-223", ta_c=45.0, tj_max_c=125.0)
+    assert ldo_hot["status"] == "FAIL" and ldo_hot["estimated_Tj_C"] > 150.0, f"Expected hot LDO FAIL: {ldo_hot}"
+
+    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, pdn-ztarget, snubber-rc, precharge-rc, battery-life, stencil-ratio, panel-util, crystal-cl, pin-absmax, ldo-thermal, and 2L/4L JLCPCB DFM checks all verified.")
     return 0
 
 
@@ -1437,6 +1524,18 @@ def main(argv: list[str] | None = None) -> int:
     p_am.add_argument("--v-en-on", type=float, default=None, help="Optional enable rising threshold (V)")
     p_am.add_argument("--json", action="store_true")
 
+    p_ldo = sub.add_parser("ldo-thermal", help="Calculate LDO/78xx power dissipation, Tj, and max safe Vin")
+    p_ldo.add_argument("--vin", type=float, required=True, help="Input voltage (V)")
+    p_ldo.add_argument("--vout", type=float, required=True, help="Output voltage (V)")
+    p_ldo.add_argument("--iout-ma", type=float, required=True, help="Load current (mA)")
+    p_ldo.add_argument("--iq-ma", type=float, default=5.0, help="Quiescent ground pin current (mA)")
+    p_ldo.add_argument("--rtheta-ja", type=float, default=None, help="Override thermal resistance Rtheta_JA (C/W)")
+    p_ldo.add_argument("--package", default="SOT-223", help="Package preset (SOT-23-5/SOT-89/SOT-223/TO-252/SOIC-8/QFN-16)")
+    p_ldo.add_argument("--ta-c", type=float, default=40.0, help="Max ambient temperature (C)")
+    p_ldo.add_argument("--tj-max-c", type=float, default=125.0, help="IC max junction temperature (C)")
+    p_ldo.add_argument("--v-dropout", type=float, default=0.0, help="Min dropout voltage (V)")
+    p_ldo.add_argument("--json", action="store_true")
+
     p_dfm = sub.add_parser("dfm-check", help="Validate design rules against JLCPCB capabilities")
     p_dfm.add_argument("--layers", type=int, choices=[2, 4], required=True)
     p_dfm.add_argument("--tier", choices=["free", "standard"], default="free")
@@ -1538,6 +1637,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if res["status"] == "FAIL" else 0
     if args.command == "pin-absmax":
         res = calc_pin_absmax(args.vin_nom, args.vin_max, args.pin_absmax, args.r_top_kohm, args.r_bot_kohm, args.i_pullup_ua, args.v_en_on)
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
+    if args.command == "ldo-thermal":
+        res = calc_ldo_thermal(args.vin, args.vout, args.iout_ma, args.iq_ma, args.rtheta_ja, args.package, args.ta_c, args.tj_max_c, args.v_dropout)
         _print_result(res, args.json)
         return 1 if res["status"] == "FAIL" else 0
     if args.command == "dfm-check":

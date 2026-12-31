@@ -422,3 +422,20 @@
   3. **量产 DFA 引擎跨 EDA 升级（[`scripts/dfa_auditor.py`](../scripts/dfa_auditor.py) `v4.4.0` + [`scripts/test_dfa_auditor.py`](../scripts/test_dfa_auditor.py) `5/5` 单测全绿）**：
      - 原生支持 EasyEDA Pro `.epro2`/`.epru`（含 `POLY` 板框、standalone `PAD` `MH*`/`FID*`/`TP*`、MLCC 双焊盘物理向量与 `ATTR` 位号朝向），并完成对 `AD8231_3CH_2StageFilter_V2.epro2` 与 `SmartParking_6Slot_4L_V2.epro2` 实测双 `EXIT=0`！
   4. **规则库突破 60 条里程碑（Schema `4.4.0`）**：[`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 新增 `SCH-SW-001` 与 `PLANE-NC-001`（`58 → 60` 条），同步更新 `.agents/rules/schematic-pcb-design.md`、`SKILL.md`、`design-review-checklist.md` 与 `PCB-skill/README.md`，并用独立渲染替换 `AD8231 V2` 的 `docs/2D_Bottom_L4.png` 完成真底面目视核验。
+
+---
+
+### v4.5 — 2026-12-31 | 两板终极自审补漏：碎线硬门禁闭环、`AD8231 V2.1` 商业级走线重塑、KiCad 物理守卫对齐与嘉立创复用工具包（61 条规则）
+
+- **触发原因（用户追问“两次画板问题是否都已彻底解决”）**：没有口头敷衍，立即拿 `v4.4` 引擎反扫两块成品板，当场揪出 **4 项尚未彻底封死的硬缺口**：
+  1. **`[P0 现行漏洞 — 碎线红线未入代码门禁]`**：`AD8231_3CH_2StageFilter_V2` 初版虽通过 `DRC=0 / free90=0`，但 **`< 0.5 mm` 碎线占比高达 `47.7%`（`675/1415`）、`short_jogs = 270`（`19.08%`）**，直接撞穿本 Skill 自定的 `<= 30%` 碎线红线——根因是 `route_auditor.py` 未把碎线率、微折率与 `dangling_stubs == 0` 纳入 `gate_passed`，而 A\* 网格布线在 `0.25 mm` 网格与精确焊盘中心间生成了 `299` 段埋在焊盘/过孔内的 `0.03–0.24 mm` 狗腿微折！
+  2. **`[P1 跨 EDA 物理守卫不对称]`**：`v4.3/v4.4` 的 5 道原理图电路物理守卫仅实装在 EasyEDA 分支，KiCad `.kicad_sch` 尚未对齐。
+  3. **`[P1 线性稳压器热耗缺量化工具]`**：`AD8231 V2` 的 `78M05` 需限制输入 `6–9V` 才不过热，但 `pcb_calc.py` 缺少专门的 `ldo-thermal` 结温与压差核算命令。
+  4. **`[P1 嘉立创 API 经验未工具化]`**：两次画板踩过的 8 条 EasyEDA Pro V4.1.x 陷阱此前散落在临时脚本中，缺少标准复用脚本与手册。
+- **反向固化与实板重塑成果（`v4.5` 全线代码 + 实板 V2.1 闭环）**：
+  1. **硬门禁封死（[`scripts/route_auditor.py`](../scripts/route_auditor.py) `v4.5.0`）**：`gate_passed` 强制纳入 `dangling_stubs == 0`、`fragments_lt_0_5mm_pct <= 30.0%`、`short_jogs_pct <= 10.0%` 与 `gate_failures` 明细输出（立刻将未清理的 `AD8231 V2` 判为 `EXIT=1`，同时 `SmartParking V2.1` `9.0% / 1.0%` 一次通过）。
+  2. **商业级八方向阶梯去碎线引擎（[`scripts/route_surgeon.py`](../scripts/route_surgeon.py) `v4.5.0`）**：新增 `collapse_pad_via_doglegs` + `simplify_octilinear_chains` + `expand_tiny_chamfers`（全净空校验、严守 `RT-11B` 斜线长度上限、绝不产生盘内锐角、且锁定每个焊盘最近锚点防止断网——并加入 `A2_6` `R39.1` 回归单测）。
+  3. **`AD8231_3CH_2StageFilter_V2` (V2.1) 实板去碎线重出投板包**：经 `route_surgeon v4.5` 清理 + `10` 条 `3.15 mm` 边界斜线转 3 段规整 45° 折角并倒角后回写嘉立创 EDA，总线段 **`1,415 → 964`（-31.9%）**、`short_jogs` **`270 (19.08%) → 12 (1.24%)`（-95.6%）**、`fragments < 0.5mm` **`47.7% → 25.21%`**、`pad_center_acute` **`6 → 0`**、`free90 = 0`、`longDiag = 0`、`Official Strict DRC = 0`、全部 7 道签收门禁 **`EXIT=0`**！
+  4. **原理图物理守卫跨 EDA 全对齐（[`scripts/sch_auditor.py`](../scripts/sch_auditor.py) `v4.5.0`）**：抽象统一 `_run_circuit_physics_guards` 与 `_extract_kicad_modern_sheet_graph`，使 KiCad 6–9 `.kicad_sch` 与嘉立创 EDA 共享全套 6 项物理守卫（`test_sch_auditor.py` 扩至 `17/17`）。
+  5. **新增 `ldo-thermal`（第 20 类计算器）与规则 `PWR-THERM-001`（第 61 条规则，Schema `4.5.0`）**：[`scripts/pcb_calc.py`](../scripts/pcb_calc.py) 新增线性稳压器结温/压差/安全输入上限核算。
+  6. **沉淀嘉立创标准复用工具包**：新增 [`references/easyeda-pro-workflow-kit.md`](./easyeda-pro-workflow-kit.md) 与 [`scripts/lceda_workflow_helper.py`](../scripts/lceda_workflow_helper.py)（提供 `audit-all` 一键三合一验收、`plan-nc-keepouts` 自动生成 `NO_POURS` 代码、`render-layer` 独立渲染并校验底面哈希）。

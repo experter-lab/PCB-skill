@@ -1,8 +1,8 @@
 {
-  "schema_version": "4.4.0",
-  "skill_version": "v4.4",
+  "schema_version": "4.5.0",
+  "skill_version": "v4.5",
   "updated_at": "2026-12-31",
-  "description": "Machine-validated engineering rules for hierarchical schematic architecture, per-pin AbsMax & crystal CL math, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, floorplan, stackup, micro-routing geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
+  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-9 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, floorplan, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -1044,6 +1044,23 @@
       },
       "check_entrypoint": "scripts/route_auditor.py",
       "rationale": "EasyEDA Pro rebuildAllCopperRegions() floods inner GND/PWR planes straight over net='' (NC) plated TH pads (e.g. SW1.3) unless covered by an explicit NO_POURS (PROHIBIT COPPER) keepout; tall metal-shroud TH parts (SS-12D10L5) also overhang 2D silkscreen and must pass 3D inspection in Phase 1 before routing."
+    },
+    {
+      "id": "PWR-THERM-001",
+      "domain": "domain02_smps_pi",
+      "title": "Linear regulator (LDO/78xx) thermal dissipation, dropout headroom, and <=100C derated junction-temperature verification",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "standard",
+      "source_refs": ["TI_78M05_Thermal", "AMS1117_Datasheet", "AD8231_V2_6to9V_Limit"],
+      "quantitative_gate": {
+        "max_derated_tj_c": 100.0,
+        "min_margin_below_tj_max_c": 15.0,
+        "min_dropout_headroom_v": 0.3,
+        "switch_to_buck_when_ldo_pd_exceeds_safe_w": true
+      },
+      "check_entrypoint": "scripts/pcb_calc.py ldo-thermal",
+      "rationale": "High-drop linear regulators (e.g. 12V->5V on SOT-223/TO-252 at >=200 mA) easily exceed 125-180 C Tj without forced copper area or a Buck pre-stage; pcb_calc.py ldo-thermal enforces dropout and thermal ceiling upfront in Phase 0."
     }
   ]
 }

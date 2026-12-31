@@ -228,6 +228,37 @@ class TestRouteTools(unittest.TestCase):
             self.assertEqual(rep_ok["summary"]["unprotected_nc_th_pads"], 0)
             self.assertTrue(rep_ok["summary"]["gate_passed"])
 
+    def test_v45_fragment_and_short_jog_hard_gate_and_pad_branch_preserved(self):
+        # 1. Board with >30% <0.5mm fragments must FAIL route_auditor v4.5 hard gate!
+        segs = []
+        for k in range(36):
+            x = k * 0.3
+            segs.append({"id": f"f{k}", "net": "N1", "layer": "F.Cu", "x1": x, "y1": 0.0, "x2": x + 0.3, "y2": 0.0, "width": 0.2})
+        rep = ra.audit_board(make_board(segs))
+        self.assertFalse(rep["summary"]["gate_passed"])
+        self.assertTrue(any("fragments_lt_0_5mm_pct" in g for g in rep["summary"]["gate_failures"]))
+
+        # 2. route_surgeon must NEVER disconnect a pad whose only connection is an off-center branch stub (A2_6 regression!)
+        segs2 = [
+            {"id": "s1", "net": "A2_6", "layer": "Top Layer", "x1": 36.731, "y1": 17.854, "x2": 36.731, "y2": 17.936, "width": 0.203},
+            {"id": "s2", "net": "A2_6", "layer": "Top Layer", "x1": 36.731, "y1": 17.936, "x2": 36.731, "y2": 20.300, "width": 0.203},
+            {"id": "s3", "net": "A2_6", "layer": "Top Layer", "x1": 36.731, "y1": 17.936, "x2": 36.795, "y2": 18.000, "width": 0.203},
+            {"id": "s4", "net": "A2_6", "layer": "Top Layer", "x1": 36.795, "y1": 18.000, "x2": 38.250, "y2": 18.000, "width": 0.203},
+        ]
+        pads2 = [
+            {"ref": "R39", "pad": "1", "net": "A2_6", "layer": "Top Layer", "type": "SMD", "x": 36.730, "y": 17.853, "w": 0.86, "h": 0.80},
+            {"ref": "H3", "pad": "6", "net": "A2_6", "layer": "ALL", "type": "THT", "x": 36.731, "y": 20.300, "w": 1.5, "h": 1.5},
+        ]
+        vias2 = [{"id": "v1", "net": "A2_6", "x": 38.250, "y": 18.000, "diameter": 0.6, "hole": 0.3}]
+        res2 = rs.run_surgery(make_board(segs2, pads=pads2, vias=vias2), min_clr_mm=0.16)
+        # Verify at least one segment still terminates inside R39.1 copper!
+        touches_r39 = any(
+            (abs(s["x1"] - 36.730) <= 0.43 and abs(s["y1"] - 17.853) <= 0.40)
+            or (abs(s["x2"] - 36.730) <= 0.43 and abs(s["y2"] - 17.853) <= 0.40)
+            for s in res2["after_board"]["segments"]
+        )
+        self.assertTrue(touches_r39, "route_surgeon must never disconnect R39.1 pad!")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -39,15 +39,17 @@ description: >-
 - **PCB 布局分区、2/4 层叠层、DC-DC/LDO/去耦、晶振、差分与总线走线**：阅读 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)。
 - **载流查表、IPC-2221 安规间隙、嘉立创 2/4 层工艺边界、量产 DFA（MLCC 防裂/拼板/阶梯钢网/ICT DFT）与投板输出**：阅读 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md)。
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
+- **嘉立创 EDA V4.1.x 安全原语与防返工工作流手册**：实测验证的 API 签名、`NO_POURS` 禁铜、Phase 1 3D 预检与底面独立渲染规范，见 [references/easyeda-pro-workflow-kit.md](./references/easyeda-pro-workflow-kit.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.4.0` / **60 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
-  - 多格式原理图架构、电路物理（`EN` 绝对耐压/晶振 $C_L$/SPDT 电源开关防短路/仪表放大器 `REF` 开环与 `C0G` 介质/极性反转/4 脚开关分网）、BOM/降额与 SCH↔PCB 一致性审查器（支持 KiCad 5–9 `.kicad_sch`/`.sch` 与嘉立创EDA `.esch2`/`.epru`/`.epro2`）：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.5.0` / **61 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 多格式原理图架构、跨 EDA 电路物理（KiCad 6–9 + 嘉立创EDA 均覆盖 `EN` 绝对耐压/晶振 $C_L$/SPDT 电源开关防短路/仪表放大器 `REF` 开环与 `C0G` 介质/极性反转/4 脚开关分网）、BOM/降额与 SCH↔PCB 一致性审查器：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
   - 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（支持 KiCad `.kicad_pcb` 与嘉立创EDA `.epro2`/`.epru` 板边定向/螺丝应力/Mark/TP/丝印朝向）：[scripts/dfa_auditor.py](./scripts/dfa_auditor.py)（单测：[scripts/test_dfa_auditor.py](./scripts/test_dfa_auditor.py)）；
-  - 多格式坐标级走线与内层禁铜审查器（原生支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epru/.epro2` 与 `board.json`，含 `PLANE-NC-001` 内层 `NC` 通孔禁铜核查）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
-  - 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
+  - 多格式坐标级走线与内层禁铜硬门禁审查器（原生支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epru/.epro2` 与 `board.json`，硬卡 `free90=0 / acute=0 / dangling=0 / ncTH=0 / frags<=30% / short_jogs<=10%`）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
+  - 净空验证几何拐角与八方向阶梯去碎线试改器（共线归并、焊盘/过孔狗腿对齐、多段阶梯化简、微折消除、`90°→45°` 斜切、`RT-11B` 长斜线约束）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
+  - 嘉立创 EDA 复用工作流工具（一键 `audit-all` 三合一签收、`plan-nc-keepouts` 自动生成 `NO_POURS` 代码、`render-layer` 独立渲染并校验底面哈希）：[scripts/lceda_workflow_helper.py](./scripts/lceda_workflow_helper.py)；
   - 自动化回归单元测试：[scripts/test_route_tools.py](./scripts/test_route_tools.py)；
-  - 工程计算、原理图电路核算与 DFM 自动化校核脚本：[scripts/pcb_calc.py](./scripts/pcb_calc.py)。
+  - 工程计算、原理图电路核算（含 `ldo-thermal` 线性稳压器热耗结温）与 DFM 自动化校核脚本：[scripts/pcb_calc.py](./scripts/pcb_calc.py)。
 
 ---
 
@@ -82,6 +84,7 @@ description: >-
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py battery-life --capacity-mah 1000 --vbat-v 3.7 --r-div-top-kohm 1000 --r-div-bot-kohm 1000
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py crystal-cl --cl-pf 20 --cstray-pf 4.5 --c1-pf 30 --c2-pf 30
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py pin-absmax --vin-nom 12 --vin-max 24.4 --pin-absmax 7.0 --r-top-kohm 100 --r-bot-kohm 22 --v-en-on 1.22
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py ldo-thermal --vin 9 --vout 5 --iout-ma 80 --package TO-252 --v-dropout 2.0
    ```
 3. 为所有电气器件绑定 100% 封装、完整 MPN/立创编号与降额规格（电容耐压/介质 `C0G/X7R`、晶振标称 `CL`、电阻功率/耐压、电感 $I_{\text{sat}}$、TVS $V_C < V_{\text{AbsMax}}$），未用引脚显式放 NC，跨磁珠供电补 `PWR_FLAG`；脚本/手工连线严格按符号真实引脚名（`A/K`、`+/-`、`EN`）绑定，严禁盲用几何位置，严禁后续在 PCB 直接手改焊盘网络。
 4. **四重阶段门禁**：① EDA 原生 ERC 0 Error；② 运行 `scripts/sch_auditor.py <root.kicad_sch|root.sch|project.epro2> [--pcb-board board.json]` 退出码 `0`（`p0_count == 0`、0 `EN` 超压、0 晶振 $C_L$ 失配、0 反接/穿体短路、0 SCH↔PCB 漂移）；③ 逐模块框放大目视检查零文字压线/端口撞件；④ 逐项签核 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 原理图项（含隔离器/`YC124`/RJ45/FPC 及极性三方脚号核对）。
@@ -109,7 +112,7 @@ description: >-
    python .agents/skills/schematic-pcb-design/scripts/route_auditor.py <board.epro2|board.epru|board.json|board.kicad_pcb> --compact
    python .agents/skills/schematic-pcb-design/scripts/route_surgeon.py <board.epro2|board.json|board.kicad_pcb> --min-clearance-mm 0.14
    ```
-5. **阶段门禁**：DRC 0 Error、**`free_space_right_angles == 0`、`free_space_acute_foldbacks == 0` 且 `unprotected_nc_th_pads == 0`**（`route_auditor.py` 退出码 `0`）、无未连飞线、无孤立铜皮、无丝印压焊盘。
+5. **阶段门禁**：DRC 0 Error、**`free_space_right_angles == 0`、`free_space_acute_foldbacks == 0`、`dangling_stubs == 0`、`unprotected_nc_th_pads == 0`、`fragments_lt_0_5mm_pct <= 30%`（目标 `< 20%`）且 `short_jogs_pct <= 10%`**（`route_auditor.py` 退出码 `0`；脚本/网格布线后必经 `route_surgeon.py` 去碎线微折并回写复跑 DRC）、无未连飞线、无孤立铜皮、无丝印压焊盘。
 
 ### 阶段 5：DFM 校验与生产文件交付（DFM & Manufacturing Signoff）
 1. 按 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md) 检查板厂能力上限与 SMT 工艺要求（Mark 点、工艺边、阻焊桥、最小孔径与焊环）。
