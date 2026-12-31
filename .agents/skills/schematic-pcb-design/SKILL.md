@@ -41,10 +41,10 @@ description: >-
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.3.0` / **58 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
-  - 多格式原理图架构、电路物理（`EN` 绝对耐压/晶振 $C_L$/极性反转/4 脚开关分网）、BOM/降额与 SCH↔PCB 一致性审查器（支持 KiCad 5–9 `.kicad_sch`/`.sch` 与嘉立创EDA `.esch2`/`.epro2`）：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
-  - 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（KiCad `.kicad_pcb` 板边定向/螺丝应力/Mark/TP）：[scripts/dfa_auditor.py](./scripts/dfa_auditor.py)（单测：[scripts/test_dfa_auditor.py](./scripts/test_dfa_auditor.py)）；
-  - 多格式坐标级走线审查器（支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epro2` 与 `board.json`）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.4.0` / **60 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 多格式原理图架构、电路物理（`EN` 绝对耐压/晶振 $C_L$/SPDT 电源开关防短路/仪表放大器 `REF` 开环与 `C0G` 介质/极性反转/4 脚开关分网）、BOM/降额与 SCH↔PCB 一致性审查器（支持 KiCad 5–9 `.kicad_sch`/`.sch` 与嘉立创EDA `.esch2`/`.epru`/`.epro2`）：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
+  - 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（支持 KiCad `.kicad_pcb` 与嘉立创EDA `.epro2`/`.epru` 板边定向/螺丝应力/Mark/TP/丝印朝向）：[scripts/dfa_auditor.py](./scripts/dfa_auditor.py)（单测：[scripts/test_dfa_auditor.py](./scripts/test_dfa_auditor.py)）；
+  - 多格式坐标级走线与内层禁铜审查器（原生支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epru/.epro2` 与 `board.json`，含 `PLANE-NC-001` 内层 `NC` 通孔禁铜核查）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
   - 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
   - 自动化回归单元测试：[scripts/test_route_tools.py](./scripts/test_route_tools.py)；
   - 工程计算、原理图电路核算与 DFM 自动化校核脚本：[scripts/pcb_calc.py](./scripts/pcb_calc.py)。
@@ -90,7 +90,7 @@ description: >-
 1. 导入板框，优先锁定固定结构件（安装孔、外部接插件、开关、显示/传感器、天线净空区）。
 2. 按“电源区 / 数字核心区 / 模拟敏感区 / 接口与 ESD 防护区”划分区块与总线走廊（先对照 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md) 套用对应模块几何范式，严禁把数字排针插在模拟通道中间），核心 IC 居中摆放，多通道模块采用单通道精雕 + 坐标克隆（Room Copy）。
 3. 遵循“核心器件单面优先 + 关键外围紧贴”：去耦电容紧贴电源引脚、晶振紧贴时钟引脚、TVS 紧贴接口焊盘、DC-DC 输入电容/电感/二极管形成最小高频热环路。
-4. **阶段门禁**：无器件机械干涉（3D 检查），飞线流向顺畅，关键敏感区彼此隔离。
+4. **阶段门禁**：在锁定布线前即导出 **Phase 1 3D 预览**核查金属罩通孔件（拨动开关/DC 座/端子排）真实 3D 外壳距邻近 SMD `>= 2.0 mm`、无机械干涉；完成二端对称阻容 `0°/180°` 飞线解缠，飞线流向顺畅，关键敏感区彼此隔离。
 
 ### 阶段 3：关键网络优先布线（Critical-First Routing）
 按严格优先级并对照 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md) 几何走廊范式依次布线（严禁直接用网格自动寻路拼出锯齿碎线），详见 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)：
@@ -104,12 +104,12 @@ description: >-
 1. 铺设完整参考地平面，清理孤铜（死铜）；在高频区域、板边与地平面空白处补充 GND 缝合过孔（Stitching Vias）。
 2. 对焊盘与过孔合理添加泪滴（Teardrops）；核查片式小封装两侧热对称与热焊盘（Thermal Relief）防立碑。
 3. 整理丝印（位号清晰、不压焊盘、明确极性/1 脚/接口功能/板名版本号）。
-4. 重新灌铜（Refill Zones），执行完整 DRC、网表一致性检查（Parity Check）及**坐标级走线几何门禁**：
+4. 重新灌铜（Refill Zones），执行完整 DRC、网表一致性检查（Parity Check）及**坐标级走线与内层禁铜门禁**：
    ```bash
-   python .agents/skills/schematic-pcb-design/scripts/route_auditor.py <board.epcb2|board.json|board.kicad_pcb> --compact
-   python .agents/skills/schematic-pcb-design/scripts/route_surgeon.py <board.epcb2|board.json|board.kicad_pcb> --min-clearance-mm 0.14
+   python .agents/skills/schematic-pcb-design/scripts/route_auditor.py <board.epro2|board.epru|board.json|board.kicad_pcb> --compact
+   python .agents/skills/schematic-pcb-design/scripts/route_surgeon.py <board.epro2|board.json|board.kicad_pcb> --min-clearance-mm 0.14
    ```
-5. **阶段门禁**：DRC 0 Error、**`free_space_right_angles == 0` 且 `free_space_acute_foldbacks == 0`**（`route_auditor.py` 退出码 `0`）、无未连飞线、无孤立铜皮、无丝印压焊盘。
+5. **阶段门禁**：DRC 0 Error、**`free_space_right_angles == 0`、`free_space_acute_foldbacks == 0` 且 `unprotected_nc_th_pads == 0`**（`route_auditor.py` 退出码 `0`）、无未连飞线、无孤立铜皮、无丝印压焊盘。
 
 ### 阶段 5：DFM 校验与生产文件交付（DFM & Manufacturing Signoff）
 1. 按 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md) 检查板厂能力上限与 SMT 工艺要求（Mark 点、工艺边、阻焊桥、最小孔径与焊环）。
@@ -118,9 +118,9 @@ description: >-
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py dfm-check --layers 2 --tier free --trace-mil 6 --space-mil 6 --via-drill-mm 0.3 --via-pad-mm 0.6 --silk-width-mil 6 --silk-height-mm 0.8 --edge-copper-mm 0.5
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py stencil-ratio --length-mm 0.75 --width-mm 0.25 --thickness-mm 0.12 --shape rect
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py panel-util --board-w-mm 60 --board-h-mm 40 --nx 2 --ny 3 --method vcut --rail-mm 5
-   python .agents/skills/schematic-pcb-design/scripts/dfa_auditor.py <board.kicad_pcb>
+   python .agents/skills/schematic-pcb-design/scripts/dfa_auditor.py <board.kicad_pcb|board.epro2|board.epru>
    ```
-3. 输出并复核全套生产包：Gerber + Excellon 钻孔 + BOM（含完整 MPN 与封装）+ CPL 坐标文件 + 3D/装配图，并用独立 Gerber 查看器复查各层对齐与开窗。
+3. 输出并复核全套生产包：Gerber + Excellon 钻孔 + BOM（含完整 MPN 与封装）+ CPL 坐标文件 + 独立顶/底层 2D 视图（断言底面图与顶面图哈希不同）与 3D 装配图，并用独立 Gerber 查看器复查各层对齐与开窗。
 4. **阶段门禁**：`dfm-check` 全部通过，且 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 全部关键项签核完成。
 
 ### 阶段 6：实板复盘与 Skill 持续迭代（Post-Board Retro & Skill Evolution）

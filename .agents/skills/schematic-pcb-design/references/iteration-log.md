@@ -392,3 +392,33 @@
 - **实板反向验证战绩（零误报、100% 精准命中）**：
   - 用升级后的 `sch_auditor.py v4.3.0` 重新扫描原 `SmartParking_6Slot_4L_V2.epro2 --pcb-board v2_board_phase4.json`：虚假的 `100/100 (A+)` 立即被拉下马为 **`54/100 (D), EXIT=1`**，精准捕获全部 3 项真实电路隐患（`U1 TPS54302 EN` P0、`Y1 20pF vs 18pF` P0、`LED5 C2286 Pin1=A` P1）且 **`SCH-PARITY-001 = 0 误报`**！
   - `SmartParking_6Slot_4L_V2` 自身待按本轮发现做一次 **V2.1 原理图-PCB 同步勘误**（修复 `U1 EN` 分压/悬空、`C15/C16` 改 `30–33 pF C0G`、复核 `LED5` 贴片旋转角及 4 处原理图文字避让）后再投板下单！
+
+---
+
+### v4.4 — 2026-12-31 | `AD8231_3CH_2StageFilter_V2` 全流程实板实战闭环 + 跨 EDA 审查引擎升级（60 条规则里程碑）
+
+- **板卡与载体**：全新独立重构 4 层精密模拟板 `AD8231_3CH_2StageFilter_V2`（`96.0 × 64.0 mm` R2 圆角，`JLC04161H-3313` `S-G-G-S` 双完整 `GND` 平面 + 零顶层盲目铺铜，135 颗器件 / 87 条网络 / 100% Top 单面 SMT，3 页模块化原理图，3 通道 `AD8231` Room-Copy 镜像对称布局）。
+- **实测证据来源（6 道生产签收门禁 + 跨 EDA 引擎直查 `.epro2` 全部 `EXIT=0`）**：
+  - 官方严格 DRC（`lceda-pro V4.1.140`）：**`state=passed | totalCount=0 | listCount=0`**；
+  - `gerber_gate.py`：**`passed=True | outline=[96.0, 64.0]mm | via_drills=334/334 | components=135/135 (identity_verified=true)`**；
+  - `route_auditor.py v4.4`（直读 `.epro2`）：`free_space_right_angles=0 | free_space_acute_foldbacks=0 | off_axis=0 | dangling_stubs=0 | unprotected_nc_th_pads=0 | smd_off_angle=0.0% | return_via_le_1mm=90.1% (median 0.86 mm) | gate_passed=true`；
+  - `dfa_auditor.py v4.4`（直读 `.epro2`）：`FPs=135 | Edges=4 | MHs=4 | MLCC=51 (>=0805:8) | EdgeP0/P1=0/0 | ScrewP0/P1=0/0 | Fid=3 | TP=1 | InvSilk=0 | EXIT=0`；
+  - `sch_auditor.py v4.4` + `check_sch_rules.py`：**`Score=100/100 (A+) | 0 P0, 0 P1, 0 P2, 0 SCH-PARITY-001 diffs`**（同时反测原始桌面故障板 `ProPrj_二级滤波放大电路AD8231_2026-10-04.epro2` 从虚假 `89/100 (A)` 直接拉下马至 **`36/100 (D), EXIT=1`**，自动捕获全部 4 类真实故障！）。
+- **本轮全流程深度复盘暴露的 6 项真实短板与根因**：
+  1. **`[P0 工具盲区 — 原理图物理守卫遗漏模拟与电源开关致命错]`**：用旧版 `sch_auditor.py v4.3` 扫描原故障板竟打出虚假 `89/100 (A) EXIT=0`，完全漏报 **`SW1` 3 脚 SPDT 开关关机档直短 `GND`**、**`OPA365` → `R34=100 Ω` 开环驱动 `AD8231.REF`（CMRR 坍塌至 `48.9 dB`）**及 **6 颗 `3.3 nF` 输入高通误用 `X7R`**；且旧版把 EasyEDA `DEVICE` 文档的 `null` 属性转成 `"None"` 掩盖了真实 `Footprint`/`Value`，并因 `4X\d` 过宽正则把 `LFCSP-16(4X4)` 误报为多联排阻。
+  2. **`[P0 嘉立创工艺陷阱 — 内层平面覆铜淹没无网名 NC 通孔焊盘]`**：Phase 2 将 `SW1.3` 改为 `NC`（`net=""`）后，`rebuildAllCopperRegions()` 未自动为无网名通孔挖反焊盘，导致 `L2/L3` 地平面直接淹没 `SW1.3` 触发 4 条 `Copper Region(Filled) to TH Pad/Hole` DRC 报错 → 根因：嘉立创内层覆铜仅对具名网络焊盘自动切反焊盘，必须为所有穿透内层平面的 `NC` 镀铜通孔显式加设 `NO_POURS`（`PROHIBIT COPPER`）禁铜区。
+  3. **`[P1 流程时序倒置 — 3D 金属罩干涉拖到 Phase 4 才暴露]`**：`SW-TH_SS-12D10L5` 银色金属外壳超出 2D 丝印框，2D 布局与严格 DRC 全部 0 错，直到 Phase 4 3D 预览才发现其西北角擦近 `D1 (SS34)`，被迫返工南移 `2.80 mm` 并重跑全部 6 道签收门禁 → 根因：3D 预览门禁必须前移至 **Phase 1（布线前）**。
+  4. **`[P1 流程返工 — 二端无源未在 Phase 1 翻转解缠 & 伴随地孔撞 NC 焊盘]`**：Phase 3 首轮布线因 12 颗 Sallen-Key 阻容朝向逆信号流被迫中途翻转 `180°` 并二次重整丝印；4 颗伴随地孔落入 `AD8231.4 (NC)` 净空冲突区 → 根因：对称二端阻容 `0°/180°` 飞线解缠必须在 Phase 1 完成；伴随地孔须在信号出线桩定型后再放且校验全部焊盘（含 `NC` 焊盘）。
+  5. **`[P1 跨 EDA 工具链割裂]`**：`route_auditor.py` 此前无法直读现代嘉立创 `.epro2`（`.epru` `HEADER||BODY|` 流），`dfa_auditor.py` 仅支持 KiCad `.kicad_pcb`，导致必须经中间 JSON 绕行且此前从未对 EasyEDA 实板跑过坐标级 MLCC 抗弯裂纹 DFA 审计。
+  6. **`[P1 视觉验收静默失效]`**：Phase 4 脚本调用 `eda.pcb_Layer.setLayerInvisible` 隐层失败导致 `2D_Bottom_L4.png` 与 `2D_Top.png` 字节完全相同（`799,452 B`），且 `PCB-skill/README.md` 滞留在 `v4.2 / 54` 规则 → 根因：底面视图须做哈希差分断言或直接从 `.epru`/Gerber 独立渲染，发版前须核对文档版本号一致。
+- **反向固化到 Skill 的刚性改动（`v4.4` 全栈代码 + 规则 + 工作流落地）**：
+  1. **原理图引擎升级（[`scripts/sch_auditor.py`](../scripts/sch_auditor.py) `v4.4.0` + [`scripts/test_sch_auditor.py`](../scripts/test_sch_auditor.py) `16/16` 单测全绿）**：
+     - 完整解析 EasyEDA `.epru` `DEVICE` 文档继承属性（修复 `None → "None"` 假真值并解析 `={Value}` 模板）；
+     - 新增跨页全图电路物理守卫：`SCH-SW-001`（P0 拦截 SPDT 电源开关空掷拉地短路）、`SCH-ANA-001`（P0 区分开环 `R_ISO` vs 合法 TI 环内双反馈 Kelvin 闭环；P1 拦截精密 In-Amp 输入小容值 `X7R/X5R/Y5V` 电容）；
+     - 修复 `SCH-PINFUNC-001` `4X\d` 误报 `LFCSP-16(4X4)` 缺陷。
+  2. **走线与内层平面引擎升级（[`scripts/route_auditor.py`](../scripts/route_auditor.py) `v4.4.0` + [`scripts/test_route_tools.py`](../scripts/test_route_tools.py) `14/14` 单测全绿）**：
+     - 原生支持 EasyEDA Pro V4 `.epro2`/`.epru`（含 `THT` `ALL` 层焊盘、多边形 `POUR`/`REGION`）；
+     - 新增 `PLANE-NC-001` 自动拦截穿透内层覆铜却缺 `NO_POURS`（`PROHIBIT COPPER`）禁铜区的 `NC` 镀铜通孔焊盘。
+  3. **量产 DFA 引擎跨 EDA 升级（[`scripts/dfa_auditor.py`](../scripts/dfa_auditor.py) `v4.4.0` + [`scripts/test_dfa_auditor.py`](../scripts/test_dfa_auditor.py) `5/5` 单测全绿）**：
+     - 原生支持 EasyEDA Pro `.epro2`/`.epru`（含 `POLY` 板框、standalone `PAD` `MH*`/`FID*`/`TP*`、MLCC 双焊盘物理向量与 `ATTR` 位号朝向），并完成对 `AD8231_3CH_2StageFilter_V2.epro2` 与 `SmartParking_6Slot_4L_V2.epro2` 实测双 `EXIT=0`！
+  4. **规则库突破 60 条里程碑（Schema `4.4.0`）**：[`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 新增 `SCH-SW-001` 与 `PLANE-NC-001`（`58 → 60` 条），同步更新 `.agents/rules/schematic-pcb-design.md`、`SKILL.md`、`design-review-checklist.md` 与 `PCB-skill/README.md`，并用独立渲染替换 `AD8231 V2` 的 `docs/2D_Bottom_L4.png` 完成真底面目视核验。

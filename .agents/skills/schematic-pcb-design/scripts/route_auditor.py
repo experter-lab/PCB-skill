@@ -4,11 +4,11 @@ Coordinate-exact multi-format PCB route auditor (zero third-party dependencies).
 Supports:
   - KiCad 5/6/7/8/9 (.kicad_pcb) including straight segments and true arc lengths
   - EasyEDA Pro JSON snapshots (board_final.json / board.json)
-  - EasyEDA Pro native PCB files (.epcb / .epcb2 / .epro2 ZIP)
+  - EasyEDA Pro native PCB files (.epcb / .epcb2 / .epru / .epro2 ZIP)
 
 Exit codes:
-  0: Free-space right-angles == 0 AND acute foldbacks == 0
-  1: One or more free-space right-angles or acute foldbacks detected
+  0: Free-space right-angles == 0 AND acute foldbacks == 0 AND unprotected NC TH pads on inner planes == 0
+  1: One or more blocking geometry/plane findings detected
   2: Invalid or unreadable input file
 """
 import argparse
@@ -21,7 +21,7 @@ import re
 import sys
 import zipfile
 
-RULES_VERSION = "3.0.0"
+RULES_VERSION = "4.4.0"
 MIL_TO_MM = 0.0254
 
 
@@ -447,21 +447,281 @@ def _parse_epcb_lines(raw_lines: list, source_path: str, sha: str) -> dict:
     }
 
 
+def _pt_in_poly_or_bbox(px: float, py: float, pts: list, bbox: tuple | None) -> bool:
+    """Return True if (px, py) lies inside polygon `pts` (ray-casting) or axis-aligned `bbox`=(x0,y0,x1,y1)."""
+    if bbox is not None:
+        if px < bbox[0] - 1e-6 or px > bbox[2] + 1e-6 or py < bbox[1] - 1e-6 or py > bbox[3] + 1e-6:
+            return False
+    if pts and len(pts) >= 3:
+        inside = False
+        n = len(pts)
+        j = n - 1
+        for i in range(n):
+            xi, yi = pts[i]
+            xj, yj = pts[j]
+            if ((yi > py) != (yj > py)) and (px < (xj - xi) * (py - yi) / ((yj - yi) or 1e-12) + xi):
+                inside = not inside
+            j = i
+        return inside
+    return bbox is not None
+
+
+def _epru_extract_poly_pts_and_bbox(path_tokens: list) -> tuple:
+    """Extract polygon vertex list [(x_mm, y_mm), ...] and bbox (minx, miny, maxx, maxy) from EasyEDA POLY/POUR/REGION path."""
+    if not path_tokens:
+        return [], None
+    toks = path_tokens[0] if isinstance(path_tokens[0], list) else path_tokens
+    if len(toks) >= 5 and toks[0] == "R" and all(isinstance(v, (int, float)) for v in toks[1:5]):
+        x0 = float(toks[1]) * MIL_TO_MM
+        y0 = float(toks[2]) * MIL_TO_MM
+        w = float(toks[3]) * MIL_TO_MM
+        h = float(toks[4]) * MIL_TO_MM
+        rot = float(toks[5]) if len(toks) >= 6 and isinstance(toks[5], (int, float)) else 0.0
+        rad = math.radians(rot)
+        ca, sa = math.cos(rad), math.sin(rad)
+        pts = []
+        for lx, ly in ((0.0, 0.0), (w, 0.0), (w, -h), (0.0, -h)):
+            pts.append((x0 + lx * ca - ly * sa, y0 + lx * sa + ly * ca))
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        return pts, (min(xs), min(ys), max(xs), max(ys))
+    pts = []
+    i = 0
+    n = len(toks)
+    while i < n:
+        t = toks[i]
+        if isinstance(t, (int, float)) and i + 1 < n and isinstance(toks[i + 1], (int, float)):
+            pts.append((float(t) * MIL_TO_MM, float(toks[i + 1]) * MIL_TO_MM))
+            i += 2
+        elif t == "ARC" and i + 3 < n:
+            if isinstance(toks[i + 2], (int, float)) and isinstance(toks[i + 3], (int, float)):
+                pts.append((float(toks[i + 2]) * MIL_TO_MM, float(toks[i + 3]) * MIL_TO_MM))
+            i += 4
+        else:
+            i += 1
+    if not pts:
+        return [], None
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return pts, (min(xs), min(ys), max(xs), max(ys))
+
+
+def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
+    """Parse modern EasyEDA Pro v4 .epru (`HEADER||BODY|`) records into canonical board dict."""
+    docs = []
+    cur_doc = None
+    for line in raw_lines:
+        if "||" not in line:
+            continue
+        h_str, rest = line.split("||", 1)
+        b_str = rest[:-1] if rest.endswith("|") else rest
+        try:
+            hdr = json.loads(h_str)
+            body = json.loads(b_str) if b_str else {}
+        except Exception:
+            continue
+        if hdr.get("type") == "DOCHEAD":
+            cur_doc = {"head": body, "records": []}
+            docs.append(cur_doc)
+        elif cur_doc is not None:
+            cur_doc["records"].append((hdr, body))
+
+    pcb_docs = [d for d in docs if d["head"].get("docType") == "PCB"]
+    if not pcb_docs:
+        raise ValueError("No PCB document inside .epru stream")
+    pcb = pcb_docs[0]
+    fp_map = {
+        str(d["head"].get("uuid", "")): d
+        for d in docs
+        if d["head"].get("docType") == "FOOTPRINT" and d["head"].get("uuid")
+    }
+
+    comp_attr_map = {}
+    pad_net_map = {}
+    layer_names = {1: "Top Layer", 2: "Bottom Layer", 15: "Inner1", 16: "Inner2", 17: "Inner3", 18: "Inner4"}
+    for hdr, body in pcb["records"]:
+        rt = hdr.get("type")
+        if rt == "ATTR":
+            pid, key = body.get("parentId"), body.get("key")
+            if pid and key:
+                comp_attr_map.setdefault(str(pid), {})[str(key)] = body.get("value")
+        elif rt == "PAD_NET":
+            try:
+                arr = json.loads(hdr.get("id", ""))
+                if isinstance(arr, list) and len(arr) >= 3:
+                    pad_net_map[(str(arr[1]), str(arr[2]))] = str(body.get("padNet", "") or "")
+            except Exception:
+                pass
+        elif rt == "LAYER":
+            lid = body.get("layerId")
+            if lid is None:
+                try:
+                    arr = json.loads(hdr.get("id", ""))
+                    if isinstance(arr, list) and len(arr) >= 2:
+                        lid = int(arr[1])
+                except Exception:
+                    lid = None
+            if lid is not None and body.get("layerName"):
+                layer_names[int(lid)] = str(body.get("layerName"))
+
+    segments = []
+    vias = []
+    pads = []
+    zones = []
+    regions = []
+
+    for hdr, body in pcb["records"]:
+        rt = hdr.get("type")
+        if rt == "LINE":
+            lid = int(body.get("layerId", 0))
+            if lid not in (1, 2, 15, 16, 17, 18, 19, 20):
+                continue
+            sx, sy = float(body.get("startX", 0.0)) * MIL_TO_MM, float(body.get("startY", 0.0)) * MIL_TO_MM
+            ex, ey = float(body.get("endX", 0.0)) * MIL_TO_MM, float(body.get("endY", 0.0)) * MIL_TO_MM
+            if math.hypot(ex - sx, ey - sy) < 1e-6:
+                continue
+            segments.append({
+                "id": str(hdr.get("id", "")),
+                "net": str(body.get("netName", "") or ""),
+                "layer": layer_names.get(lid, f"L{lid}"),
+                "x1": sx, "y1": sy, "x2": ex, "y2": ey,
+                "width": float(body.get("width", 0.0)) * MIL_TO_MM,
+            })
+        elif rt == "VIA":
+            vias.append({
+                "id": str(hdr.get("id", "")),
+                "net": str(body.get("netName", "") or ""),
+                "x": float(body.get("centerX", 0.0)) * MIL_TO_MM,
+                "y": float(body.get("centerY", 0.0)) * MIL_TO_MM,
+                "hole": float(body.get("holeDiameter", 0.0)) * MIL_TO_MM,
+                "diameter": float(body.get("viaDiameter", 0.0)) * MIL_TO_MM,
+            })
+        elif rt == "POUR":
+            lid = int(body.get("layerId", 0))
+            pts, bbox = _epru_extract_poly_pts_and_bbox(body.get("path", []) if isinstance(body.get("path"), list) else [])
+            zones.append({
+                "layer": layer_names.get(lid, f"L{lid}"),
+                "layer_id": lid,
+                "net": str(body.get("netName", "") or ""),
+                "points": pts,
+                "bbox": bbox,
+            })
+        elif rt == "REGION":
+            lid = int(body.get("layerId", 0))
+            pts, bbox = _epru_extract_poly_pts_and_bbox(body.get("path", []) if isinstance(body.get("path"), list) else [])
+            regions.append({
+                "layer": layer_names.get(lid, f"L{lid}"),
+                "layer_id": lid,
+                "region_type": str(body.get("regionType", "") or ""),
+                "prohibit_types": list(body.get("prohibitType") or []),
+                "points": pts,
+                "bbox": bbox,
+            })
+        elif rt == "COMPONENT":
+            cid = str(hdr.get("id", ""))
+            attrs = body.get("attrs", {}) if isinstance(body.get("attrs"), dict) else {}
+            extra = comp_attr_map.get(cid, {})
+            des = str(extra.get("Designator") or attrs.get("Designator", "") or "")
+            fp_uuid = str(extra.get("Footprint") or attrs.get("Footprint") or "")
+            cx_mil, cy_mil = float(body.get("x", 0.0)), float(body.get("y", 0.0))
+            cang = float(body.get("angle", 0.0))
+            clayer = int(body.get("layerId") or 1)
+            fp_doc = fp_map.get(fp_uuid)
+            if not fp_doc:
+                continue
+            rad = math.radians(cang)
+            ca, sa = math.cos(rad), math.sin(rad)
+            for fh, fb in fp_doc["records"]:
+                if fh.get("type") != "PAD":
+                    continue
+                pnum = str(fb.get("num", ""))
+                px_mil, py_mil = float(fb.get("centerX", 0.0)), float(fb.get("centerY", 0.0))
+                if clayer == 2:
+                    py_mil = -py_mil
+                rx, ry = px_mil * ca - py_mil * sa, px_mil * sa + py_mil * ca
+                gx, gy = (cx_mil + rx) * MIL_TO_MM, (cy_mil + ry) * MIL_TO_MM
+                dp = fb.get("defaultPad") if isinstance(fb.get("defaultPad"), dict) else {}
+                hole = fb.get("hole") if isinstance(fb.get("hole"), dict) else {}
+                hw = float(hole.get("width", 0.0)) * MIL_TO_MM
+                hh = float(hole.get("height", 0.0)) * MIL_TO_MM
+                hmax = max(hw, hh)
+                pw_raw = float(dp.get("width", 0.0)) * MIL_TO_MM
+                ph_raw = float(dp.get("height", 0.0)) * MIL_TO_MM
+                pad_ang = float(fb.get("padAngle", 0.0))
+                eff_ang = (cang + (-pad_ang if clayer == 2 else pad_ang)) % 180.0
+                if abs(eff_ang - 90.0) < 30.0:
+                    pw, ph = ph_raw, pw_raw
+                else:
+                    pw, ph = pw_raw, ph_raw
+                plid = int(fb.get("layerId", clayer))
+                if plid in (1, 2):
+                    plid = clayer
+                pads.append({
+                    "ref": des,
+                    "pad": pnum,
+                    "net": pad_net_map.get((cid, pnum), str(fb.get("netName", "") or "")),
+                    "layer": "ALL" if (plid == 12 or hmax > 0) else layer_names.get(plid, f"L{plid}"),
+                    "type": "THT" if hmax > 0 else "SMD",
+                    "x": gx, "y": gy, "w": pw, "h": ph, "hole": hmax,
+                })
+        elif rt == "PAD":
+            dp = body.get("defaultPad") if isinstance(body.get("defaultPad"), dict) else {}
+            hole = body.get("hole") if isinstance(body.get("hole"), dict) else {}
+            hmax = max(float(hole.get("width", 0.0)), float(hole.get("height", 0.0))) * MIL_TO_MM
+            plid = int(body.get("layerId", 1))
+            pads.append({
+                "ref": "BOARD",
+                "pad": str(body.get("num", hdr.get("id", ""))),
+                "net": str(body.get("netName", "") or ""),
+                "layer": "ALL" if (plid == 12 or hmax > 0) else layer_names.get(plid, f"L{plid}"),
+                "type": "THT" if hmax > 0 else "SMD",
+                "x": float(body.get("centerX", 0.0)) * MIL_TO_MM,
+                "y": float(body.get("centerY", 0.0)) * MIL_TO_MM,
+                "w": float(dp.get("width", 0.0)) * MIL_TO_MM,
+                "h": float(dp.get("height", 0.0)) * MIL_TO_MM,
+                "hole": hmax,
+            })
+
+    return {
+        "format": "easyeda_epru",
+        "source_path": source_path,
+        "sha256": sha,
+        "segments": segments,
+        "arcs": [],
+        "vias": vias,
+        "pads": pads,
+        "zones": zones,
+        "regions": regions,
+    }
+
+
 def load_board(path: str) -> dict:
     low = path.lower()
     if low.endswith(".kicad_pcb"):
         return load_kicad(path)
     if low.endswith(".json"):
         return load_board_json(path)
+    if low.endswith(".epru"):
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            raw_lines = fh.read().splitlines()
+        return _parse_epru_lines(raw_lines, path, sha256_file(path))
     if low.endswith((".epcb", ".epcb2")):
-        raw_lines = open(path, encoding="utf-8", errors="ignore").read().splitlines()
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            raw_lines = fh.read().splitlines()
+        if any("||" in l for l in raw_lines[:20]):
+            return _parse_epru_lines(raw_lines, path, sha256_file(path))
         return _parse_epcb_lines(raw_lines, path, sha256_file(path))
     if low.endswith((".epro2", ".zip")):
         sha = sha256_file(path)
         with zipfile.ZipFile(path) as zf:
+            epru_cand = [n for n in zf.namelist() if n.lower().endswith(".epru")]
+            if epru_cand:
+                epru_cand.sort(key=lambda n: zf.getinfo(n).file_size, reverse=True)
+                raw_lines = zf.read(epru_cand[0]).decode("utf-8", errors="ignore").splitlines()
+                return _parse_epru_lines(raw_lines, path, sha)
             cand = [n for n in zf.namelist() if n.lower().endswith((".epcb", ".epcb2"))]
             if not cand:
-                raise ValueError("No .epcb/.epcb2 entry inside archive")
+                raise ValueError("No .epru/.epcb/.epcb2 entry inside archive")
             # Pick largest PCB file
             cand.sort(key=lambda n: zf.getinfo(n).file_size, reverse=True)
             raw_lines = zf.read(cand[0]).decode("utf-8", errors="ignore").splitlines()
@@ -751,6 +1011,48 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
         ret_le15 = sum(1 for d in dists if d <= 1.5)
         ret_med = round(dists[len(dists) // 2], 3)
 
+    # PLANE-NC-001: EasyEDA Pro inner-plane pours flood over net="" (NC) plated TH pads unless covered by a NO_POURS keepout!
+    unprotected_nc_th = []
+    zones = board.get("zones", [])
+    regions = board.get("regions", [])
+    if board.get("format") == "easyeda_epru" and zones:
+        inner_pours = [z for z in zones if z.get("layer_id", 0) >= 15 and z.get("net") and (z.get("points") or z.get("bbox"))]
+        no_pour_regs = [
+            r for r in regions
+            if any(str(pt).upper() in ("7", "COPPER", "NO_POURS", "POUR", "ALL") for pt in r.get("prohibit_types", []))
+            or "NO_POUR" in r.get("region_type", "").upper()
+        ]
+        for p in pads:
+            if p.get("type") != "THT":
+                continue
+            if p.get("net", "").strip():
+                continue
+            # Ignore pure mechanical NPTH mounting holes (no copper annular ring around drill or MH* ref)
+            hole = float(p.get("hole", 0.0))
+            max_pad = max(float(p.get("w", 0.0)), float(p.get("h", 0.0)))
+            if hole <= 0.0 or max_pad <= hole + 0.05:
+                continue
+            if re.match(r'^(?:MH|H|FID|BOARD)\d*', str(p.get("ref", "")).upper()):
+                continue
+            px, py = float(p["x"]), float(p["y"])
+            for z in inner_pours:
+                if not _pt_in_poly_or_bbox(px, py, z.get("points", []), z.get("bbox")):
+                    continue
+                covered = any(
+                    r.get("layer_id") == z.get("layer_id") and _pt_in_poly_or_bbox(px, py, r.get("points", []), r.get("bbox"))
+                    for r in no_pour_regs
+                )
+                if not covered:
+                    unprotected_nc_th.append({
+                        "rule_id": "PLANE-NC-001",
+                        "ref": p.get("ref", "?"),
+                        "pad": p.get("pad", "?"),
+                        "layer": z.get("layer", ""),
+                        "plane_net": z.get("net", ""),
+                        "x_mm": round(px, 3),
+                        "y_mm": round(py, 3),
+                    })
+
     tot_len = sum(by_layer_len.values()) or 1.0
     tot_ex = exit_orth + exit_45 + exit_other
 
@@ -780,6 +1082,7 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
         "branches": len(branches),
         "dangling_stubs": len(dangling_stubs),
         "detour_or_many_vias_nets": len(detour_findings),
+        "unprotected_nc_th_pads": len(unprotected_nc_th),
         "smd_pad_exits": {
             "total": tot_ex,
             "axial_pct": round(100.0 * exit_orth / tot_ex, 1) if tot_ex else None,
@@ -793,7 +1096,7 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "le_1_5mm_pct": round(100.0 * ret_le15 / len(sig_vias), 1) if (gnd_vias and sig_vias) else None,
             "median_mm": ret_med,
         },
-        "gate_passed": (len(right_free) == 0 and len(acute_free) == 0),
+        "gate_passed": (len(right_free) == 0 and len(acute_free) == 0 and len(unprotected_nc_th) == 0),
     }
 
     return {
@@ -807,6 +1110,7 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "short_jogs": short_jogs,
             "dangling_stubs": dangling_stubs,
             "detour_or_many_vias": detour_findings,
+            "unprotected_nc_th_pads": unprotected_nc_th,
         },
         "nets": net_summary,
     }

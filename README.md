@@ -19,7 +19,7 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── rules/
-            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 4.2.0，54 条带证据等级与量化门禁）
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 4.4.0，60 条带证据等级与量化门禁）
             ├── references/
             │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
             │   ├── domain-02-smps-power-integrity-10cases.md # 领域 2：开关电源与电源完整性 10/10 经典实板专著 + 图集
@@ -37,21 +37,21 @@
             │   ├── learning-platforms.md                # 国内外权威大师与原厂学习平台清单与四阶段成长路线
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B/7525、MLCC 防弯裂纹、拼板、阶梯钢网、ICT DFT 与嘉立创 DFM
-            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已圆满迭代至 v4.2，54 条规则全栈封版）
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v4.4，60 条规则全栈闭环）
             │   ├── measurements/                        # SHA-256 校验的原始工程来源、48 板原理图审计、逐网坐标量测与试改 CSV 数据库
             │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
-                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（54 条规则）
-                ├── sch_auditor.py                       # 多格式原理图架构/BOM/降额/电路陷阱审查器（KiCad 5-9 & EasyEDA .esch2/.epro2）
-                ├── test_sch_auditor.py                  # 原理图审查器自动化回归单元测试（10 项单测）
-                ├── dfa_auditor.py                       # 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（板边定向/螺丝应力/Mark/TP）
-                ├── test_dfa_auditor.py                  # 量产 DFA 审查器自动化回归单元测试（4 项单测）
-                ├── route_auditor.py                     # 多格式坐标级走线审查器（KiCad 5–9 / EasyEDA Pro .epcb/.epro2/board.json）
+                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（60 条规则）
+                ├── sch_auditor.py                       # 多格式原理图架构/电路物理/BOM/降额/SCH↔PCB 审查器（KiCad 5-9 & EasyEDA .esch2/.epru/.epro2）
+                ├── test_sch_auditor.py                  # 原理图审查器自动化回归单元测试（16 项单测）
+                ├── dfa_auditor.py                       # 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（KiCad .kicad_pcb + EasyEDA .epro2/.epru）
+                ├── test_dfa_auditor.py                  # 量产 DFA 审查器自动化回归单元测试（5 项单测）
+                ├── route_auditor.py                     # 多格式坐标级走线与内层禁铜审查器（KiCad 5–9 / EasyEDA Pro .epcb/.epcb2/.epru/.epro2 / board.json）
                 ├── route_surgeon.py                     # 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）
-                ├── test_route_tools.py                  # 规则与走线引擎自动化回归单元测试（13 项单测）
-                └── pcb_calc.py                          # 零依赖 Python 电路/PDN/DFA 核算、走线/过孔/间隙计算与嘉立创 DFM 校核工具（17 类）
+                ├── test_route_tools.py                  # 规则与走线引擎自动化回归单元测试（14 项单测）
+                └── pcb_calc.py                          # 零依赖 Python 电路/晶振CL/AbsMax/PDN/DFA 核算与嘉立创 DFM 校核工具（19 类）
 ```
 
 ---
@@ -67,15 +67,17 @@
 ### 3. 独立运行工程计算与 DFM 校核脚本（Python 3，零第三方依赖）
 
 ```bash
-# 校验规则库 Schema + 三大引擎 27 项单元测试 + 17 类计算器自测
+# 校验规则库 Schema（60 条）+ 三大引擎 35 项单元测试 + 19 类计算器自测
 python .agents/skills/schematic-pcb-design/scripts/validate_rules.py
 python .agents/skills/schematic-pcb-design/scripts/test_sch_auditor.py
 python .agents/skills/schematic-pcb-design/scripts/test_route_tools.py
 python .agents/skills/schematic-pcb-design/scripts/test_dfa_auditor.py
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py self-test
 
-# 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查 + 钢网面积比 / 拼板利用率核算
-python .agents/skills/schematic-pcb-design/scripts/dfa_auditor.py board.kicad_pcb
+# 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查（支持 .kicad_pcb / .epro2 / .epru）+ 晶振 CL / 引脚 AbsMax / 钢网 / 拼板核算
+python .agents/skills/schematic-pcb-design/scripts/dfa_auditor.py board.epro2
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py crystal-cl --cl-pf 20 --cstray-pf 4.5 --c1-pf 30 --c2-pf 30
+python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py pin-absmax --vin-nom 12 --vin-max 24.4 --pin-absmax 7.0 --r-top-kohm 100 --r-bot-kohm 22 --v-en-on 1.22
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py stencil-ratio --length-mm 0.24 --width-mm 0.24 --thickness-mm 0.12 --shape circle
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py panel-util --board-w-mm 60 --board-h-mm 40 --nx 2 --ny 3 --method vcut --rail-mm 5
 

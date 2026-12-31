@@ -203,6 +203,31 @@ class TestRouteTools(unittest.TestCase):
         finally:
             os.remove(tpath)
 
+    def test_easyeda_epru_loader_and_plane_nc_keepout_guard(self):
+        import tempfile
+        def _write_epru(path: str, with_keepout: bool):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{"type":"DOCHEAD"}||{"docType":"FOOTPRINT","uuid":"fp_sw"}|\n')
+                f.write('{"type":"PAD","id":"p3"}||{"num":"3","centerX":0,"centerY":0,"layerId":12,"defaultPad":{"width":78.74,"height":78.74,"padType":"ROUND"},"hole":{"width":40.0,"height":40.0}}|\n')
+                f.write('{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"pcb1"}|\n')
+                f.write('{"type":"LAYER","id":"[1,15]"}||{"layerId":15,"layerName":"Inner1","use":true}|\n')
+                f.write('{"type":"COMPONENT","id":"c_sw"}||{"x":1000,"y":1000,"angle":0,"layerId":1,"attrs":{"Designator":"SW1","Footprint":"fp_sw"}}|\n')
+                f.write('{"type":"POUR","id":"z1"}||{"netName":"GND","layerId":15,"path":[[0,0,2000,0,2000,2000,0,2000]]}|\n')
+                if with_keepout:
+                    f.write('{"type":"REGION","id":"r1"}||{"layerId":15,"regionType":"PROHIBIT","prohibitType":["COPPER"],"path":[[900,900,1100,900,1100,1100,900,1100]]}|\n')
+
+        with tempfile.TemporaryDirectory() as td:
+            p_bad = os.path.join(td, "no_keepout.epru")
+            p_ok = os.path.join(td, "with_keepout.epru")
+            _write_epru(p_bad, with_keepout=False)
+            _write_epru(p_ok, with_keepout=True)
+            rep_bad = ra.audit_board(ra.load_board(p_bad))
+            rep_ok = ra.audit_board(ra.load_board(p_ok))
+            self.assertEqual(rep_bad["summary"]["unprotected_nc_th_pads"], 1)
+            self.assertFalse(rep_bad["summary"]["gate_passed"])
+            self.assertEqual(rep_ok["summary"]["unprotected_nc_th_pads"], 0)
+            self.assertTrue(rep_ok["summary"]["gate_passed"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

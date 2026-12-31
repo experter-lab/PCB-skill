@@ -111,6 +111,29 @@ class TestDfaAuditor(unittest.TestCase):
             rep = da.audit_dfa(pcb)
             self.assertEqual(rep["summary"]["mlcc_edge_p1"], 0)
 
+    def test_easyeda_epru_dfa_mlcc_and_fiducials(self):
+        with tempfile.TemporaryDirectory() as td:
+            epru = os.path.join(td, "sample.epru")
+            # 1000 mil = 25.4 mm; board 0..2000 x 0..2000 mil (50.8 x 50.8 mm)
+            with open(epru, "w", encoding="utf-8") as f:
+                f.write('{"type":"DOCHEAD"}||{"docType":"FOOTPRINT","uuid":"fp_0805"}|\n')
+                f.write('{"type":"META","id":"META"}||{"title":"C0805"}|\n')
+                f.write('{"type":"PAD","id":"p1"}||{"num":"1","centerX":-37.4,"centerY":0,"layerId":1,"defaultPad":{"width":40,"height":55},"hole":{"width":0,"height":0}}|\n')
+                f.write('{"type":"PAD","id":"p2"}||{"num":"2","centerX":37.4,"centerY":0,"layerId":1,"defaultPad":{"width":40,"height":55},"hole":{"width":0,"height":0}}|\n')
+                f.write('{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"pcb1"}|\n')
+                f.write('{"type":"POLY","id":"edge"}||{"layerId":11,"path":[[0,0,2000,0,2000,2000,0,2000]]}|\n')
+                f.write('{"type":"PAD","id":"mh1"}||{"num":"MH1","centerX":196.85,"centerY":196.85,"layerId":12,"hole":{"width":126.0,"height":126.0}}|\n')
+                for idx, (fx, fy) in enumerate(((100, 1900), (1900, 1900), (1900, 100)), 1):
+                    f.write(f'{{"type":"PAD","id":"fid{idx}"}}||{{"num":"FID{idx}","centerX":{fx},"centerY":{fy},"layerId":1,"hole":{{"width":0,"height":0}}}}|\n')
+                # C1 at (1000, 94.5 mil = 2.40 mm) rot=90 -> perpendicular to bottom edge -> P1!
+                f.write('{"type":"COMPONENT","id":"c1"}||{"x":1000,"y":94.5,"angle":90,"layerId":1,"attrs":{"Designator":"C1","Name":"10uF","Footprint":"fp_0805"}}|\n')
+            rep = da.audit_dfa(epru)
+            s = rep["summary"]
+            self.assertEqual(s["mounting_holes"], 1)
+            self.assertEqual(s["fiducials"], 3)
+            self.assertEqual(s["mlcc_total"], 1)
+            self.assertEqual(s["mlcc_edge_p1"], 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
