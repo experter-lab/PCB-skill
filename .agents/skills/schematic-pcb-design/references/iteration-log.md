@@ -439,3 +439,20 @@
   4. **原理图物理守卫跨 EDA 全对齐（[`scripts/sch_auditor.py`](../scripts/sch_auditor.py) `v4.5.0`）**：抽象统一 `_run_circuit_physics_guards` 与 `_extract_kicad_modern_sheet_graph`，使 KiCad 6–9 `.kicad_sch` 与嘉立创 EDA 共享全套 6 项物理守卫（`test_sch_auditor.py` 扩至 `17/17`）。
   5. **新增 `ldo-thermal`（第 20 类计算器）与规则 `PWR-THERM-001`（第 61 条规则，Schema `4.5.0`）**：[`scripts/pcb_calc.py`](../scripts/pcb_calc.py) 新增线性稳压器结温/压差/安全输入上限核算。
   6. **沉淀嘉立创标准复用工具包**：新增 [`references/easyeda-pro-workflow-kit.md`](./easyeda-pro-workflow-kit.md) 与 [`scripts/lceda_workflow_helper.py`](../scripts/lceda_workflow_helper.py)（提供 `audit-all` 一键三合一验收、`plan-nc-keepouts` 自动生成 `NO_POURS` 代码、`render-layer` 独立渲染并校验底面哈希）。
+
+---
+
+### v5.0-m1 — 2026-12-31 | Module 1：从“负向 0 DRC（70 分）”跃升至“正向商业级布局架构与 Pin-Swap 平面化”（66 条规则）
+
+- **触发原因（用户直击要害给两块成品板打出 70/100）**：尽管 `SmartParking_6Slot_4L_V2` 与 `AD8231_3CH_2StageFilter_V2` 均已通过 `DRC=0 / SCH=100 / ROUTE=PASS / DFA=PASS`，用户诚实评价两块板子整体布局空间均衡度、走线拓扑合理性仍仅值 70 分，要求启动系统化的 **5 模块 `PCB-skill v5.0` 深度研究与 Skill 重构计划**，先炼成硬规则与代码审计器，再于 Module 5 重塑两板冲刺 95+。
+- **Module 1 权威文献与 12 块商业板实测证据**：
+  - 深度学习 Robert Feranec (FEDEVEL)、Altium Placement Guidelines、IPC-7351B、Henry Ott (*EMC Engineering*)、ST `AN2586`/`AN4488`/`AN2867` 与 Raspberry Pi 官方硬件规范；
+  - 新下载 3 块树莓派官方 KiCad 生产板（`CM4IOv5`、`RP2040-Minimal`、`RP2040-VGA`）并联合 9 块精选商用板（`STM32F4_REV2`、`STM32H7_Board`、`Antmicro_CM4`、`BenchPod_Analog`、`OpenCOVG_DAQ`、`LibreSolar_BMS`、`LibreSolar_MPPT`、`LibreVNA`、`Pandore_Audio`），与我方 2 块 `.epro2` 共 **14 块真实板卡**同台坐标级量测（完整 SHA-256 数据集见 [`measurements/v50_module1_floorplan_benchmarks.csv`](./measurements/v50_module1_floorplan_benchmarks.csv) 与 [`figures/v50_module1_floorplan_benchmarks.png`](./figures/v50_module1_floorplan_benchmarks.png)）。
+- **通过正向量化直接揪出我方两板“70 分病根”（旧版 3 维门禁完全放过）**：
+  1. **`SmartParking_6Slot_4L_V2`（正向布局分 `77/100 C`）**：`J3/J13/J14` 3 颗外部线缆接插件埋入板腹 `14.2–25.5 mm`（板边率仅 `76.9%` vs 7/12 商用板 `100%`）；未做 STM32 `US1..6` Pin-Swap 导致 `XingN = 0.858`（8 块单板商用参考仅 `0.07–0.68`）；晶振 `Y1` 朝向 Buck 侧距 `L1` 仅 `18.14 mm`（商用异侧 `23.8–54.2 mm`）；大电解 `C1` 孤悬左下角距 `U1` 达 `15.17 mm`。
+  2. **`AD8231_3CH_2StageFilter_V2`（正向布局分 `63/100 D`）**：`H2/H3` 12P 数字排针直接插在 `CH1/CH2/CH3` 模拟 IC 核心包络内（`Int=2` vs 9/12 商用板 `Int=0`）；单条 25% 宽度垂直条带塞进 **`49.3%`** 器件（商用 `<= 43%`）；最隐蔽的真实硬件瑕疵——**全部 6 颗 `AD8231` 因 QFN 旋转方向导致 `Pin 5 (PWR_5V)` 距去耦电容达 `5.82 mm`（`Decap<=4.5mm` 仅 `75%` vs `BenchPod 96% / 1.24 mm`、`STM32F4/BMS/Pandore 100%`）**！
+- **反向固化到 Skill 的代码、规则与手册升级**：
+  1. 新增跨 EDA 零依赖正向布局审查器 [`scripts/placement_auditor.py`](../scripts/placement_auditor.py) `v5.0.0`（支持 KiCad 5–10 含最新 `(net "...")` 语法与 EasyEDA `.epro2/.epru`，8 维正向打分 + QFP 拐角凹位防误报 + 词边界端子排防误判）及 [`scripts/test_placement_auditor.py`](../scripts/test_placement_auditor.py)（`7/7` 单测全绿）；
+  2. 升级 [`scripts/lceda_workflow_helper.py`](../scripts/lceda_workflow_helper.py) `audit-all` 为**四维总签收门禁（`SCH + PLACE + ROUTE + DFA`）**，支持 `--min-place-score 85`；
+  3. 新增 Module 1 专著 [`references/floorplan-architecture-mastery.md`](./floorplan-architecture-mastery.md)（含两板 70→95+ 完整重构布局蓝图）及出版级四联图；
+  4. [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 Schema `5.0.0-m1`，新增 5 条可机检布局硬规则（`FLR-EDGE-001`、`FLR-DENS-001`、`FLR-PLANAR-001`、`FLR-DECAP-001`、`FLR-ISO-001`，规则总数 **`61 → 66`** 条），并同步写入 `.agents/rules/schematic-pcb-design.md`、`SKILL.md` 与 `design-review-checklist.md`。

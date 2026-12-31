@@ -31,6 +31,7 @@
 ## 阶段二：PCB 布局与走线评审（Layout & Routing Review）
 
 ### P0 阻断项（必须全过）
+- [ ] **正向布局架构与 Pin-Swap 平面化门禁（`placement_auditor.py --min-score 85` / `FLR-*`）**：在拉第一根线之前运行 [`scripts/placement_auditor.py`](../scripts/placement_auditor.py) 达到 **`Score >= 85` 且 `p0_count == 0`**——外部多针接插件贴边 `>= 95%`（`0` 颗排针侵入核心/模拟 IC 包络）、4×3 密度均衡（单 25% 条带占比 `<= 43%`）、MCU/接口完成 Pin-Swap 平面化（单板 `XingN <= 0.60`）、最终旋转角下 `>= 90%` IC 电源脚距去耦 `<= 4.5 mm`、晶振居 MCU 异侧距开关电感 `>= 20 mm`（`< 8 mm` P0 阻断）且大容值输入电容距稳压器 `<= 12 mm`。
 - [ ] **机械、Phase 1 3D 金属罩余量与无源解缠（`PLANE-NC-001`）**：板框尺寸、定位孔垫片禁布区（**M3 直径 `>= 7.5–8.0 mm`**）、接插件齐边/探出与开关手指可达性、**布线前 Phase 1 3D 预览核验金属罩通孔件（如 `SS-12D10L5`/DC 座）距邻近 SMD `>= 2.0 mm`** 且完成二端阻容 `0°/180°` 飞线解缠。
 - [ ] **嘉立创 EDA 内层无网通孔禁铜区（`PLANE-NC-001`）**：所有穿过内层 GND/PWR 平面的无网名（`net=""` / `NC`）镀铜通孔焊盘（如 `SW1.3` 空掷脚）均在全部内层平面配置 `NO_POURS`（`PROHIBIT COPPER`）禁铜区（边距 `>= 0.5 mm`），`route_auditor.py` 原生审查 `.epro2` 实测 `unprotected_nc_th_pads == 0`。
 - [ ] **四层叠层与 L4 回流闭环（Rick Hartley）**：精密模拟/混合信号 4 层板优先采用 `S-G-G-S`（推荐 `JLC04161H-3313`）；若采用 `S-G-P-S` 且存在 L1↔L4 换层，必须在换层点旁布置 `100 nF` 缝合去耦电容（而非仅放 GND 过孔）。

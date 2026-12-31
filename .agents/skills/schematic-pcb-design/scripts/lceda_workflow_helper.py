@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Reusable EasyEDA Pro (.epro2 / .epru) engineering workflow helper (v4.5.0).
+Reusable EasyEDA Pro (.epro2 / .epru) engineering workflow helper (v5.0.0-m1).
 Unifies battle-tested primitives distilled from real 4-layer boards:
-  1. `audit-all`        : Run sch_auditor + route_auditor + dfa_auditor in one consolidated PASS/FAIL gate.
+  1. `audit-all`        : Run sch_auditor + placement_auditor + route_auditor + dfa_auditor in one consolidated PASS/FAIL gate.
   2. `plan-nc-keepouts` : Scan unconnected (NC) plated TH pads piercing inner planes & emit exact EasyEDA Pro
                           `pcb_PrimitiveRegion.create(..., [7])` JS snippet (Rule PLANE-NC-001).
   3. `render-layer`     : Render genuine independent Top/Bottom/Inner copper PNG directly from .epro2/.epru
@@ -20,6 +20,7 @@ if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
 import dfa_auditor as da
+import placement_auditor as pa
 import route_auditor as ra
 import sch_auditor as sa
 
@@ -32,16 +33,18 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bool = False) -> int:
+def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bool = False, min_place_score: float = 75.0) -> int:
     sch_rep = sa.audit_schematic(epro_path, pcb_board_path=pcb_board_path)
+    place_rep = pa.audit_placement(epro_path, min_score=min_place_score)
     bd = ra.load_board(epro_path)
     route_rep = ra.audit_board(bd)
     dfa_rep = da.audit_dfa(epro_path)
 
     sch_ok = sch_rep["summary"]["p0_count"] == 0
+    place_ok = bool(place_rep["summary"]["passed"])
     route_ok = bool(route_rep["summary"]["gate_passed"])
     dfa_ok = dfa_rep["summary"]["p0_count"] == 0
-    overall = sch_ok and route_ok and dfa_ok
+    overall = sch_ok and place_ok and route_ok and dfa_ok
 
     summary = {
         "source": os.path.abspath(epro_path),
@@ -52,6 +55,20 @@ def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bo
             "grade": sch_rep["summary"]["grade"],
             "p0": sch_rep["summary"]["p0_count"],
             "p1": sch_rep["summary"]["p1_count"],
+        },
+        "placement": {
+            "passed": place_ok,
+            "score": place_rep["summary"]["score"],
+            "grade": place_rep["summary"]["grade"],
+            "connector_edge_pct": place_rep["summary"]["connector_edge_pct"],
+            "intruding_headers": place_rep["summary"]["intruding_headers"],
+            "density_cv": place_rep["summary"]["density_cv"],
+            "max_col_share_pct": place_rep["summary"]["max_col_share_pct"],
+            "crossing_density_norm": place_rep["summary"]["crossing_density_norm"],
+            "decap_le_4p5mm_pct": place_rep["summary"]["decap_le_4p5mm_pct"],
+            "xtal_smps_min_mm": place_rep["summary"]["xtal_smps_min_mm"],
+            "p0": place_rep["summary"]["p0_count"],
+            "p1": place_rep["summary"]["p1_count"],
         },
         "routing": {
             "passed": route_ok,
@@ -82,6 +99,8 @@ def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bo
         tag = "PASS" if overall else "FAIL"
         print(f"[AUDIT-ALL {tag}] {os.path.basename(epro_path)}")
         print(f"  SCH   : {'PASS' if sch_ok else 'FAIL'} | {summary['schematic']['score']}/100 ({summary['schematic']['grade']}) | P0={summary['schematic']['p0']} P1={summary['schematic']['p1']}")
+        pl = summary["placement"]
+        print(f"  PLACE : {'PASS' if place_ok else 'FAIL'} | {pl['score']}/100 ({pl['grade']}) | EdgeConn={pl['connector_edge_pct']}% Int={pl['intruding_headers']} ColMax={pl['max_col_share_pct']}% XingN={pl['crossing_density_norm']} Decap={pl['decap_le_4p5mm_pct']}% P0={pl['p0']} P1={pl['p1']}")
         print(f"  ROUTE : {'PASS' if route_ok else 'FAIL'} | segs={summary['routing']['total_segments']} frags={summary['routing']['fragments_lt_0_5mm_pct']}% jogs={summary['routing']['short_jogs_pct']}% free90={summary['routing']['free_90']} dangling={summary['routing']['dangling_stubs']} ncTH={summary['routing']['unprotected_nc_th_pads']}")
         if summary["routing"]["gate_failures"]:
             print(f"          failures={summary['routing']['gate_failures']}")
@@ -199,9 +218,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="EasyEDA Pro v4.5 reusable workflow helper")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p1 = sub.add_parser("audit-all", help="Run unified SCH + ROUTE + DFA signoff gate on .epro2/.epru")
+    p1 = sub.add_parser("audit-all", help="Run unified SCH + PLACE + ROUTE + DFA signoff gate on .epro2/.epru")
     p1.add_argument("board", help="Path to .epro2 or .epru")
     p1.add_argument("--pcb-board", default=None, help="Optional board.json for SCH-PARITY-001")
+    p1.add_argument("--min-place-score", type=float, default=75.0, help="Minimum floorplan placement score (default 75, commercial target 85)")
     p1.add_argument("--json", action="store_true")
 
     p2 = sub.add_parser("plan-nc-keepouts", help="Generate EasyEDA Pro NO_POURS JS for plated NC TH pads")
@@ -216,7 +236,7 @@ def main(argv=None) -> int:
 
     args = ap.parse_args(argv)
     if args.cmd == "audit-all":
-        return cmd_audit_all(args.board, args.pcb_board, args.json)
+        return cmd_audit_all(args.board, args.pcb_board, args.json, args.min_place_score)
     if args.cmd == "plan-nc-keepouts":
         return cmd_plan_nc_keepouts(args.board, args.margin_mm)
     if args.cmd == "render-layer":

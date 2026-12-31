@@ -31,6 +31,7 @@ description: >-
 - **领域 7（高密互联、细间距 BGA / POFV 与柔性电路板 10/10 经典实板五维专著）**：查阅 TI `AN-1112` DSBGA/WCSP、`AM62x`/`AM62Lx` 0.5 mm VCA 6 层逃逸、`AM654x` 14 层 DDR4 奇偶字节分层、`OrangeCrab` 6L 0.5 mm BGA、`ButterStick` 8L 616 颗 VIPPO、`Antmicro CM4` 双 0.4 mm 板对板真圆弧与工业标杆 `.kicad_sch`、及 `Alvium MIPI CSI-2`/`RPi LED`/`CPQ` 柔性 FPC 10 大实板五维拆解与图集，阅读 [references/domain-07-hdi-bga-fpc-10cases.md](./references/domain-07-hdi-bga-fpc-10cases.md)。
 - **领域 8（通用嵌入式混合信号与传感器融合 10/10 经典实板五维收官专著）**：查阅 TI `SLVA888C`/`TPS25750EVM` 百瓦 USB-C PD、ST `TN0018 Rev 8` MEMS 防应力净空、TI `SLAA872` Class-D/I2S 音频、双核 `STM32H753` 三冗余 IMU 飞控、`Pandore CS4272` 25 页音频与 4 条真实回板勘误、`PocketPD`/`STUSB4500`/`SGTL5000`/`ICM-42688`/`STM32H7S3` 10 大实板五维拆解与图集，阅读 [references/domain-08-embedded-sensor-fusion-10cases.md](./references/domain-08-embedded-sensor-fusion-10cases.md)。
 - **真实大师板与官方 EVM 视觉拆解图鉴（跨领域母本总览）**：需要对比原厂实板铜皮、过孔阵、外层留白与识别反例时，阅读 [references/reference-board-teardowns.md](./references/reference-board-teardowns.md)。
+- **整板布局学、空间均衡与 Pin-Swap 平面化专著（v5.0 Module 1）**：查阅 Feranec/Altium/Henry Ott/IPC-7351B/ST AN2867 五大布局铁律、12 块商业板 vs 2 块 70 分板全量化实测对标及 `FLR-*` 正向门禁，阅读 [references/floorplan-architecture-mastery.md](./references/floorplan-architecture-mastery.md)。
 - **工程级布局与走线几何范式图谱（Layout Patterns Cookbook）**：动手布局和走线前，按模块直接查表套用经实板验证的 8 大几何配方，阅读 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md)。
 - **高精度模拟、仪表放大器（AD8231/INA）、有源滤波与 LFCSP 工艺**：阅读 [references/precision-analog-inamp-layout.md](./references/precision-analog-inamp-layout.md)。
 - **学习平台与成长路径**：当用户询问去哪学画原理图/PCB 走线或需要学习路线时，阅读 [references/learning-platforms.md](./references/learning-platforms.md)。
@@ -42,12 +43,13 @@ description: >-
 - **嘉立创 EDA V4.1.x 安全原语与防返工工作流手册**：实测验证的 API 签名、`NO_POURS` 禁铜、Phase 1 3D 预检与底面独立渲染规范，见 [references/easyeda-pro-workflow-kit.md](./references/easyeda-pro-workflow-kit.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.5.0` / **61 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `5.0.0-m1` / **66 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
   - 多格式原理图架构、跨 EDA 电路物理（KiCad 6–9 + 嘉立创EDA 均覆盖 `EN` 绝对耐压/晶振 $C_L$/SPDT 电源开关防短路/仪表放大器 `REF` 开环与 `C0G` 介质/极性反转/4 脚开关分网）、BOM/降额与 SCH↔PCB 一致性审查器：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
+  - 跨 EDA 正向整板布局与 Pin-Swap 平面化质量审查器（原生支持 KiCad 5–10 `.kicad_pcb` 与嘉立创EDA `.epro2`/`.epru`，0–100 正向打分，卡板边接插件/排针插队/空间密度均衡/规模归一化飞线交叉/真贴脚去耦/晶振-SMPS 异侧隔离/孤立大电容）：[scripts/placement_auditor.py](./scripts/placement_auditor.py)（单测：[scripts/test_placement_auditor.py](./scripts/test_placement_auditor.py)）；
   - 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（支持 KiCad `.kicad_pcb` 与嘉立创EDA `.epro2`/`.epru` 板边定向/螺丝应力/Mark/TP/丝印朝向）：[scripts/dfa_auditor.py](./scripts/dfa_auditor.py)（单测：[scripts/test_dfa_auditor.py](./scripts/test_dfa_auditor.py)）；
   - 多格式坐标级走线与内层禁铜硬门禁审查器（原生支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epru/.epro2` 与 `board.json`，硬卡 `free90=0 / acute=0 / dangling=0 / ncTH=0 / frags<=30% / short_jogs<=10%`）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
   - 净空验证几何拐角与八方向阶梯去碎线试改器（共线归并、焊盘/过孔狗腿对齐、多段阶梯化简、微折消除、`90°→45°` 斜切、`RT-11B` 长斜线约束）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
-  - 嘉立创 EDA 复用工作流工具（一键 `audit-all` 三合一签收、`plan-nc-keepouts` 自动生成 `NO_POURS` 代码、`render-layer` 独立渲染并校验底面哈希）：[scripts/lceda_workflow_helper.py](./scripts/lceda_workflow_helper.py)；
+  - 嘉立创 EDA 复用工作流工具（一键 `audit-all` 四合一签收 `SCH+PLACE+ROUTE+DFA`、`plan-nc-keepouts` 自动生成 `NO_POURS` 代码、`render-layer` 独立渲染并校验底面哈希）：[scripts/lceda_workflow_helper.py](./scripts/lceda_workflow_helper.py)；
   - 自动化回归单元测试：[scripts/test_route_tools.py](./scripts/test_route_tools.py)；
   - 工程计算、原理图电路核算（含 `ldo-thermal` 线性稳压器热耗结温）与 DFM 自动化校核脚本：[scripts/pcb_calc.py](./scripts/pcb_calc.py)。
 
@@ -93,7 +95,7 @@ description: >-
 1. 导入板框，优先锁定固定结构件（安装孔、外部接插件、开关、显示/传感器、天线净空区）。
 2. 按“电源区 / 数字核心区 / 模拟敏感区 / 接口与 ESD 防护区”划分区块与总线走廊（先对照 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md) 套用对应模块几何范式，严禁把数字排针插在模拟通道中间），核心 IC 居中摆放，多通道模块采用单通道精雕 + 坐标克隆（Room Copy）。
 3. 遵循“核心器件单面优先 + 关键外围紧贴”：去耦电容紧贴电源引脚、晶振紧贴时钟引脚、TVS 紧贴接口焊盘、DC-DC 输入电容/电感/二极管形成最小高频热环路。
-4. **阶段门禁**：在锁定布线前即导出 **Phase 1 3D 预览**核查金属罩通孔件（拨动开关/DC 座/端子排）真实 3D 外壳距邻近 SMD `>= 2.0 mm`、无机械干涉；完成二端对称阻容 `0°/180°` 飞线解缠，飞线流向顺畅，关键敏感区彼此隔离。
+4. **阶段门禁**：在锁定布线前即导出 **Phase 1 3D 预览**核查金属罩通孔件（拨动开关/DC 座/端子排）真实 3D 外壳距邻近 SMD `>= 2.0 mm`、无机械干涉；完成二端对称阻容 `0°/180°` 飞线解缠与 MCU/排针 Pin-Swap 平面化；并运行 `scripts/placement_auditor.py <board.epro2|board.kicad_pcb> --min-score 85` 确认正向布局分 `>= 85`（`p0_count == 0`、`intruding_headers == 0`、单带占比 `<= 43%`、`XingN <= 0.60`、`Y1↔L_SW >= 20 mm`），未达标禁止开始走线！
 
 ### 阶段 3：关键网络优先布线（Critical-First Routing）
 按严格优先级并对照 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md) 几何走廊范式依次布线（严禁直接用网格自动寻路拼出锯齿碎线），详见 [references/pcb-layout-routing.md](./references/pcb-layout-routing.md)：

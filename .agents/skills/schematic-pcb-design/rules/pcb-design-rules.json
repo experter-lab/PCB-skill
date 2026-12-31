@@ -1,8 +1,8 @@
 {
-  "schema_version": "4.5.0",
-  "skill_version": "v4.5",
+  "schema_version": "5.0.0-m1",
+  "skill_version": "v5.0-m1",
   "updated_at": "2026-12-31",
-  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-9 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, floorplan, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
+  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -1061,6 +1061,89 @@
       },
       "check_entrypoint": "scripts/pcb_calc.py ldo-thermal",
       "rationale": "High-drop linear regulators (e.g. 12V->5V on SOT-223/TO-252 at >=200 mA) easily exceed 125-180 C Tj without forced copper area or a Buck pre-stage; pcb_calc.py ldo-thermal enforces dropout and thermal ceiling upfront in Phase 0."
+    },
+    {
+      "id": "FLR-EDGE-001",
+      "domain": "floorplan",
+      "title": "External connector perimeter discipline (>=80% baseline / >=95% commercial) and zero multi-pin header intrusion inside active IC core hull",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["Feranec_FEDEVEL_Floorplanning", "Henry_Ott_EMC_IO_Wall", "v50_Module1_12Board_Benchmark"],
+      "quantitative_gate": {
+        "external_connector_edge_band_max_mm": 10.0,
+        "min_external_connector_edge_pct_baseline": 80.0,
+        "min_external_connector_edge_pct_commercial": 95.0,
+        "intruding_multipin_headers_inside_ic_hull": 0
+      },
+      "check_entrypoint": "scripts/placement_auditor.py",
+      "rationale": "7/12 commercial reference boards achieve 100% perimeter connector alignment and 9/12 have 0 intruding headers; burying external cable headers (SmartParking J3/J13/J14) or sandwiching 12-pin headers between analog IC rows (AD8231 H2/H3) fragments routing corridors and degrades analog purity."
+    },
+    {
+      "id": "FLR-DENS-001",
+      "domain": "floorplan",
+      "title": "Spatial density balance across 4x3 grid (CV <=0.78, single 25%-strip share <=43%, void <=38%) and zero same-side pad collisions",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["IPC_7351B_Courtyards", "Altium_Placement_Guidelines", "v50_Module1_12Board_Benchmark"],
+      "quantitative_gate": {
+        "grid_4x3_density_cv_target_max": 0.78,
+        "max_single_25pct_strip_share_pct": 43.0,
+        "max_empty_void_diam_ratio": 0.38,
+        "same_side_distinct_net_pad_collisions": 0
+      },
+      "check_entrypoint": "scripts/placement_auditor.py",
+      "rationale": "Balanced commercial boards (Antmicro CM4 CV=0.37, LibreVNA CV=0.40/ColMax=28.5%, Pandore CV=0.48/ColMax=33.8%) avoid cramming half the board into one strip (AD8231 V2 ColMax=49.3%) while leaving empty voids."
+    },
+    {
+      "id": "FLR-PLANAR-001",
+      "domain": "floorplan",
+      "title": "Pre-routing Pin-Swapping and block rotation to keep scale-invariant ratline crossing density <=0.60 on single-board designs",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["Feranec_FEDEVEL_PinSwap", "Altium_HPWL_Ratlines", "v50_Module1_12Board_Benchmark"],
+      "quantitative_gate": {
+        "single_board_crossing_density_norm_target": 0.60,
+        "single_board_crossing_density_norm_p1_max": 1.50,
+        "hpwl_norm_p90_max": 0.60
+      },
+      "check_entrypoint": "scripts/placement_auditor.py",
+      "rationale": "Empirical measurement across 8 commercial single-board designs (STM32F4 0.07, RP2040-Min 0.08, BenchPod 0.23, LibreVNA 0.41, LibreSolar BMS 0.48, Pandore 0.50, RP2040-VGA 0.59) proves Pin-Swapping eliminates routing spaghetti before the first trace is laid (vs un-swapped SmartParking V2 at 0.86)."
+    },
+    {
+      "id": "FLR-DECAP-001",
+      "domain": "floorplan",
+      "title": "True IC power-pin-to-decap proximity (>=90% pins <=4.5 mm, median <=2.5 mm) verified after final IC rotation",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["ST_AN2586", "PhilsLab_STM32F4_REV2", "BenchPod_Analog", "v50_Module1_12Board_Benchmark"],
+      "quantitative_gate": {
+        "min_ic_power_pins_within_4p5mm_pct": 90.0,
+        "max_median_decap_dist_mm": 2.5,
+        "max_pins_exceeding_5mm_allowed": 3
+      },
+      "check_entrypoint": "scripts/placement_auditor.py",
+      "rationale": "Top commercial boards keep 93-100% of IC power pins <=4.5 mm from their decoupling cap (median 1.24-2.12 mm); placement_auditor.py caught all 6 AD8231 Pin 5 (VS+) pins on AD8231 V2 sitting 5.82 mm away on the wrong side of the rotated QFN."
+    },
+    {
+      "id": "FLR-ISO-001",
+      "domain": "floorplan",
+      "title": "Crystal-to-SMPS opposite-side MCU spatial isolation (>=20 mm commercial, <8 mm P0 block) and bulk input cap proximity (<=12 mm)",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["Henry_Ott_EMC_QuietZones", "ST_AN2867", "PhilsLab_STM32F4_REV2", "v50_Module1_12Board_Benchmark"],
+      "quantitative_gate": {
+        "xtal_to_smps_inductor_p0_min_mm": 8.0,
+        "xtal_to_smps_inductor_p1_min_mm": 12.0,
+        "xtal_to_smps_inductor_commercial_min_mm": 20.0,
+        "bulk_cap_to_regulator_max_mm": 12.0
+      },
+      "check_entrypoint": "scripts/placement_auditor.py",
+      "rationale": "Commercial boards buffer crystals from switching inductors across the MCU body (Antmicro 23.8, Pandore 25.3, STM32F4 27.4, LibreVNA 36.0, STM32H7 41.3, CM4IO 54.2 mm) and keep bulk electrolytics tightly coupled to Buck/LDO regulators (catching SmartParking V2 Y1@18.1 mm & C1@15.2 mm)."
     }
   ]
 }
