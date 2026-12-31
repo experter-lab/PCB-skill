@@ -1,8 +1,8 @@
 {
-  "schema_version": "5.0.0-m1",
-  "skill_version": "v5.0-m1",
+  "schema_version": "5.0.0-m2",
+  "skill_version": "v5.0-m2",
   "updated_at": "2026-12-31",
-  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
+  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), polygon-first power copper islands & return stitching (PWR-POLY-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -392,18 +392,25 @@
     {
       "id": "PWR-POLY-001",
       "domain": "power_and_thermal",
-      "title": "Power copper polygons (zero thin supply wires) and QFN/LFCSP EP thermal via array",
+      "title": "Polygon-first power copper islands (compact Buck SW 4-18 mm2, <=25% unpoured skinny trunks) and QFN/LFCSP EP thermal via array",
       "severity": "P0_BLOCK",
       "status": "verified",
-      "evidence_level": "vendor_evm",
-      "source_refs": ["ADI_AN772", "TI_TPS7A8801_SBVU027", "TI_TPS7H3301_SLVUAK2B", "TI_DEM_OPA_RGV_SBOU281", "FOC_LL_Board2"],
+      "evidence_level": "measured_pcb",
+      "source_refs": ["ADI_AN772", "TI_SLVA773_TPS54302", "TI_TPS7A8801_SBVU027", "TI_TPS7H3301_SLVUAK2B", "v50_Module2_12Board_Power_Benchmark", "Antmicro_CM4", "USB_PD_JB"],
       "quantitative_gate": {
         "lfcsp_ep_min_vias": 4,
         "lfcsp_ep_via_drill_mm": 0.3,
         "lfcsp_ep_stencil_coverage_pct_min": 50,
-        "lfcsp_ep_stencil_coverage_pct_max": 70
+        "lfcsp_ep_stencil_coverage_pct_max": 70,
+        "sw_node_skinny_lt_0p6mm_allowed": false,
+        "integrated_buck_sw_polygon_max_mm2": 100.0,
+        "integrated_buck_sw_sweet_spot_mm2": [4.0, 18.0],
+        "skinny_only_regulator_ic_count": 0,
+        "unpoured_skinny_pwr_trunk_commercial_max_pct": 26.0,
+        "unpoured_skinny_pwr_trunk_p1_pct": 50.0
       },
-      "rationale": "Exposed pads require >=2x2 (4x4 mm) or 3x3 (>=5x5 mm) thermal/GND vias and 50-70% window-pane stencil; LDO/SMPS main power paths use solid copper polygons."
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Exposed pads require >=2x2/3x3 thermal vias and 50-70% window-pane stencil; 10/12 commercial power boards sculpt outer copper polygons (<=25.4% unpoured skinny trunks) and 12/12 never route Buck SW with <0.6 mm wire (catching AD8231 V2 at 0 polygons / 69% skinny 0.30 mm trunks)."
     },
     {
       "id": "DFM-MECH-001",
@@ -1144,6 +1151,42 @@
       },
       "check_entrypoint": "scripts/placement_auditor.py",
       "rationale": "Commercial boards buffer crystals from switching inductors across the MCU body (Antmicro 23.8, Pandore 25.3, STM32F4 27.4, LibreVNA 36.0, STM32H7 41.3, CM4IO 54.2 mm) and keep bulk electrolytics tightly coupled to Buck/LDO regulators (catching SmartParking V2 Y1@18.1 mm & C1@15.2 mm)."
+    },
+    {
+      "id": "PWR-POLY-002",
+      "domain": "domain02_smps_pi",
+      "title": "Thermal-tab regulator (SOT-223/TO-252/DPAK/EP) direct-connect copper heat-spreader island (>=12 mm2) and thermal via array",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_AN1028_Power_Packages", "TI_SBVA025_Thermal_Metrics", "v50_Module2_12Board_Power_Benchmark"],
+      "quantitative_gate": {
+        "min_thermal_tab_copper_island_mm2": 12.0,
+        "recommended_thermal_tab_copper_island_mm2": 40.0,
+        "thermal_via_drill_mm": 0.30,
+        "thermal_via_pitch_mm_range": [1.0, 1.2],
+        "min_thermal_vias_if_no_large_island": 4
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Up to 90% of heat leaves SOT-223/TO-252 regulators through the tab pad into PCB copper (TI AN-1028); tapping a thermal tab with a bare narrow trace spikes junction temperature by 40-70 C."
+    },
+    {
+      "id": "PWR-POLY-003",
+      "domain": "domain02_smps_pi",
+      "title": "Switcher local GND return-via stitching cluster (>=4-12 vias within 3.5 mm) and high-Z FB trace-not-polygon Kelvin discipline (<=12 mm)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["ADI_AN136_SMPS_Layout", "MPS_AN045_Kelvin_FB", "Antmicro_CM4", "USB_PD_JB", "TPS5430_Buck_5V"],
+      "quantitative_gate": {
+        "min_switcher_gnd_vias_within_3p5mm_p1": 2,
+        "recommended_switcher_gnd_vias_within_3p5mm": 4,
+        "commercial_switcher_gnd_vias_target": [6, 16],
+        "fb_polygon_pour_max_mm2": 5.0,
+        "fb_high_z_trace_max_mm": 12.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Commercial switchers stitch PGND with 4-16 vias within 3.5 mm (Antmicro 12.8, USB_PD_JB 12.0, STM32F4 8.0), while ADI AN-136 / MPS AN045 ban polygon pours on high-Z FB pins and require <=12 mm FB traces (automatically catching TPS5430_Buck_5V 17.45 mm FB anti-pattern)."
     }
   ]
 }

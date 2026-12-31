@@ -19,7 +19,7 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── rules/
-            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 5.0.0-m1，66 条带证据等级与量化门禁）
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 5.0.0-m2，68 条带证据等级与量化门禁）
             ├── references/
             │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
             │   ├── domain-02-smps-power-integrity-10cases.md # 领域 2：开关电源与电源完整性 10/10 经典实板专著 + 图集
@@ -31,6 +31,7 @@
             │   ├── domain-08-embedded-sensor-fusion-10cases.md # 领域 8：USB-C PD / MEMS IMU / 音频 Codec / 多核飞控 10/10 五维收官专著 + 图集
             │   ├── reference-board-teardowns.md         # 跨领域真实大师 PCB/TI 官方 EVM + 反例板逐层拆解图鉴
             │   ├── floorplan-architecture-mastery.md    # v5.0 Module 1：整板布局学、12 商用板 vs 2 基线板对标与 Pin-Swap 平面化专著
+            │   ├── power-polygon-cookbook.md            # v5.0 Module 2：功率电源铜皮造型学、12 商用电源板实测与 5 大 Buck/LDO 铜岛配方
             │   ├── layout-patterns-cookbook.md          # 9 大工程级几何布局与微观走线范式图谱（直接查表复用）
             │   ├── schematic-standards.md               # 原理图双 EDA 工程架构、48 块实板（236 页）审计与三重签核手册（v4.0）
             │   ├── schematic-patterns-cookbook.md       # 原理图 10 大核心电路范式与降额避坑手册（电源树/MLCC/I2C/电平/市电/引脚映射）
@@ -39,22 +40,22 @@
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B/7525、MLCC 防弯裂纹、拼板、阶梯钢网、ICT DFT 与嘉立创 DFM
             │   ├── easyeda-pro-workflow-kit.md          # 嘉立创 EDA V4.1.x 实测安全 API 原语与 Phase 0-4 防返工标准清单
-            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v5.0-m1，66 条规则）
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v5.0-m2，68 条规则）
             │   ├── measurements/                        # SHA-256 校验的原始工程来源、48 板原理图审计、逐网坐标量测与试改 CSV 数据库
             │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
-                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（66 条规则）
+                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（68 条规则）
                 ├── sch_auditor.py                       # 跨 EDA 原理图架构/电路物理/BOM/降额/SCH↔PCB 审查器（KiCad 5-9 & EasyEDA .esch2/.epru/.epro2）
                 ├── test_sch_auditor.py                  # 原理图审查器自动化回归单元测试（17 项单测）
                 ├── placement_auditor.py                 # 跨 EDA 正向整板布局与 Pin-Swap 平面化审查器（KiCad 5-10 & EasyEDA .epro2/.epru，0-100 打分）
                 ├── test_placement_auditor.py            # 正向布局审查器自动化回归单元测试（7 项单测）
                 ├── dfa_auditor.py                       # 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（KiCad .kicad_pcb + EasyEDA .epro2/.epru）
                 ├── test_dfa_auditor.py                  # 量产 DFA 审查器自动化回归单元测试（5 项单测）
-                ├── route_auditor.py                     # 多格式坐标级走线、碎线微折与内层禁铜硬门禁审查器（KiCad / EasyEDA .epro2/.epru / board.json）
+                ├── route_auditor.py                     # 多格式坐标级走线、功率铜皮岛（PWR-POLY-*）、碎线微折与内层禁铜硬门禁审查器（KiCad 5-10 / EasyEDA .epro2/.epru）
                 ├── route_surgeon.py                     # 净空验证几何拐角与八方向阶梯去碎线试改器（90°→45°、焊盘狗腿对齐、阶梯化简）
-                ├── test_route_tools.py                  # 规则与走线引擎自动化回归单元测试（15 项单测）
+                ├── test_route_tools.py                  # 规则、走线与功率铜皮引擎自动化回归单元测试（16 项单测）
                 ├── lceda_workflow_helper.py             # 嘉立创 EDA 复用工作流助手（audit-all 四合一签收 / plan-nc-keepouts / render-layer）
                 └── pcb_calc.py                          # 零依赖 Python 电路/晶振CL/AbsMax/LDO结温/PDN/DFA 核算与嘉立创 DFM 校核工具（20 类）
 ```
@@ -72,7 +73,7 @@
 ### 3. 独立运行工程计算与 DFM 校核脚本（Python 3，零第三方依赖）
 
 ```bash
-# 校验规则库 Schema（66 条）+ 四大引擎 44 项单元测试 + 20 类计算器自测
+# 校验规则库 Schema（68 条）+ 四大引擎 45 项单元测试 + 20 类计算器自测
 python .agents/skills/schematic-pcb-design/scripts/validate_rules.py
 python .agents/skills/schematic-pcb-design/scripts/test_sch_auditor.py
 python .agents/skills/schematic-pcb-design/scripts/test_placement_auditor.py

@@ -21,8 +21,47 @@ import re
 import sys
 import zipfile
 
-RULES_VERSION = "4.5.0"
+RULES_VERSION = "5.0.0-m2"
 MIL_TO_MM = 0.0254
+OUTER_LAYER_NAMES = {"F.Cu", "B.Cu", "*.Cu", "Top", "Bottom", "Top Layer", "Bottom Layer", "TopLayer", "BottomLayer"}
+
+
+def _canon_outer_side(layer: str) -> str:
+    if layer in ("F.Cu", "Top", "Top Layer", "TopLayer"):
+        return "TOP"
+    if layer in ("B.Cu", "Bottom", "Bottom Layer", "BottomLayer"):
+        return "BOT"
+    return ""
+
+
+def _poly_area_mm2(pts: list) -> float:
+    if not pts or len(pts) < 3:
+        return 0.0
+    s = 0.0
+    n = len(pts)
+    for i in range(n):
+        x1, y1 = pts[i]
+        x2, y2 = pts[(i + 1) % n]
+        s += x1 * y2 - x2 * y1
+    return abs(0.5 * s)
+
+
+def _is_power_net_v5(name: str) -> str:
+    """Unified cross-EDA net classifier catching KiCad 5-10 (+3.3V, /+3.3v, +1V1, +3.3VA) & EasyEDA rails."""
+    if not name:
+        return "NC"
+    base = name.split("/")[-1].strip()
+    u = base.upper()
+    if u in ("", "NC", "UNCONNECTED") or u.startswith("UNCONNECTED-("):
+        return "NC"
+    if re.search(r'(?:^|[_\-\+\s/])(GND|AGND|DGND|PGND|GNDA|GNDD|VSS|AVSS|DVSS|EARTH|CHASSIS|COM)(?:$|[_\-\s\d])', u):
+        return "GND"
+    if re.search(r'^[+-]?\d+(?:\.\d+)?V(?:[0-9A-Z_]*)$', u) or re.search(r'^[+-]?\d+V\d+[A-Z_]*$', u):
+        return "POWER"
+    if re.search(r'(?:^|[_\-\+\s/])(VCC|VDD|AVDD|DVDD|IOVDD|VBUS|VUSB|VIN|VOUT|VBAT|VSYS|VREG|VPWR|PWR|VREF|SMPS|BUCK|LDO|RAIL|5V|3V3|3\.3V|12V|24V|1V8|1\.8V|1V2|1V1|2V5|1V65)', u):
+        if not re.search(r'(?:_EN|_PG|_PGOOD|_FB|_SNS|_SENSE|_SW|_LX|_PWM|_FLT|_FAULT|_INT|_RST|_DET|_MEAS|_ADC|_MON|_CTRL|_STAT|SW_)', u):
+            return "POWER"
+    return classify_net(name)
 
 
 def sha256_file(path: str) -> str:
@@ -234,20 +273,28 @@ def load_kicad(path: str) -> dict:
         )
 
     pads = []
+    components = []
     fp_starts = [m.start() for m in re.finditer(r'\((?:footprint|module)\s+', txt)]
     for i, st in enumerate(fp_starts):
         en = fp_starts[i + 1] if i + 1 < len(fp_starts) else len(txt)
         blk = txt[st:en]
+        m_fp = re.match(r'\((?:footprint|module)\s+"?([^"\s\)]+)"?', blk)
+        fp_name = m_fp.group(1) if m_fp else ""
         m_at = re.search(r'\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)', blk[:600])
         if not m_at:
             continue
         fx, fy, frot = float(m_at.group(1)), float(m_at.group(2)), float(m_at.group(3) or 0.0)
         rad = math.radians(-frot)
         ca, sa = math.cos(rad), math.sin(rad)
+        m_ly = re.search(r'\(layer\s+"?([^"\s\)]+)"?\)', blk[:600])
+        side = "BOT" if (m_ly and _canon_outer_side(m_ly.group(1)) == "BOT") else "TOP"
         m_ref = re.search(r'\((?:fp_text\s+reference|property\s+"Reference")\s+"?([^"\s\)]+)"?', blk[:2000])
+        m_val = re.search(r'\((?:fp_text\s+value|property\s+"Value")\s+"([^"]*)"', blk[:2500])
         ref = m_ref.group(1) if m_ref else "?"
+        val = m_val.group(1) if m_val else ""
+        comp_pads = []
         for pm in re.finditer(
-            r'\(pad\s+"?([^"\s\)]*)"?\s+(smd|thru_hole|np_thru_hole|connect)\s+\w+\s+(?:locked\s+)?\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)\s+\(size\s+([-\d.]+)\s+([-\d.]+)\)',
+            r'\(pad\s+"?([^"\s\)]*)"?\s+(?:locked\s+)?(smd|thru_hole|np_thru_hole|connect)\s+\w+\s+(?:locked\s+)?\(at\s+([-\d.]+)\s+([-\d.]+)(?:\s+([-\d.]+))?\)\s+\(size\s+([-\d.]+)\s+([-\d.]+)\)',
             blk,
         ):
             pnum, ptype = pm.group(1), pm.group(2)
@@ -264,21 +311,64 @@ def load_kicad(path: str) -> dict:
                 nname = mn2.group(1).strip() if mn2 else ""
             ml = re.search(r'\(layers\s+([^\)]+)\)', sub)
             ly_txt = ml.group(1) if ml else ""
-            layer = "ALL" if ("*.Cu" in ly_txt or ptype == "thru_hole") else ("B.Cu" if "B.Cu" in ly_txt and "F.Cu" not in ly_txt else "F.Cu")
-            pads.append(
-                {
-                    "ref": ref, "pad": pnum, "net": nname, "layer": layer,
-                    "type": "SMD" if ptype == "smd" else "THT",
-                    "x": wx, "y": wy, "w": pw, "h": ph,
-                }
-            )
+            layer = "ALL" if ("*.Cu" in ly_txt or ptype == "thru_hole") else ("B.Cu" if ("B.Cu" in ly_txt or "Bottom" in ly_txt) and ("F.Cu" not in ly_txt and "Top" not in ly_txt) else "F.Cu")
+            prec = {
+                "ref": ref, "pad": pnum, "net": nname, "layer": layer,
+                "type": "SMD" if ptype == "smd" else "THT",
+                "x": wx, "y": wy, "w": pw, "h": ph,
+            }
+            pads.append(prec)
+            comp_pads.append(prec)
+        if comp_pads:
+            bx0 = min(p["x"] - 0.5 * p["w"] for p in comp_pads)
+            by0 = min(p["y"] - 0.5 * p["h"] for p in comp_pads)
+            bx1 = max(p["x"] + 0.5 * p["w"] for p in comp_pads)
+            by1 = max(p["y"] + 0.5 * p["h"] for p in comp_pads)
+            components.append({
+                "ref": ref, "value": val, "fp": fp_name, "side": side,
+                "x": 0.5 * (bx0 + bx1), "y": 0.5 * (by0 + by1),
+                "bbox": (bx0, by0, bx1, by1), "area_mm2": max(0.25, (bx1 - bx0) * (by1 - by0)),
+                "pads": comp_pads,
+            })
 
     zones = []
-    for m in re.finditer(r'\(zone\s+\(net\s+\d+\)\s+\(net_name\s+"?([^"\)]*)"?\)\s+\(layer\s+"?([^"\)\s]+)"?\)', txt):
-        zones.append({"layer": m.group(2), "net": m.group(1)})
-    for m in re.finditer(r'\(zone\s+\(net\s+\d+\)\s+\(net_name\s+"?([^"\)]*)"?\)\s+\(layers\s+([^\)]+)\)', txt):
-        for ly in re.findall(r'"([^"]+)"', m.group(2)):
-            zones.append({"layer": ly, "net": m.group(1)})
+    # Full KiCad 5-10 zone polygon extraction (skipping keepouts and tiny KiCad 10 teardrop zones)
+    for m in re.finditer(r'\(zone\s+\(', txt):
+        zblk = extract_sexpr_block(txt, m.start())
+        zhdr = zblk[:600]
+        if "(keepout" in zhdr or "(teardrop" in zhdr:
+            continue
+        mn = re.search(r'\(net_name\s+"([^"]*)"\)', zhdr)
+        if not mn:
+            mn = re.search(r'\(net_name\s+([^\s\)]+)\)', zhdr)
+        if not mn:
+            mn = re.search(r'\(net\s+"([^"]*)"\)', zhdr)
+        znet = mn.group(1).strip() if mn else ""
+        zlayers = []
+        ml = re.search(r'\(layer\s+"?([^"\)\s]+)"?\)', zhdr)
+        if ml:
+            zlayers = [ml.group(1)]
+        else:
+            mls = re.search(r'\(layers\s+([^\)]+)\)', zhdr)
+            if mls:
+                zlayers = re.findall(r'"?([A-Za-z0-9_.*]+)"?', mls.group(1))
+        pts = []
+        bbox = None
+        area_mm2 = 0.0
+        pm = re.search(r'\(polygon\s+', zblk)
+        if pm:
+            pblk = extract_sexpr_block(zblk, pm.start())
+            pts = [(float(a), float(b)) for a, b in re.findall(r'\(xy\s+([-\d.]+)\s+([-\d.]+)\)', pblk)]
+            if len(pts) >= 3:
+                area_mm2 = _poly_area_mm2(pts)
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                bbox = (min(xs), min(ys), max(xs), max(ys))
+        for ly in zlayers:
+            if ly == "*.Cu":
+                for sub_ly in ("F.Cu", "B.Cu"):
+                    zones.append({"layer": sub_ly, "net": znet, "points": pts, "bbox": bbox, "area_mm2": area_mm2})
+            else:
+                zones.append({"layer": ly, "net": znet, "points": pts, "bbox": bbox, "area_mm2": area_mm2})
 
     return {
         "format": "kicad_pcb",
@@ -288,6 +378,7 @@ def load_kicad(path: str) -> dict:
         "arcs": arcs,
         "vias": vias,
         "pads": pads,
+        "components": components,
         "zones": zones,
     }
 
@@ -535,6 +626,12 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
         for d in docs
         if d["head"].get("docType") == "FOOTPRINT" and d["head"].get("uuid")
     }
+    fp_titles = {}
+    for uid, fdoc in fp_map.items():
+        for fh, fb in fdoc["records"]:
+            if fh.get("type") == "META" and fb.get("title"):
+                fp_titles[uid] = str(fb.get("title"))
+                break
 
     comp_attr_map = {}
     pad_net_map = {}
@@ -567,6 +664,7 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
     segments = []
     vias = []
     pads = []
+    components = []
     zones = []
     regions = []
 
@@ -596,7 +694,7 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
                 "hole": float(body.get("holeDiameter", 0.0)) * MIL_TO_MM,
                 "diameter": float(body.get("viaDiameter", 0.0)) * MIL_TO_MM,
             })
-        elif rt == "POUR":
+        elif rt in ("POUR", "FILL"):
             lid = int(body.get("layerId", 0))
             pts, bbox = _epru_extract_poly_pts_and_bbox(body.get("path", []) if isinstance(body.get("path"), list) else [])
             zones.append({
@@ -605,6 +703,8 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
                 "net": str(body.get("netName", "") or ""),
                 "points": pts,
                 "bbox": bbox,
+                "area_mm2": _poly_area_mm2(pts),
+                "kind": rt,
             })
         elif rt == "REGION":
             lid = int(body.get("layerId", 0))
@@ -622,7 +722,9 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
             attrs = body.get("attrs", {}) if isinstance(body.get("attrs"), dict) else {}
             extra = comp_attr_map.get(cid, {})
             des = str(extra.get("Designator") or attrs.get("Designator", "") or "")
+            cval = str(extra.get("Name") or attrs.get("Name", "") or "")
             fp_uuid = str(extra.get("Footprint") or attrs.get("Footprint") or "")
+            fp_title = fp_titles.get(fp_uuid, fp_uuid)
             cx_mil, cy_mil = float(body.get("x", 0.0)), float(body.get("y", 0.0))
             cang = float(body.get("angle", 0.0))
             clayer = int(body.get("layerId") or 1)
@@ -631,6 +733,7 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
                 continue
             rad = math.radians(cang)
             ca, sa = math.cos(rad), math.sin(rad)
+            comp_pads = []
             for fh, fb in fp_doc["records"]:
                 if fh.get("type") != "PAD":
                     continue
@@ -656,13 +759,26 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
                 plid = int(fb.get("layerId", clayer))
                 if plid in (1, 2):
                     plid = clayer
-                pads.append({
+                prec = {
                     "ref": des,
                     "pad": pnum,
                     "net": pad_net_map.get((cid, pnum), str(fb.get("netName", "") or "")),
                     "layer": "ALL" if (plid == 12 or hmax > 0) else layer_names.get(plid, f"L{plid}"),
                     "type": "THT" if hmax > 0 else "SMD",
                     "x": gx, "y": gy, "w": pw, "h": ph, "hole": hmax,
+                }
+                pads.append(prec)
+                comp_pads.append(prec)
+            if comp_pads:
+                bx0 = min(p["x"] - 0.5 * p["w"] for p in comp_pads)
+                by0 = min(p["y"] - 0.5 * p["h"] for p in comp_pads)
+                bx1 = max(p["x"] + 0.5 * p["w"] for p in comp_pads)
+                by1 = max(p["y"] + 0.5 * p["h"] for p in comp_pads)
+                components.append({
+                    "ref": des, "value": cval, "fp": fp_title, "side": "BOT" if clayer == 2 else "TOP",
+                    "x": 0.5 * (bx0 + bx1), "y": 0.5 * (by0 + by1),
+                    "bbox": (bx0, by0, bx1, by1), "area_mm2": max(0.25, (bx1 - bx0) * (by1 - by0)),
+                    "pads": comp_pads,
                 })
         elif rt == "PAD":
             dp = body.get("defaultPad") if isinstance(body.get("defaultPad"), dict) else {}
@@ -690,6 +806,7 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
         "arcs": [],
         "vias": vias,
         "pads": pads,
+        "components": components,
         "zones": zones,
         "regions": regions,
     }
@@ -774,6 +891,328 @@ def min_edge_clearance(seg: dict, all_segs: list, all_pads: list, all_vias: list
             nearest_net = f"VIA({v['net']})"
 
     return (round(best, 5) if best < 1e8 else None, nearest_net)
+
+
+def audit_power_copper(board: dict) -> dict:
+    """
+    Cross-EDA Module 2 Power Copper Polygon & Return-Path Auditor (PWR-POLY-001 / 002 / 003).
+    Evaluates outer-layer copper polygons, switching-node compactness, regulator pin/tab feeding,
+    local GND return-via clusters, unpoured skinny power trunks, and high-Z FB discipline.
+    """
+    segs = board.get("segments", [])
+    vias = board.get("vias", [])
+    zones = board.get("zones", [])
+    comps = board.get("components", [])
+
+    # Outer-layer copper polygons
+    outer_polys = []
+    for z in zones:
+        side = _canon_outer_side(str(z.get("layer", "")))
+        if not side:
+            continue
+        area = float(z.get("area_mm2", 0.0))
+        if area <= 0.0 and z.get("points"):
+            area = _poly_area_mm2(z["points"])
+        if area >= 1.0:
+            outer_polys.append({
+                "side": side,
+                "net": str(z.get("net", "") or ""),
+                "area_mm2": area,
+                "points": z.get("points", []),
+                "bbox": z.get("bbox"),
+            })
+
+    pwr_polys = [z for z in outer_polys if z["net"] and _is_power_net_v5(z["net"]) != "GND"]
+    pwr_poly_nets = {z["net"] for z in pwr_polys}
+    pwr_poly_area = round(sum(z["area_mm2"] for z in pwr_polys), 1)
+
+    def pad_poly_area(px: float, py: float, net: str, side: str) -> float:
+        best = 0.0
+        for z in outer_polys:
+            if z["net"] != net or z["side"] != side:
+                continue
+            bb = z.get("bbox")
+            if bb and not (bb[0] - 0.35 <= px <= bb[2] + 0.35 and bb[1] - 0.35 <= py <= bb[3] + 0.35):
+                continue
+            if _pt_in_poly_or_bbox(px, py, z["points"], bb) or any(math.hypot(px - qx, py - qy) <= 0.5 for qx, qy in z["points"]):
+                best = max(best, z["area_mm2"])
+        return best
+
+    # Identify power inductors & true switching nets (exclude RF bias/attenuator switch control lines!)
+    inductors = []
+    for c in comps:
+        ru = str(c.get("ref", "")).upper()
+        if re.match(r'^L\d+', ru) and not ru.startswith("LED"):
+            has_sw_name = any(re.search(r'(?:^|[_\-/\(])(SW|SW\d|LX|PH|VSW|SW_NODE|BUCK_SW)(?:$|[_\-/\)])', p["net"].upper()) for p in c["pads"] if p["net"])
+            if c.get("area_mm2", 0.0) >= 8.0 or has_sw_name:
+                inductors.append(c)
+
+    sw_nets = set()
+    for lc in inductors:
+        for p in lc["pads"]:
+            n = p["net"]
+            if not n:
+                continue
+            nu = n.upper()
+            if _is_power_net_v5(n) == "GND":
+                continue
+            if "ATTEN" in nu or "RF" in nu or "SHUNT" in nu:
+                continue
+            if re.search(r'(?:^|[_\-/\(])(SW|SW\d|LX|PH|VSW|SW_NODE|BUCK_SW|U\d+-SW|L\d+-PAD|D\d+-K)(?:$|[_\-/\)])', nu) or (lc.get("area_mm2", 0.0) >= 12.0 and _is_power_net_v5(n) not in ("POWER", "GND")):
+                sw_nets.add(n)
+
+    sw_items = []
+    sw_skinny_list = []
+    sw_oversize_list = []
+    for sn in sorted(sw_nets):
+        z_areas = [z["area_mm2"] for z in outer_polys if z["net"] == sn]
+        tot_za = round(sum(z_areas), 1)
+        segs_n = [s for s in segs if s["net"] == sn and _canon_outer_side(s["layer"])]
+        max_w = round(max((s["width"] for s in segs_n), default=0.0), 3)
+        if tot_za >= 1.5:
+            mode = "POLYGON"
+        elif max_w >= 0.80:
+            mode = "WIDE_BAR"
+        elif max_w >= 0.60:
+            mode = "MED_TRK"
+        else:
+            mode = "SKINNY_TRK"
+            sw_skinny_list.append({"net": sn, "max_w_mm": max_w})
+        sw_items.append({"net": sn, "mode": mode, "poly_mm2": tot_za, "max_w_mm": max_w})
+
+    # Identify integrated voltage regulators (Buck / Boost / LDO; exclude discrete MOSFET gate drivers & shunt amps)
+    reg_kw = re.compile(
+        r'(?:TPS5[0-9A-Z]|TPS6[0-9A-Z]|TPS7[0-9A-Z]|LM2\d|LM317|LM1117|LM50\d|LM514|LMR\d|MP1\d|MP2\d|MP4\d|'
+        r'AMS1117|TLV1117|LD1117|78M0|7805|7812|LT8\d|LTC3\d|AP21\d|AP6\d|RT8\d|SY8\d|MT36|XL4\d|XL6\d|'
+        r'XC62\d|ME62\d|MIC52\d|LDO|SOT-223|TO-252|TO-263|DPAK|D2PAK)',
+        re.I,
+    )
+    non_reg_kw = re.compile(r'(?:TMP112|LM75|LM510|INA24|INA21|DRV8|UCC2|GATE|OPAMP|OPA\d|AD82)', re.I)
+    tab_pkg_kw = re.compile(r'(?:SOT-223|TO-252|TO-263|DPAK|D2PAK|HSOP|SOIC-8-EP)', re.I)
+    is_discrete_high_power = (len(pwr_polys) >= 10 and pwr_poly_area >= 1000.0)
+    regs = []
+    for c in comps:
+        ru = str(c.get("ref", "")).upper()
+        if not re.match(r'^U\d+', ru):
+            continue
+        comb = f"{c.get('value', '')} {c.get('fp', '')}"
+        if non_reg_kw.search(comb):
+            continue
+        npads = len(c.get("pads", []))
+        touches_sw = any(p["net"] in sw_nets for p in c["pads"])
+        # On 10-20A discrete MOSFET MPPTs (huge copper busbars), SOIC-8 gate drivers touch SW_NODE only for HS boot sense
+        if is_discrete_high_power and not reg_kw.search(comb):
+            continue
+        if (npads <= 16 and reg_kw.search(comb)) or (npads <= 12 and touches_sw):
+            regs.append(c)
+
+    gnd_vias = [v for v in vias if _is_power_net_v5(v["net"]) == "GND"]
+    reg_reports = []
+    bare_tab_regs = []
+    low_gnd_via_bucks = []
+    skinny_reg_list = []
+
+    for rc in regs:
+        side = rc.get("side", "TOP")
+        touches_sw = any(p["net"] in sw_nets for p in rc["pads"])
+        poly_pins = 0
+        wide_pins = 0
+        skinny_pins = 0
+        tab_poly_mm2 = 0.0
+        has_thermal_tab = bool(tab_pkg_kw.search(f"{rc.get('value', '')} {rc.get('fp', '')}"))
+        largest_pad = max(rc["pads"], key=lambda p: p["w"] * p["h"])
+        if largest_pad["w"] * largest_pad["h"] >= 4.0:
+            has_thermal_tab = True
+
+        for p in rc["pads"]:
+            net = p["net"]
+            if not net:
+                continue
+            cls = _is_power_net_v5(net)
+            is_tab_pad = (p is largest_pad and p["w"] * p["h"] >= 4.0)
+            if cls == "GND":
+                if is_tab_pad:
+                    tab_poly_mm2 = max(tab_poly_mm2, pad_poly_area(p["x"], p["y"], net, side))
+                continue
+            # Include anonymous intermediate output nets on thermal tabs (e.g. $4N182 on SOT-223 Pin 4)
+            if cls != "POWER" and net not in sw_nets and not is_tab_pad:
+                continue
+            za = pad_poly_area(p["x"], p["y"], net, side)
+            if za >= 1.5:
+                poly_pins += 1
+                if is_tab_pad or za > tab_poly_mm2:
+                    tab_poly_mm2 = max(tab_poly_mm2, za)
+            else:
+                near_w = [
+                    s["width"] for s in segs
+                    if s["net"] == net and _canon_outer_side(s["layer"]) == side
+                    and (
+                        math.hypot(s["x1"] - p["x"], s["y1"] - p["y"]) <= max(p["w"], p["h"]) * 0.7 + 0.5
+                        or math.hypot(s["x2"] - p["x"], s["y2"] - p["y"]) <= max(p["w"], p["h"]) * 0.7 + 0.5
+                    )
+                ]
+                mw = max(near_w, default=0.0)
+                if mw >= 0.70:
+                    wide_pins += 1
+                elif mw > 0.0:
+                    skinny_pins += 1
+
+        x0, y0, x1, y1 = rc["bbox"]
+        near_gnd_vias = sum(1 for v in gnd_vias if (x0 - 3.5 <= v["x"] <= x1 + 3.5 and y0 - 3.5 <= v["y"] <= y1 + 3.5))
+        rrec = {
+            "ref": rc["ref"],
+            "value": rc.get("value", ""),
+            "fp": rc.get("fp", ""),
+            "is_switcher": touches_sw,
+            "has_thermal_tab": has_thermal_tab,
+            "poly_pins": poly_pins,
+            "wide_pins": wide_pins,
+            "skinny_pins": skinny_pins,
+            "tab_poly_mm2": round(tab_poly_mm2, 1),
+            "gnd_vias_3p5mm": near_gnd_vias,
+        }
+        reg_reports.append(rrec)
+        if has_thermal_tab and tab_poly_mm2 < 12.0 and near_gnd_vias < 4:
+            bare_tab_regs.append(rrec)
+        if touches_sw and near_gnd_vias < 4:
+            low_gnd_via_bucks.append(rrec)
+        if poly_pins == 0 and wide_pins == 0 and skinny_pins >= 2:
+            skinny_reg_list.append(rrec)
+
+    # Check integrated-IC Buck SW oversize (>100 mm2 on a single small-package switcher, excluding 10A+ discrete MOSFET MPPTs)
+    has_small_switcher = any(r["is_switcher"] and len(next(c["pads"] for c in comps if c["ref"] == r["ref"])) <= 12 for r in reg_reports)
+    if has_small_switcher and len(inductors) <= 2 and not is_discrete_high_power:
+        for sw in sw_items:
+            if sw["poly_mm2"] > 100.0:
+                sw_oversize_list.append(sw)
+
+    # Outer-layer unpoured skinny power trunks (segments >= 2.0 mm, width < 0.45 mm on non-REF power nets with ZERO outer polygon)
+    outer_pwr_segs = [
+        s for s in segs
+        if _canon_outer_side(s["layer"]) and s["net"]
+        and (_is_power_net_v5(s["net"]) == "POWER" or s["net"] in sw_nets)
+        and "REF" not in s["net"].upper()
+    ]
+    tot_pwr_len = sum(math.hypot(s["x2"] - s["x1"], s["y2"] - s["y1"]) for s in outer_pwr_segs)
+    unpoured_trunk_segs = [
+        s for s in outer_pwr_segs
+        if s["net"] not in pwr_poly_nets and math.hypot(s["x2"] - s["x1"], s["y2"] - s["y1"]) >= 2.0
+    ]
+    unpoured_trunk_len = sum(math.hypot(s["x2"] - s["x1"], s["y2"] - s["y1"]) for s in unpoured_trunk_segs)
+    unpoured_skinny_len = sum(
+        math.hypot(s["x2"] - s["x1"], s["y2"] - s["y1"])
+        for s in unpoured_trunk_segs if s["width"] < 0.45
+    )
+    unpoured_skinny_pct = round(100.0 * unpoured_skinny_len / tot_pwr_len, 1) if tot_pwr_len > 0 else 0.0
+    pwidths = sorted(s["width"] for s in outer_pwr_segs)
+    pwr_w_med = round(pwidths[len(pwidths) // 2], 3) if pwidths else None
+
+    # High-Z Feedback (FB) trace discipline (ADI AN-136 / MPS AN045): never pour polygon on FB & keep <=12 mm
+    fb_issues = []
+    fb_net_lens = collections.defaultdict(float)
+    for s in segs:
+        nu = (s["net"] or "").upper()
+        if re.search(r'(?:^|[_\-/])(FB|VFB|FEEDBACK|BUCK_FB)(?:$|[_\-/0-9])', nu) or "U1-FB" in nu:
+            fb_net_lens[s["net"]] += math.hypot(s["x2"] - s["x1"], s["y2"] - s["y1"])
+    for fnet, flen in fb_net_lens.items():
+        fb_poly = sum(z["area_mm2"] for z in outer_polys if z["net"] == fnet)
+        if fb_poly >= 5.0:
+            fb_issues.append({"net": fnet, "issue": "fb_polygon_antenna", "poly_mm2": round(fb_poly, 1)})
+        if flen > 12.0:
+            fb_issues.append({"net": fnet, "issue": "fb_trace_too_long", "len_mm": round(flen, 2)})
+
+    # Positive 0-100 Power Copper Score & Findings (calibrated across 12 commercial power boards)
+    findings = []
+    score = 100.0
+    has_power_stage = bool(regs or sw_nets or outer_pwr_segs)
+
+    if has_power_stage:
+        # PWR-POLY-001: Switching node & regulator polygon-first discipline
+        if sw_skinny_list:
+            score -= min(22.0, 14.0 * len(sw_skinny_list))
+            findings.append({
+                "severity": "P1", "rule_id": "PWR-POLY-001",
+                "message": f"{len(sw_skinny_list)} switching node(s) routed with skinny track (<0.60 mm) instead of compact copper polygon or >=0.80 mm bar: {sw_skinny_list[:4]}",
+            })
+        if sw_oversize_list:
+            score -= 8.0
+            findings.append({
+                "severity": "P2", "rule_id": "PWR-POLY-001",
+                "message": f"Integrated Buck SW polygon exceeds 100 mm2 E-field antenna limit: {sw_oversize_list[:3]}",
+            })
+        if skinny_reg_list:
+            score -= min(20.0, 12.0 * len(skinny_reg_list))
+            findings.append({
+                "severity": "P1", "rule_id": "PWR-POLY-001",
+                "message": f"{len(skinny_reg_list)} regulator IC(s) fed exclusively by skinny traces (<0.50 mm) with ZERO outer power polygons: {[(r['ref'], r['value']) for r in skinny_reg_list[:4]]}",
+            })
+        if len(pwr_polys) == 0 and regs and unpoured_skinny_pct >= 50.0:
+            score -= 16.0
+            findings.append({
+                "severity": "P1", "rule_id": "PWR-POLY-001",
+                "message": f"Zero outer-layer power copper polygons on a regulator board and {unpoured_skinny_pct}% of power trunk length is <0.45 mm (median={pwr_w_med} mm) — sculpt VIN/VOUT/LDO copper islands!",
+            })
+        elif unpoured_skinny_pct >= 30.0 and tot_pwr_len >= 40.0:
+            score -= 12.0 if unpoured_skinny_pct >= 50.0 else 10.0
+            findings.append({
+                "severity": "P1" if unpoured_skinny_pct >= 50.0 else "P2", "rule_id": "PWR-POLY-001",
+                "message": f"{unpoured_skinny_pct}% of outer power rail length is long (>=2 mm) unpoured skinny tracks (<0.45 mm; median={pwr_w_med} mm; commercial <=25%) — replace VIN/VOUT trunks with polygons or >=0.6-1.0 mm bars.",
+            })
+
+        # PWR-POLY-002: Power-package thermal tab copper heat-spreader
+        if bare_tab_regs:
+            score -= min(18.0, 12.0 * len(bare_tab_regs))
+            findings.append({
+                "severity": "P1", "rule_id": "PWR-POLY-002",
+                "message": f"{len(bare_tab_regs)} thermal-tab regulator(s) (SOT-223/TO-252/EP) lack a >=12 mm2 copper island or >=4 thermal vias: {[(r['ref'], r['tab_poly_mm2'], r['gnd_vias_3p5mm']) for r in bare_tab_regs[:4]]}",
+            })
+
+        # PWR-POLY-003: Switcher local GND return-via stitching & high-Z FB discipline
+        for br in low_gnd_via_bucks:
+            if br["gnd_vias_3p5mm"] < 2:
+                score -= 10.0
+                findings.append({
+                    "severity": "P1", "rule_id": "PWR-POLY-003",
+                    "message": f"Switcher {br['ref']} ({br['value']}) has only {br['gnd_vias_3p5mm']} GND return via(s) within 3.5 mm (commercial target >=4-12 vias).",
+                })
+            else:
+                score -= 4.0
+                findings.append({
+                    "severity": "P2", "rule_id": "PWR-POLY-003",
+                    "message": f"Switcher {br['ref']} ({br['value']}) has {br['gnd_vias_3p5mm']} GND return vias within 3.5 mm (recommended >=4-8 stitched vias).",
+                })
+        for fi in fb_issues:
+            score -= 6.0
+            findings.append({
+                "severity": "P2", "rule_id": "PWR-POLY-003",
+                "message": f"High-Z feedback net '{fi['net']}' violation ({fi['issue']}: {fi}) — keep FB divider at IC pin with thin <=12 mm trace (ADI AN-136 / MPS AN045).",
+            })
+
+    score = max(0, min(100, round(score)))
+    grade = "A+" if score >= 95 else ("A" if score >= 88 else ("B" if score >= 78 else ("C" if score >= 65 else "D")))
+    p1_cnt = sum(1 for f in findings if f["severity"] == "P1")
+
+    return {
+        "outer_power_polygons": len(pwr_polys),
+        "outer_power_polygon_mm2": pwr_poly_area,
+        "outer_power_polygon_nets": len(pwr_poly_nets),
+        "switching_nodes": len(sw_items),
+        "sw_polygon_or_wide": sum(1 for s in sw_items if s["mode"] in ("POLYGON", "WIDE_BAR")),
+        "sw_skinny": len(sw_skinny_list),
+        "regulators_detected": len(reg_reports),
+        "skinny_only_regulators": len(skinny_reg_list),
+        "bare_thermal_tab_regulators": len(bare_tab_regs),
+        "low_gnd_via_switchers": len(low_gnd_via_bucks),
+        "pwr_track_median_mm": pwr_w_med,
+        "unpoured_skinny_pwr_trunk_pct": unpoured_skinny_pct,
+        "fb_issues": len(fb_issues),
+        "score": score,
+        "grade": grade,
+        "p1_count": p1_cnt,
+        "findings": findings,
+        "sw_details": sw_items,
+        "regulator_details": reg_reports,
+    }
 
 
 def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 0.05) -> dict:
@@ -1073,6 +1512,8 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
     if real_board and short_jogs_pct > 10.0:
         gate_failures.append(f"short_jogs_pct={short_jogs_pct}% (>10.0%)")
 
+    pwr_rep = audit_power_copper(board)
+
     summary = {
         "rules_version": RULES_VERSION,
         "format": board["format"],
@@ -1114,6 +1555,21 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "le_1_5mm_pct": round(100.0 * ret_le15 / len(sig_vias), 1) if (gnd_vias and sig_vias) else None,
             "median_mm": ret_med,
         },
+        "power_copper": {
+            "score": pwr_rep["score"],
+            "grade": pwr_rep["grade"],
+            "outer_power_polygons": pwr_rep["outer_power_polygons"],
+            "outer_power_polygon_mm2": pwr_rep["outer_power_polygon_mm2"],
+            "switching_nodes": pwr_rep["switching_nodes"],
+            "sw_polygon_or_wide": pwr_rep["sw_polygon_or_wide"],
+            "sw_skinny": pwr_rep["sw_skinny"],
+            "regulators_detected": pwr_rep["regulators_detected"],
+            "skinny_only_regulators": pwr_rep["skinny_only_regulators"],
+            "bare_thermal_tab_regulators": pwr_rep["bare_thermal_tab_regulators"],
+            "unpoured_skinny_pwr_trunk_pct": pwr_rep["unpoured_skinny_pwr_trunk_pct"],
+            "pwr_track_median_mm": pwr_rep["pwr_track_median_mm"],
+            "p1_count": pwr_rep["p1_count"],
+        },
         "gate_failures": gate_failures,
         "gate_passed": (len(gate_failures) == 0),
     }
@@ -1130,6 +1586,11 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "dangling_stubs": dangling_stubs,
             "detour_or_many_vias": detour_findings,
             "unprotected_nc_th_pads": unprotected_nc_th,
+            "power_copper": pwr_rep["findings"],
+        },
+        "power_copper_details": {
+            "sw_details": pwr_rep["sw_details"],
+            "regulator_details": pwr_rep["regulator_details"],
         },
         "nets": net_summary,
     }

@@ -1,0 +1,15 @@
+board_name,group,description,format,outer_power_polygons,outer_power_polygon_mm2,outer_power_polygon_nets,switching_nodes,sw_polygon_or_wide,sw_skinny,regulators_detected,skinny_only_regulators,bare_thermal_tab_regulators,low_gnd_via_switchers,reg_gnd_vias_avg,pwr_track_median_mm,unpoured_skinny_pwr_trunk_pct,fb_issues,power_copper_score,grade,p1_count,sha256
+TPS5430_Buck_5V,REF,TI TPS54308 5V SOT-23-6 Buck Ref,kicad_pcb,3,89.2,3,1,1,0,1,0,0,0,4.0,0.5,0.0,1,94,A,0,a0ed8289bc776123cdb4ad0a3ae6208fc7f6a59167ef5672ff14d20167c9afd0
+MP1584_Buck,REF,MPS MP1584 3A Buck Ref,kicad_pcb,0,0,0,1,1,0,1,0,0,1,3.0,0.2,37.6,0,86,B,0,dcf8263ef0f34a6454ed93860701de296ec9124116b1c7b17eeda39701f8b598
+LibreSolar_MPPT_2420,REF,LibreSolar 20A Sync-Buck MPPT,kicad_pcb,24,3565.4,11,2,2,0,0,0,0,0,,0.4,15.0,0,100,A+,0,7020a749aae1be103a52b736ff53e132049af2f8394520c82488309c8b084eab
+LibreSolar_MPPT_1210,REF,LibreSolar 10A Buck MPPT,kicad_pcb,15,2342.0,11,3,3,0,0,0,0,0,,0.3,41.9,0,90,A,0,d62a0551f706d5051e4107df1adab94a832d8e5b268ec85aaa93190088cb1385
+PocketPD_100W,REF,100W USB-C PD Buck-Boost,kicad_pcb,7,928.4,4,0,0,0,0,0,0,0,,0.25,2.2,0,100,A+,0,dc0e4bcfc08d3237a6cfd44b896a29edff1560caef70f3a9da10f87bc3efc2ce
+USB_PD_JB,REF,STUSB4500 + TPS560430 Buck,kicad_pcb,11,466.9,8,1,1,0,1,0,0,0,12.0,0.35,23.9,0,100,A+,0,b039bcb1d5ed109db96dd312a8b255dcb72bebff3292463d57aa62b91de11eec
+STM32F4_REV2,REF,Phil's Lab 4L STM32F4 + Buck,kicad_pcb,0,0,0,1,1,0,1,0,0,0,8.0,0.5,4.4,0,100,A+,0,3e6ba3a059c3a9430ceb4f0edfee670550ee7f8aec16f65c8e43567b3cdb618e
+STM32H7_Board,REF,4L STM32H7 Dual-SMPS,kicad_pcb,34,1054.8,13,2,2,0,0,0,0,0,,0.3,1.2,0,100,A+,0,987656d0aeb639a1e1bb88811e830045435fe17a9315c53ff27111f6a78d5dc4
+LibreSolar_BMS_C1,REF,4L 16S BMS + Buck Busbars,kicad_pcb,53,9404.0,27,1,1,0,0,0,0,0,,0.3,1.8,0,100,A+,0,9926a47a6d4485be5b3a4e726cb55ac9cddedb10aeed642e3a46f8e4f1b81d34
+Antmicro_CM4,REF,6L 4-Buck Industrial Carrier,kicad_pcb,13,284.5,12,4,4,0,4,0,0,0,12.8,0.2,20.8,0,100,A+,0,cffe380388f8933cf64bd992c8c743fab2e7fa09fca74ad66274393a85d5aab9
+CM4IOv5,REF,RPi CM4IO Dual-Buck Carrier,kicad_pcb,4,37.5,3,2,2,0,0,0,0,0,,0.5,25.4,0,100,A+,0,ccbe95fe3c0c395f8c5c06342d6724b9e49980a1d74c3f4008a6c4d81f00e0a1
+LibreVNA,REF,6L RF Multi-LDO + Buck VNA,kicad_pcb,8,116.3,5,3,3,0,0,0,0,0,,0.3,20.9,0,100,A+,0,c615ce83fc1cb99bcdc7fefaaae2b71f3d7b29a76b7a0451d4e8ff365677df48
+OUR_SmartParking_V2,OURS,Our 4L STM32 + TPS54302 + TLV1117,easyeda_epru,4,129.3,4,2,2,0,2,0,0,0,6.0,0.3,37.7,0,90,A,0,964bfe6a5a601f4d15a6e37838c8fee1b32e32c3290637bfc22970dc234a3671
+OUR_AD8231_V2,OURS,Our 4L 3CH AD8231 + TPS7A2050 LDO,easyeda_epru,0,0,0,0,0,0,1,1,0,0,6.0,0.3,69.0,0,72,C,2,e685be30de9b7287b7f9c48ca238058c4316fd252e659691cfe59b6f750f86d7

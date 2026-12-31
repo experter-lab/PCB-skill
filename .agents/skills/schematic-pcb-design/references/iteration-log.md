@@ -456,3 +456,19 @@
   2. 升级 [`scripts/lceda_workflow_helper.py`](../scripts/lceda_workflow_helper.py) `audit-all` 为**四维总签收门禁（`SCH + PLACE + ROUTE + DFA`）**，支持 `--min-place-score 85`；
   3. 新增 Module 1 专著 [`references/floorplan-architecture-mastery.md`](./floorplan-architecture-mastery.md)（含两板 70→95+ 完整重构布局蓝图）及出版级四联图；
   4. [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 Schema `5.0.0-m1`，新增 5 条可机检布局硬规则（`FLR-EDGE-001`、`FLR-DENS-001`、`FLR-PLANAR-001`、`FLR-DECAP-001`、`FLR-ISO-001`，规则总数 **`61 → 66`** 条），并同步写入 `.agents/rules/schematic-pcb-design.md`、`SKILL.md` 与 `design-review-checklist.md`。
+
+---
+
+### v5.0-m2 — 2026-12-31 | Module 2：功率电源铜皮造型学与低阻抗回流审计闭环（68 条规则）
+
+- **研究范围与实板取证（12 块真实商业/开源电源板 vs 我方 2 基线板）**：
+  - 研读 TI `SLVA773`（`TPS54302` Buck）、TI `AN-1028`/`SBVA025`（`SOT-223`/`TO-252` 散热铜岛与热过孔阵）、ADI `AN-136` & MPS `AN045`（高阻 `FB` 禁铺铜与开尔文回采）；
+  - 对 12 块真实电源板（`TPS5430_Buck_5V`、`MP1584_Buck`、`LibreSolar MPPT-2420/1210`、`PocketPD_100W`、`USB_PD_JB`、`STM32F4_REV2`、`STM32H7_Board`、`LibreSolar BMS-C1`、`Antmicro_CM4`、`CM4IOv5`、`LibreVNA`）与我方 2 块板执行外层铜岛提取与实测（完整数据集 [`measurements/v50_module2_power_benchmarks.csv`](./measurements/v50_module2_power_benchmarks.csv) 与四联图 [`figures/v50_module2_power_polygons.png`](./figures/v50_module2_power_polygons.png)）。
+- **核心量化规律与我方短板定位**：
+  1. **10/12 商用板使用外层实心电源铜岛、12/12 零细线 `SW` 节点**，1–3 A 集成 Buck `SW` 铜岛黄金面积为 **`4–18 mm²`**（`Antmicro 5.0–9.9`、`CM4IO 6.4–7.3`、`TPS5430 11.4`、`STM32H7 13.1`、`USB_PD_JB 13.2 mm²`），局部 `3.5 mm` 内 GND 缝合孔 **`4–16` 颗**，且 10/12 商用板未铺铜长细电源线（`< 0.45 mm`）均 **`<= 25.4%`**；
+  2. **`OUR_AD8231_V2`** 被精准判定为 **`72/100 (C), P1=2`**：外层功率铜岛 **`0` 块（`0.0 mm²`）**、`U7 (TPS7A2050)` 三脚全细线、未铺铜长细电源线高达 **`69.0%`**；
+  3. **`OUR_SmartParking_V2`** 判定 **`90/100 (A)`**，精准指出前级 `CN1→F1→D1→C1` 及 `U2/J1` 仍遗留 **`37.7%`** 未铺铜长细电源线；同时自动抓出 `TPS5430_Buck_5V` 的 `Net-(U1-FB) = 17.45 mm` 教科书反例。
+- **反向固化到 Skill 的升级**：
+  1. 升级 [`scripts/route_auditor.py`](../scripts/route_auditor.py) 至 `v5.0.0-m2`：新增 KiCad 5–10 含 `(net "...")` / `Top` / `Bottom` 与 EasyEDA `.epru` `POUR/FILL` 外层多边形提取、`audit_power_copper()` 引擎（0–100 `power_copper` 评分 + `PWR-POLY-001/002/003` 自动检测），并接入 [`scripts/lceda_workflow_helper.py`](../scripts/lceda_workflow_helper.py) `audit-all` 面板；[`scripts/test_route_tools.py`](../scripts/test_route_tools.py) 扩至 `16/16` 单测全绿；
+  2. 新增实战配方手册 [`references/power-polygon-cookbook.md`](./power-polygon-cookbook.md)（含 5 大 Buck/LDO/大流/基准铜岛配方及我方两板 Module 5 铜岛重塑蓝图）；
+  3. [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 Schema `5.0.0-m2`，原地量化升级 `PWR-POLY-001` 并新增 `PWR-POLY-002`、`PWR-POLY-003`（规则总数 **`66 → 68`** 条）。

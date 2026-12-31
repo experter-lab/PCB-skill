@@ -259,6 +259,75 @@ class TestRouteTools(unittest.TestCase):
         )
         self.assertTrue(touches_r39, "route_surgeon must never disconnect R39.1 pad!")
 
+    def test_v50_m2_power_copper_polygon_vs_skinny_regulator(self):
+        # 1. Clean polygon-first Buck (SW=11mm2 polygon, VIN/VOUT polygons, 6 GND vias within 3.5mm) -> 100/100 A+
+        poly_sw = [(10, 10), (14, 10), (14, 13), (10, 13)]
+        poly_vin = [(4, 8), (10, 8), (10, 14), (4, 14)]
+        poly_vout = [(14, 8), (22, 8), (22, 14), (14, 14)]
+        u1_pads = [
+            {"ref": "U1", "pad": "1", "net": "VIN_12V", "layer": "F.Cu", "type": "SMD", "x": 9.5, "y": 11.0, "w": 0.6, "h": 0.8},
+            {"ref": "U1", "pad": "2", "net": "SW_5V", "layer": "F.Cu", "type": "SMD", "x": 10.5, "y": 11.0, "w": 0.6, "h": 0.8},
+            {"ref": "U1", "pad": "3", "net": "GND", "layer": "F.Cu", "type": "SMD", "x": 10.0, "y": 12.2, "w": 0.6, "h": 0.8},
+        ]
+        l1_pads = [
+            {"ref": "L1", "pad": "1", "net": "SW_5V", "layer": "F.Cu", "type": "SMD", "x": 13.0, "y": 11.0, "w": 2.0, "h": 4.0},
+            {"ref": "L1", "pad": "2", "net": "PWR_5V", "layer": "F.Cu", "type": "SMD", "x": 16.0, "y": 11.0, "w": 2.0, "h": 4.0},
+        ]
+        bd_good = {
+            "format": "kicad_pcb", "source_path": "<good>", "sha256": "0" * 64,
+            "segments": [{"id": "fb1", "net": "BUCK_FB", "layer": "F.Cu", "x1": 10, "y1": 12, "x2": 13, "y2": 12, "width": 0.2}],
+            "arcs": [],
+            "vias": [{"id": f"gv{i}", "net": "GND", "x": 9.0 + 0.8 * i, "y": 13.5, "diameter": 0.6, "hole": 0.3} for i in range(6)],
+            "pads": u1_pads + l1_pads,
+            "components": [
+                {"ref": "U1", "value": "TPS54302", "fp": "SOT-23-6", "side": "TOP", "x": 10.0, "y": 11.5, "bbox": (9.2, 10.6, 10.8, 12.6), "area_mm2": 3.2, "pads": u1_pads},
+                {"ref": "L1", "value": "10uH", "fp": "L_6060", "side": "TOP", "x": 14.5, "y": 11.0, "bbox": (12.0, 9.0, 17.0, 13.0), "area_mm2": 20.0, "pads": l1_pads},
+            ],
+            "zones": [
+                {"layer": "F.Cu", "net": "SW_5V", "points": poly_sw, "bbox": (10, 10, 14, 13), "area_mm2": 12.0},
+                {"layer": "F.Cu", "net": "VIN_12V", "points": poly_vin, "bbox": (4, 8, 10, 14), "area_mm2": 36.0},
+                {"layer": "F.Cu", "net": "PWR_5V", "points": poly_vout, "bbox": (14, 8, 22, 14), "area_mm2": 48.0},
+            ],
+        }
+        pc_good = ra.audit_power_copper(bd_good)
+        self.assertEqual(pc_good["score"], 100)
+        self.assertEqual(pc_good["p1_count"], 0)
+        self.assertEqual(pc_good["sw_polygon_or_wide"], 1)
+
+        # 2. Bad skinny-wire Buck + bare SOT-223 thermal tab + long FB trace -> flags PWR-POLY-001/002/003!
+        u2_pads = [
+            {"ref": "U2", "pad": "1", "net": "GND", "layer": "F.Cu", "type": "SMD", "x": 30.0, "y": 10.0, "w": 1.0, "h": 1.5},
+            {"ref": "U2", "pad": "3", "net": "PWR_5V", "layer": "F.Cu", "type": "SMD", "x": 34.6, "y": 10.0, "w": 1.0, "h": 1.5},
+            {"ref": "U2", "pad": "4", "net": "PWR_3V3", "layer": "F.Cu", "type": "SMD", "x": 32.3, "y": 15.0, "w": 3.2, "h": 2.2},
+        ]
+        bd_bad = {
+            "format": "kicad_pcb", "source_path": "<bad>", "sha256": "0" * 64,
+            "segments": [
+                {"id": "s1", "net": "VIN_12V", "layer": "F.Cu", "x1": 0.0, "y1": 11.0, "x2": 9.5, "y2": 11.0, "width": 0.25},
+                {"id": "s2", "net": "SW_5V", "layer": "F.Cu", "x1": 10.5, "y1": 11.0, "x2": 13.0, "y2": 11.0, "width": 0.30},
+                {"id": "s3", "net": "PWR_5V", "layer": "F.Cu", "x1": 16.0, "y1": 11.0, "x2": 34.6, "y2": 10.0, "width": 0.30},
+                {"id": "s4", "net": "PWR_3V3", "layer": "F.Cu", "x1": 32.3, "y1": 15.0, "x2": 50.0, "y2": 15.0, "width": 0.30},
+                {"id": "s5", "net": "BUCK_FB", "layer": "F.Cu", "x1": 10.0, "y1": 12.0, "x2": 28.0, "y2": 12.0, "width": 0.20},
+            ],
+            "arcs": [], "vias": [{"id": "gv0", "net": "GND", "x": 10.0, "y": 13.0, "diameter": 0.6, "hole": 0.3}],
+            "pads": u1_pads + l1_pads + u2_pads,
+            "components": [
+                {"ref": "U1", "value": "TPS54302", "fp": "SOT-23-6", "side": "TOP", "x": 10.0, "y": 11.5, "bbox": (9.2, 10.6, 10.8, 12.6), "area_mm2": 3.2, "pads": u1_pads},
+                {"ref": "L1", "value": "10uH", "fp": "L_6060", "side": "TOP", "x": 14.5, "y": 11.0, "bbox": (12.0, 9.0, 17.0, 13.0), "area_mm2": 20.0, "pads": l1_pads},
+                {"ref": "U2", "value": "TLV1117LV33", "fp": "SOT-223", "side": "TOP", "x": 32.3, "y": 12.5, "bbox": (29.5, 9.2, 35.1, 16.1), "area_mm2": 38.0, "pads": u2_pads},
+            ],
+            "zones": [],
+        }
+        pc_bad = ra.audit_power_copper(bd_bad)
+        rids = {f["rule_id"] for f in pc_bad["findings"]}
+        self.assertIn("PWR-POLY-001", rids)
+        self.assertIn("PWR-POLY-002", rids)
+        self.assertIn("PWR-POLY-003", rids)
+        self.assertEqual(pc_bad["sw_skinny"], 1)
+        self.assertEqual(pc_bad["bare_thermal_tab_regulators"], 1)
+        self.assertEqual(pc_bad["fb_issues"], 1)
+        self.assertLess(pc_bad["score"], 50)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
