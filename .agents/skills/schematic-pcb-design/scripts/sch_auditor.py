@@ -22,7 +22,17 @@ import re
 import sys
 import zipfile
 
-AUDITOR_VERSION = "4.0.0"
+AUDITOR_VERSION = "4.3.0"
+
+LOW_EN_ABSMAX_ICS = (
+    "TPS54302", "TPS54202", "TPS54331", "TPS54231", "TPS54560", "TPS54360",
+    "LMR14030", "LMR14020", "LMR14050",
+)
+HIGH_VOLT_NET_RE = re.compile(r'(?:^|[^0-9])(?:9|1[0-9]|2[0-9]|3[0-9]|4[0-9]|5[0-9]|60)\s*V(?:$|[^A-Z0-9])', re.I)
+POS_PWR_NET_RE = re.compile(r'(?:^|[_-])(?:VCC|VDD|PWR|VIN|VBUS|3V3|5V|12V|24V|\+3V3|\+5V|\+12V)', re.I)
+GND_NET_RE = re.compile(r'^(?:GND|AGND|PGND|DGND|VSS|VSSA|GNDA|GNDP)(?:$|[_0-9])', re.I)
+PF_VAL_RE = re.compile(r'(\d+(?:\.\d+)?)\s*pF\b', re.I)
+CL_ANNOT_RE = re.compile(r'(?:CL\s*[=:]?\s*|\b)(\d+(?:\.\d+)?)\s*pF\b', re.I)
 
 MPN_KEYS = (
     "MPN", "PART", "MANF", "MFG", "MFR", "LCSC", "DIGIKEY", "MOUSER",
@@ -401,19 +411,52 @@ def _audit_easyeda_esch2(path_or_dir: str) -> dict:
             if head.get("docType") == "SYMBOL":
                 meta = recs.get(("META", "META"), {})
                 pins = {}
+                pin_attrs = collections.defaultdict(dict)
                 for (t, rid), d in recs.items():
                     if t == "PIN" and isinstance(d, dict):
-                        pins[rid] = {"x": d.get("x", 0), "y": d.get("y", 0), "partId": d.get("partId", "")}
+                        pins[rid] = {
+                            "x": d.get("x", 0), "y": d.get("y", 0), "partId": d.get("partId", ""),
+                            "num": "", "name": "",
+                        }
+                    elif t == "ATTR" and isinstance(d, dict):
+                        pid = d.get("parentId")
+                        k = d.get("key")
+                        if pid and k:
+                            pin_attrs[pid][k] = str(d.get("value", ""))
+                for pid, pinfo in pins.items():
+                    pa = pin_attrs.get(pid, {})
+                    pinfo["num"] = (pa.get("Pin Number") or pa.get("Number") or "").strip()
+                    pinfo["name"] = (pa.get("Pin Name") or pa.get("Name") or "").strip()
                 uid = head.get("uuid")
                 if uid:
                     symbols[uid] = {"title": meta.get("title", ""), "docType": meta.get("docType"), "pins": pins}
         parsed_streams.append((src_name, docs))
+
+    circuit_findings = []
+    sch_pin_net_map = {}  # (ref, pin_num) -> canonical net name across sheets
+
+    def _match_pins_to_wires(act_pins, cx, cy, rot, mir, seg_list, is_ydown=False):
+        """Transform symbol pins to sheet coordinates using exact EasyEDA Y-down (-rot) or Y-up (+rot) convention."""
+        eff_rot = -(rot or 0.0) if is_ydown else (rot or 0.0)
+        out = []
+        for p in act_pins:
+            wx, wy = _transform_pt(p["x"], p["y"], cx, cy, eff_rot, mir)
+            hit_wa = []
+            for wa, x1, y1, x2, y2 in seg_list:
+                if _pt_on_seg(wx, wy, x1, y1, x2, y2):
+                    hit_wa.append(wa)
+            out.append((p, wx, wy, hit_wa))
+        return out
 
     page_idx = 0
     for src_name, docs in parsed_streams:
         for head, recs in docs:
             dt = head.get("docType")
             if dt not in ("SCH_PAGE", "SCH"):
+                continue
+            # Skip deleted/empty tombstone SCH_PAGE records (0 components and 0 wires)
+            has_content = any(t in ("COMPONENT", "LINE") for (t, _) in recs.keys())
+            if not has_content:
                 continue
             page_idx += 1
             meta = recs.get(("META", "META"), {})
@@ -477,7 +520,15 @@ def _audit_easyeda_esch2(path_or_dir: str) -> dict:
                     ):
                         uf_union(("W", wa), ("W", wb))
 
-            # Track netflag/netport points to merge wires sharing the same net name
+            # Detect native EasyEDA Y-down storage (wire/component Y < 0) vs Y-up normalized sheets
+            ys_sample = [y1 for _, _, y1, _, _ in seg_list] + [c.get("y", 0) for c in comps.values() if isinstance(c.get("y"), (int, float))]
+            neg_y = sum(1 for y in ys_sample if y < -1.0)
+            pos_y = sum(1 for y in ys_sample if y > 1.0)
+            is_ydown = neg_y > pos_y
+
+            # Pass 1: Bind all NetFlag/NetPort symbols to wire graph & record named roots
+            root_net_names = collections.defaultdict(set)
+            sheet_elec_comps = []
             for cid, c in comps.items():
                 a = attrs_by_parent.get(cid, {})
                 sym = symbols.get(a.get("Symbol", ""), {})
@@ -486,7 +537,6 @@ def _audit_easyeda_esch2(path_or_dir: str) -> dict:
                 ref = a.get("Designator", "").strip()
                 val = a.get("Name", a.get("Value", "")).strip()
 
-                # Skip sheet frames (docType == 20)
                 if sym_dt == 20 or "DRAWING-SYMBOL" in sym.get("title", "").upper():
                     continue
 
@@ -500,11 +550,10 @@ def _audit_easyeda_esch2(path_or_dir: str) -> dict:
                         cx, cy = c.get("x", 0), c.get("y", 0)
                         rot = c.get("rotation", 0)
                         mir = bool(c.get("isMirror", False))
-                        for p in sym.get("pins", {}).values():
-                            wx, wy = _transform_pt(p["x"], p["y"], cx, cy, rot, mir)
-                            for wa, x1, y1, x2, y2 in seg_list:
-                                if _pt_on_seg(wx, wy, x1, y1, x2, y2):
-                                    uf_union(("N", net_nm), ("W", wa))
+                        matched = _match_pins_to_wires(list(sym.get("pins", {}).values()), cx, cy, rot, mir, seg_list, is_ydown=is_ydown)
+                        for _, _, _, hit_wa in matched:
+                            for wa in hit_wa:
+                                uf_union(("N", net_nm), ("W", wa))
                     continue
 
                 fp = a.get("Footprint", a.get("FootprintName", "")).strip()
@@ -520,32 +569,157 @@ def _audit_easyeda_esch2(path_or_dir: str) -> dict:
                     unannotated_refs.append((sname, ref, val))
                 else:
                     ref_seen[(ref, 1)].append(sname)
+                sheet_elec_comps.append((cid, c, a, sym, ref, val, fp, mpn))
 
-                # Check 2-terminal passives (R/C/L/D/FB, incl. named refs like Cff/Rfb) for same-net pass-through short!
+            # Collect canonical net names for every UF root
+            for node in list(parent_uf.keys()):
+                if isinstance(node, tuple) and node[0] == "N":
+                    root_net_names[uf_find(node)].add(node[1])
+
+            def _root_label(rt):
+                nms = sorted(root_net_names.get(rt, ()))
+                return nms[0] if nms else f"$LOCAL_{sname}_{rt[1]}"
+
+            # Pass 2: Map every component's pins to nets & run net-level electrical-principle checks!
+            net_to_comp_pins = collections.defaultdict(list)
+            comp_pin_details = {}
+            for cid, c, a, sym, ref, val, fp, mpn in sheet_elec_comps:
+                act_pins = [
+                    p for p in sym.get("pins", {}).values()
+                    if not (c.get("partId") and p["partId"] and p["partId"] != c.get("partId"))
+                ]
+                cx, cy = c.get("x", 0), c.get("y", 0)
+                rot = c.get("rotation", 0)
+                mir = bool(c.get("isMirror", False))
+                matched = _match_pins_to_wires(act_pins, cx, cy, rot, mir, seg_list, is_ydown=is_ydown)
+                pdetails = []
+                for p, _, _, hit_wa in matched:
+                    roots = {uf_find(("W", wa)) for wa in hit_wa}
+                    net_lbl = _root_label(next(iter(roots))) if roots else ""
+                    pdetails.append({"num": p["num"], "name": p["name"], "net": net_lbl, "roots": roots})
+                    if p["num"] and net_lbl:
+                        sch_pin_net_map[(ref, p["num"])] = net_lbl
+                    if net_lbl:
+                        net_to_comp_pins[net_lbl].append((ref, val, p["num"], p["name"]))
+                comp_pin_details[ref] = {"val": val, "fp": fp, "mpn": mpn, "sym_title": sym.get("title", ""), "attrs": a, "pins": pdetails}
+
+                # 2a. Check 2-terminal passives (R/C/L/D/FB) for same-net pass-through short!
                 ref_u = ref.upper()
                 is_passive_ref = bool(re.match(r'^(?:R|C|L|D|FB)\d+', ref_u)) or (
                     bool(re.match(r'^(?:R|C|L|D|FB)[A-Z]{1,4}\d*$', ref_u))
                     and not ref_u.startswith(("CN", "CON", "CLK", "LED", "LCD", "DB", "DC"))
                 )
-                if is_passive_ref and sym.get("pins"):
-                    act_pins = [
-                        p for p in sym["pins"].values()
-                        if not (c.get("partId") and p["partId"] and p["partId"] != c.get("partId"))
-                    ]
-                    if len(act_pins) == 2 and seg_list:
-                        cx, cy = c.get("x", 0), c.get("y", 0)
-                        rot = c.get("rotation", 0)
-                        mir = bool(c.get("isMirror", False))
-                        pin_roots = []
-                        for p in act_pins:
-                            wx, wy = _transform_pt(p["x"], p["y"], cx, cy, rot, mir)
-                            hit_roots = set()
-                            for wa, x1, y1, x2, y2 in seg_list:
-                                if _pt_on_seg(wx, wy, x1, y1, x2, y2):
-                                    hit_roots.add(uf_find(("W", wa)))
-                            pin_roots.append(hit_roots)
-                        if pin_roots[0] and pin_roots[1] and (pin_roots[0] & pin_roots[1]):
-                            two_pin_shorts.append(f"{sname}:{ref}({val})")
+                if is_passive_ref and len(pdetails) == 2 and seg_list:
+                    r0, r1 = pdetails[0]["roots"], pdetails[1]["roots"]
+                    if r0 and r1 and (r0 & r1):
+                        two_pin_shorts.append(f"{sname}:{ref}({val})")
+
+                # 2b. SCH-POLARITY-001: Semantic LED/diode polarity & SMD LED Pin-1/Pin-2 library swap check!
+                if re.match(r'^LED\d+', ref_u) and len(pdetails) == 2:
+                    by_name = {pd["name"].upper(): pd for pd in pdetails if pd["name"]}
+                    by_num = {pd["num"]: pd for pd in pdetails if pd["num"]}
+                    pa_pin = by_name.get("A") or by_name.get("ANODE") or by_name.get("+")
+                    pk_pin = by_name.get("K") or by_name.get("C") or by_name.get("CATHODE") or by_name.get("-")
+                    if pa_pin and pk_pin:
+                        if pa_pin["net"] and not pa_pin["net"].startswith("$") and GND_NET_RE.match(pa_pin["net"]):
+                            circuit_findings.append({
+                                "severity": "P0", "rule_id": "SCH-POLARITY-001",
+                                "message": f"{sname}:{ref} ({val}) LED Anode (Pin {pa_pin['num']}) connected directly to GND ({pa_pin['net']}) — reverse-biased LED!",
+                            })
+                        if pk_pin["net"] and not pk_pin["net"].startswith("$") and POS_PWR_NET_RE.search(pk_pin["net"]):
+                            circuit_findings.append({
+                                "severity": "P0", "rule_id": "SCH-POLARITY-001",
+                                "message": f"{sname}:{ref} ({val}) LED Cathode (Pin {pk_pin['num']}) connected directly to positive supply ({pk_pin['net']}) — reverse-biased LED!",
+                            })
+                    # Detect inverted SMD LED library numbering (Pin 1 = A, Pin 2 = K vs standard Pin 1 = K, Pin 2 = A)
+                    p1_nm = (by_num.get("1") or {}).get("name", "").upper()
+                    p2_nm = (by_num.get("2") or {}).get("name", "").upper()
+                    if p1_nm in ("A", "ANODE", "+") and p2_nm in ("K", "C", "CATHODE", "-"):
+                        lcsc_id = a.get("Supplier Part", "")
+                        circuit_findings.append({
+                            "severity": "P1", "rule_id": "SCH-POLARITY-001",
+                            "message": (
+                                f"{sname}:{ref} ({val}, {lcsc_id or mpn}) SMD LED symbol defines Pin 1=A / Pin 2=K "
+                                f"(opposite standard JEDEC/datasheet Pin 1=K / Pin 2=A) — verify PCB footprint cathode silkscreen & JLCPCB CPL rotation!"
+                            ),
+                        })
+
+                # 2c. SCH-PINFUNC-001: 4-pin tactile switch split-net check (SW1/SW2/SW3)
+                if re.match(r'^SW\d+', ref_u) and len(pdetails) == 4:
+                    by_num = {pd["num"]: pd["net"] for pd in pdetails if pd["num"]}
+                    n1, n2, n3, n4 = by_num.get("1", ""), by_num.get("2", ""), by_num.get("3", ""), by_num.get("4", "")
+                    if (n1 and n2 and n1 != n2) or (n3 and n4 and n3 != n4):
+                        circuit_findings.append({
+                            "severity": "P0", "rule_id": "SCH-PINFUNC-001",
+                            "message": f"{sname}:{ref} ({val}) 4-pin switch internally-shorted pair has conflicting nets (1={n1}, 2={n2}, 3={n3}, 4={n4})!",
+                        })
+
+            # Pass 3: Cross-component circuit-physics checks on this sheet!
+            for ref, info in comp_pin_details.items():
+                txt_u = f"{info['val']} {info['mpn']} {info['sym_title']}".upper()
+                # 3a. SCH-ABSMAX-001: Buck IC low-AbsMax EN pin pulled up to >=9V rail via single resistor (no lower divider!)
+                if any(ic in txt_u for ic in LOW_EN_ABSMAX_ICS):
+                    for pd in info["pins"]:
+                        if pd["name"].upper() in ("EN", "ENABLE", "EN/UVLO") and pd["net"]:
+                            en_net = pd["net"]
+                            if HIGH_VOLT_NET_RE.search(en_net):
+                                circuit_findings.append({
+                                    "severity": "P0", "rule_id": "SCH-ABSMAX-001",
+                                    "message": f"{sname}:{ref} ({info['val']}) EN pin directly tied to high-voltage rail '{en_net}' (exceeds 7V EN AbsMax! Leave EN floating or use 2-resistor UVLO divider).",
+                                })
+                            else:
+                                peers = [x for x in net_to_comp_pins.get(en_net, []) if x[0] != ref]
+                                res_peers = [x for x in peers if re.match(r'^R\d+', x[0].upper())]
+                                if len(res_peers) == 1:
+                                    r_ref = res_peers[0][0]
+                                    r_info = comp_pin_details.get(r_ref)
+                                    if r_info:
+                                        other_nets = [rp["net"] for rp in r_info["pins"] if rp["net"] and rp["net"] != en_net]
+                                        if any(HIGH_VOLT_NET_RE.search(on) for on in other_nets):
+                                            circuit_findings.append({
+                                                "severity": "P0", "rule_id": "SCH-ABSMAX-001",
+                                                "message": (
+                                                    f"{sname}:{ref} ({info['val']}) EN pin pulled to high-voltage rail {other_nets} via single resistor "
+                                                    f"{r_ref} ({r_info['val']}) with NO lower divider to GND — violates EN <=7V AbsMax! "
+                                                    f"(Run `pcb_calc.py pin-absmax`; float EN if internally pulled up or add lower divider resistor.)"
+                                                ),
+                                            })
+
+                # 3b. SCH-XTAL-001: Crystal CL annotation & load-cap consistency check (ST AN2867)
+                if re.match(r'^(?:Y|X|XTAL)\d+', ref.upper()) and ("MHZ" in txt_u or "KHZ" in txt_u or "XTAL" in txt_u or "CRYSTAL" in txt_u):
+                    all_xtal_txt = " ".join(str(v) for v in info["attrs"].values())
+                    m_cl = CL_ANNOT_RE.search(all_xtal_txt)
+                    # Find pF load caps connected to crystal pins
+                    load_caps = []
+                    for pd in info["pins"]:
+                        if pd["net"] and not GND_NET_RE.match(pd["net"]):
+                            for pref, pval, _, _ in net_to_comp_pins.get(pd["net"], []):
+                                if re.match(r'^C\d+', pref.upper()):
+                                    m_pf = PF_VAL_RE.search(pval)
+                                    if m_pf:
+                                        load_caps.append((pref, float(m_pf.group(1))))
+                    if not m_cl:
+                        cap_desc = ", ".join(f"{r}={v:g}pF" for r, v in load_caps) if load_caps else "none detected"
+                        circuit_findings.append({
+                            "severity": "P1", "rule_id": "SCH-XTAL-001",
+                            "message": (
+                                f"{sname}:{ref} ({info['val']}, MPN={info['mpn'] or 'N/A'}) omits rated load capacitance CL on schematic "
+                                f"(connected load caps: {cap_desc}) — verify MPN datasheet CL via `pcb_calc.py crystal-cl` to prevent habit mismatch!"
+                            ),
+                        })
+                    elif len(load_caps) >= 2:
+                        cl_rated = float(m_cl.group(1))
+                        c1_v, c2_v = load_caps[0][1], load_caps[1][1]
+                        cl_eff = (c1_v * c2_v) / (c1_v + c2_v) + 4.5
+                        err_pct = 100.0 * (cl_eff - cl_rated) / max(cl_rated, 1e-6)
+                        if abs(err_pct) > 15.0:
+                            circuit_findings.append({
+                                "severity": "P0", "rule_id": "SCH-XTAL-001",
+                                "message": (
+                                    f"{sname}:{ref} rated CL={cl_rated:g}pF but load caps {load_caps[0][0]}/{load_caps[1][0]} ({c1_v:g}/{c2_v:g}pF) "
+                                    f"yield CL_eff={cl_eff:.1f}pF ({err_pct:+.1f}% > 15% limit; recommended ~{2*(cl_rated-4.5):.0f}pF C0G)!"
+                                ),
+                            })
 
     duplicate_refs = [
         {"ref": r, "unit": u, "sheets": shs}
@@ -571,6 +745,8 @@ def _audit_easyeda_esch2(path_or_dir: str) -> dict:
         unannotated_refs=unannotated_refs,
         duplicate_refs=duplicate_refs,
         two_pin_shorts=two_pin_shorts,
+        extra_findings=circuit_findings,
+        sch_pin_net_map=sch_pin_net_map,
     )
 
 
@@ -634,6 +810,7 @@ def _finalize_audit(
     power_symbols: int, pwr_flags: int, no_connects: int,
     hier_labels: list, global_labels: list, local_labels: list,
     text_notes: int, unannotated_refs: list, duplicate_refs: list, two_pin_shorts: list,
+    extra_findings: list | None = None, sch_pin_net_map: dict | None = None,
 ) -> dict:
     # Electrical BOM parts (exclude pure mechanical/fiducial/testpoint/net-tie for footprint/MPN strict check)
     elec_parts = [p for p in parts if not _is_mechanical_or_virtual(p["ref"], p["lib_id"], p["value"])]
@@ -656,7 +833,7 @@ def _finalize_audit(
     cap_rated_pct = round(100.0 * cap_rated / len(caps), 1) if caps else None
     res_rated_pct = round(100.0 * res_rated / len(ress), 1) if ress else None
 
-    findings = []  # {"severity": P0/P1/P2, "rule_id": ..., "message": ...}
+    findings = list(extra_findings or [])  # {"severity": P0/P1/P2, "rule_id": ..., "message": ...}
 
     # 1. P0 Checks
     if unannotated_refs:
@@ -749,7 +926,7 @@ def _finalize_audit(
             "message": f"Possible single-char net label typo pair(s) to double-check: {typo_pairs[:4]}",
         })
 
-    # 4. Transparent 0-100 Engineering Hygiene Score
+    # 4. Transparent 0-100 Engineering Hygiene & Circuit-Physics Score
     score = 100
     p0_cnt = sum(1 for f in findings if f["severity"] == "P0")
     p1_cnt = sum(1 for f in findings if f["severity"] == "P1")
@@ -759,10 +936,16 @@ def _finalize_audit(
     score -= (10 if (elec_parts and mpn_pct < 50.0) else (5 if (elec_parts and mpn_pct < 85.0) else 0))
     score -= (5 if (n_sheets >= 2 and text_notes == 0) else 0)
     score -= (5 if (len(caps) >= 5 and cap_rated_pct is not None and cap_rated_pct < 30.0) else 0)
+    # Deduct for P1 circuit-physics warnings so real electrical risks never get a deceptive 100/100 score
+    p1_physics = sum(
+        1 for f in findings
+        if f["severity"] == "P1" and f["rule_id"] in ("SCH-ABSMAX-001", "SCH-XTAL-001", "SCH-POLARITY-001", "SCH-LEVEL-001", "EMB-USBC-001")
+    )
+    score -= min(24, p1_physics * 6)
     score = max(0, min(100, score))
     grade = "A+" if score >= 95 else ("A" if score >= 88 else ("B" if score >= 75 else ("C" if score >= 60 else "D")))
 
-    return {
+    rep = {
         "auditor_version": AUDITOR_VERSION,
         "source_path": source_path,
         "sha256": sha256_file(source_path),
@@ -797,22 +980,89 @@ def _finalize_audit(
         },
         "findings": findings,
     }
+    if sch_pin_net_map is not None:
+        rep["_sch_pin_net_map"] = sch_pin_net_map
+    return rep
 
 
-def audit_schematic(path: str) -> dict:
+def check_sch_pcb_parity(rep: dict, pcb_board_path: str) -> list:
+    """Compare schematic pin nets against PCB board.json pad nets (Rule SCH-PARITY-001)."""
+    sch_map = rep.get("_sch_pin_net_map") or {}
+    if not sch_map:
+        return []
+    with open(pcb_board_path, encoding="utf-8") as f:
+        board = json.load(f)
+    pcb_map = {}
+    for p in board.get("pads", []):
+        des = str(p.get("designator", "")).strip()
+        pnum = str(p.get("pad_num", "")).strip()
+        if des and pnum:
+            pcb_map[(des, pnum)] = str(p.get("net", "")).strip()
+
+    sch_to_pcb = collections.defaultdict(set)
+    pcb_to_sch = collections.defaultdict(set)
+    for k in sorted(set(sch_map.keys()) | set(pcb_map.keys())):
+        sn = sch_map.get(k, "")
+        pn = pcb_map.get(k, "")
+        if (not sn or sn.startswith("__NC__")) and (not pn or pn.startswith("__NC__")):
+            continue
+        if k not in pcb_map or k not in sch_map:
+            continue
+        sch_to_pcb[sn].add((pn, k))
+        pcb_to_sch[pn].add((sn, k))
+
+    parity_findings = []
+    for sn, pairs in sorted(sch_to_pcb.items()):
+        pns = sorted({pn for pn, _ in pairs})
+        if len(pns) > 1:
+            parity_findings.append({
+                "severity": "P0", "rule_id": "SCH-PARITY-001",
+                "message": f"Schematic net '{sn}' split into multiple PCB nets {pns} (forbidden direct PCB net drift!)",
+            })
+    for pn, pairs in sorted(pcb_to_sch.items()):
+        sns = sorted({sn for sn, _ in pairs})
+        if len(sns) > 1:
+            parity_findings.append({
+                "severity": "P0", "rule_id": "SCH-PARITY-001",
+                "message": f"PCB net '{pn}' merges multiple distinct schematic nets {sns} (forbidden direct PCB pad-net patch!)",
+            })
+        elif len(sns) == 1:
+            sn0 = sns[0]
+            if sn0 != pn and not (sn0.startswith("$") and pn.startswith("$")):
+                parity_findings.append({
+                    "severity": "P0", "rule_id": "SCH-PARITY-001",
+                    "message": f"Net name mismatch between schematic '{sn0}' and PCB '{pn}' on {[k for _, k in pairs[:4]]}",
+                })
+    return parity_findings
+
+
+def audit_schematic(path: str, pcb_board_path: str | None = None) -> dict:
     if not os.path.exists(path):
         raise FileNotFoundError(f"Path not found: {path}")
     if os.path.isdir(path):
         esch = glob.glob(os.path.join(path, "**", "*.esch2"), recursive=True)
         if esch:
-            return _audit_easyeda_esch2(path)
-        raise ValueError(f"Directory contains no .esch2 files; for KiCad pass the root .kicad_sch or .sch file: {path}")
-    ext = os.path.splitext(path)[1].lower()
-    if ext in (".kicad_sch", ".sch"):
-        return _audit_kicad_project(path)
-    if ext in (".esch2", ".epru", ".epro2"):
-        return _audit_easyeda_esch2(path)
-    raise ValueError(f"Unsupported schematic format '{ext}' (expected .kicad_sch, .sch, .esch2, .epru, or .epro2)")
+            rep = _audit_easyeda_esch2(path)
+        else:
+            raise ValueError(f"Directory contains no .esch2 files; for KiCad pass the root .kicad_sch or .sch file: {path}")
+    else:
+        ext = os.path.splitext(path)[1].lower()
+        if ext in (".kicad_sch", ".sch"):
+            rep = _audit_kicad_project(path)
+        elif ext in (".esch2", ".epru", ".epro2"):
+            rep = _audit_easyeda_esch2(path)
+        else:
+            raise ValueError(f"Unsupported schematic format '{ext}' (expected .kicad_sch, .sch, .esch2, .epru, or .epro2)")
+    if pcb_board_path:
+        p_findings = check_sch_pcb_parity(rep, pcb_board_path)
+        if p_findings:
+            rep["findings"].extend(p_findings)
+            rep["summary"]["p0_count"] += sum(1 for f in p_findings if f["severity"] == "P0")
+            rep["summary"]["score"] = max(0, rep["summary"]["score"] - 20 * len(p_findings))
+            sc = rep["summary"]["score"]
+            rep["summary"]["grade"] = "A+" if sc >= 95 else ("A" if sc >= 88 else ("B" if sc >= 75 else ("C" if sc >= 60 else "D")))
+    rep.pop("_sch_pin_net_map", None)
+    return rep
 
 
 def main(argv=None) -> int:
@@ -820,12 +1070,13 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Multi-format schematic architecture & circuit-risk auditor")
     parser.add_argument("path", help="Root .kicad_sch, legacy .sch, .esch2 file, or EasyEDA project directory")
+    parser.add_argument("--pcb-board", default=None, help="Optional PCB board.json for SCH-to-PCB netlist parity check (SCH-PARITY-001)")
     parser.add_argument("--json", action="store_true", help="Print full JSON report")
     parser.add_argument("--compact", action="store_true", help="Print one-line summary + findings")
     args = parser.parse_args(argv)
 
     try:
-        rep = audit_schematic(args.path)
+        rep = audit_schematic(args.path, pcb_board_path=args.pcb_board)
     except Exception as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 2

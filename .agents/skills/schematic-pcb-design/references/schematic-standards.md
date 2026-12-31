@@ -134,16 +134,16 @@
 
 ### 6.2 门禁二：运行自动化原理图审查器 `scripts/sch_auditor.py`
 ```bash
-# 审计 KiCad 6-9 / KiCad 5 / EasyEDA Pro (.esch2 / .epro2) 原理图
-python .agents/skills/schematic-pcb-design/scripts/sch_auditor.py <root.kicad_sch | root.sch | sheet.esch2 | project.epro2>
+# 审计 KiCad 6-9 / KiCad 5 / EasyEDA Pro (.esch2 / .epro2)，入板后必加 --pcb-board 核验零漂移！
+python .agents/skills/schematic-pcb-design/scripts/sch_auditor.py <root.kicad_sch | root.sch | sheet.esch2 | project.epro2> [--pcb-board board.json]
 # 输出完整 JSON 供 CI/归档
 python .agents/skills/schematic-pcb-design/scripts/sch_auditor.py <path> --json
 ```
-- **硬性退出门禁**：返回码必须为 **`0`（`p0_count == 0`）**，且推荐综合卫生分 **`≥ 90/100 (A)`**。
-- 自动拦截项：未编号 `?` 位号（P0）、同单元重号（P0）、封装绑定 `< 95%`（P0）、EasyEDA 二端无源器件同网穿体短路（P0）、孤儿图页（P1）、多页全局标签汤（P1）、MPN `< 50%`（P1）、`TXB010x` + I2C 振荡陷阱（P1）、无 PD 控制器 USB-C 缺 `5.1k` `Rd`（P1）、电容耐压/介质漏标（P2）、高危引脚功能审核靶标（`YC124`/数字隔离器/RJ45，P2）、1 字符网络标签拼写嫌疑（P2）。
-- 若使用嘉立创 EDA 专业版，须同时运行 `lceda-sch-rules/scripts/check_sch_rules.py` 清零视觉与图框规范违例。
+- **硬性退出门禁**：返回码必须为 **`0`（`p0_count == 0`）**，且推荐综合卫生与电路物理分 **`≥ 90/100 (A)`**。
+- 自动拦截项：未编号 `?` 位号（P0）、同单元重号（P0）、封装绑定 `< 95%`（P0）、EasyEDA 二端无源器件同网穿体短路（P0）、**低耐压 `EN` 控制脚（如 `TPS54302 ≤ 7 V`）单电阻直拉高母线（P0 `SCH-ABSMAX-001`）**、**晶振实测 $C_L$ 与负载电容失配 `> 15%`（P0 `SCH-XTAL-001`）**、**LED 反接与 `Pin 1=A / Pin 2=K` 反标库告警（P0/P1 `SCH-POLARITY-001`）**、**4 脚开关内部短接脚分网（P0 `SCH-PINFUNC-001`）**、**原理图-PCB 网络拓扑漂移（P0 `SCH-PARITY-001`）**、孤儿图页（P1）、多页全局标签汤（P1）、MPN `< 50%`（P1）、`TXB010x` + I2C 振荡陷阱（P1）、无 PD 控制器 USB-C 缺 `5.1k` `Rd`（P1）、电容耐压/介质漏标（P2）、高危引脚功能审核靶标（`YC124`/数字隔离器/RJ45，P2）、1 字符网络标签拼写嫌疑（P2）。
+- 若使用嘉立创 EDA 专业版，须同时运行 `lceda-sch-rules/scripts/check_sch_rules.py` 清零视觉与图框规范违例，并对每页原理图**逐模块框放大目视排查文字碰撞、端口撞件与交叉引线**。
 
-### 6.3 门禁三：ERC 绝对拦不住的 6 类致命隐性 Bug 人工强审清单（投板前逐项签字）
+### 6.3 门禁三：ERC 绝对拦不住的 9 类致命隐性 Bug 人工 + 脚本强审清单（投板前逐项签字）
 
 | 序号 | 隐性致命缺陷（ERC = 0 Error 仍会漏过） | 真实实板案例 | 强制拦截手段 |
 |---:|---|---|---|
@@ -153,6 +153,9 @@ python .agents/skills/schematic-pcb-design/scripts/sch_auditor.py <path> --json
 | **4** | **RJ45 / Type-C / 接插件物理线序错配**（RJ45 误按 `1-2, 3-4, 5-6, 7-8` 连线） | `Pandore ERR-003`（破坏千兆以太网 TIA-568 `1-2, 3-6, 4-5, 7-8` 绞对） | 凡 RJ45、USB-C、HDMI、FPC 排线座（上接/下接翻转！），逐脚核对连接器机械图纸引脚号 |
 | **5** | **推挽自动电平转换器接开漏/上拉总线**（`TXB010x` 遇外部 `< 50 kΩ` 上拉或 I2C 拉不动且振荡） | `AnyShake_ICM42688P`（`TXB0104PW` 接 `SCL_SCLK/SDA_DIN`） | 按 `SCH-LEVEL-001` 核查：I2C/开漏必用 `TXS010x` / `PCA9306` / 双 NMOS，严禁 `TXB010x` |
 | **6** | **器件耐压/浪涌/倒灌失配**（TVS 钳位高于芯片 AbsMax、VBUS 电容超 USB-IF `10 µF`、未上电域被 IO 倒灌） | `PocketPD`（32V TVS 配 24V `AP33772`；100 µF 挂在 eFuse 前的原始 VBUS） | 逐条核对电源树 + TVS 钳位窗 + USB 入口容值 + 跨电源域上电时序（Rule `SCH-DERATE-001` / `SCH-SEQ-001` / `SCH-PROT-001`） |
+| **7** | **低耐压控制/使能脚单电阻直拉高母线（`SCH-ABSMAX-001`）**（`EN ≤ 7 V` 引脚经单电阻拉到 `12V`/`24V` 且无下分压） | 本项目 `SmartParking V1 & V2`：`TPS54302 EN` 经单颗 `100k` 拉 `VIN_12V`（浪涌 `24.4V > 7V`！） | 动笔前跑 `pcb_calc.py pin-absmax` + 入板前跑 `sch_auditor.py v4.3+` 拦截；内置上拉芯片悬空使能或配双电阻 UVLO 分压 |
+| **8** | **凭经验配晶振负载电容无视所选 MPN 实测 $C_L$（`SCH-XTAL-001`）**（对 `20 pF` 晶振习惯性配 `18 pF` 致偏差 `-32.5%`） | 本项目 `SmartParking V2`：`X32258MSB4SI (20pF)` 错配 `18pF`（实效 `13.5pF`） | 锁定晶振 MPN 后必跑 `pcb_calc.py crystal-cl`，并在原理图明文标注 `CL` 与 `C0G/NP0` |
+| **9** | **盲用几何位置连线与库符号 Pin 1/2 极性反标 + 手改 PCB 网络（`SCH-POLARITY-001` / `SCH-PARITY-001`）** | 本项目 `V2`：`C2286 (KT-0603R)` 符号 `Pin 1=A` 与手册 `Pin 1=K` 相反；`SW2/SW3` 分网曾被 PCB 侧手改掩盖 | 脚本/手工按真实 `Pin Name` 绑定；极性器件三方核对（符号↔手册↔封装丝印/CPL）；严禁 PCB 手改网络，必过 `--pcb-board` 零漂移检查 |
 
 ### 6.4 工程变更管理（ECN）纪律
 - 凡已投板过的硬件修订，必须同步递增原理图标题栏 `Rev`（如 `r0.2 → r1.0`），并在项目目录维护简明 **`ECN_xxx.md/pdf`**（借鉴 `ButterStick` `ECN_001.pdf` 与 `Pandore` `errata.md`），记录每条改动的故障现象、根因、受影响位号与验证结果。

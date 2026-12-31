@@ -1,8 +1,8 @@
 {
-  "schema_version": "4.2.0",
-  "skill_version": "v4.2",
-  "updated_at": "2026-12-29",
-  "description": "Machine-validated engineering rules for hierarchical schematic architecture, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, floorplan, stackup, micro-routing geometry, all 8 PCB domains, and mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
+  "schema_version": "4.3.0",
+  "skill_version": "v4.3",
+  "updated_at": "2026-12-31",
+  "description": "Machine-validated engineering rules for hierarchical schematic architecture, per-pin AbsMax & crystal CL math, semantic polarity & SCH-to-PCB parity, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, floorplan, stackup, micro-routing geometry, all 8 PCB domains, and mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -943,6 +943,74 @@
       },
       "check_entrypoint": "scripts/dfa_auditor.py",
       "rationale": "Probing directly on component pads masks cold joints under spring pressure and cracks MLCCs; dedicated bottom-side test pads cut fixture cost in half and ensure 100% power/bus production coverage."
+    },
+    {
+      "id": "SCH-ABSMAX-001",
+      "domain": "schematic",
+      "title": "Per-pin datasheet AbsMax & surge clamping check for every IC control/EN/UVLO/IO pin (ban single pull-up from >7V rails onto 7V-AbsMax EN pins)",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "vendor_evm",
+      "source_refs": ["TI_TPS54302_SLVSDA3_S7_1", "ST_STM32F103_PC13_3mA", "SmartParking_V2_Forensic_Audit"],
+      "quantitative_gate": {
+        "single_pullup_from_high_v_to_low_absmax_en_allowed": false,
+        "max_pin_voltage_ratio_of_absmax": 0.85,
+        "surge_tvs_clamp_verified_on_all_exposed_pins": true,
+        "mcu_vbat_domain_io_max_ma": 3.0
+      },
+      "check_entrypoint": "scripts/pcb_calc.py pin-absmax",
+      "rationale": "Forensic audit of SmartParking V2 caught TPS54302 EN (7V AbsMax) pulled via a single 100k resistor to 12V VIN (24.4V SMBJ15A clamp) with no lower divider, a copy-paste habit error missed by both ERC and hygiene-only auditors."
+    },
+    {
+      "id": "SCH-XTAL-001",
+      "domain": "schematic",
+      "title": "Exact crystal load capacitance CL matching from selected MPN datasheet (ST AN2867) instead of habit values",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "standard",
+      "source_refs": ["ST_AN2867_Oscillator_Design", "YXC_X32258MSB4SI_C2682774", "SmartParking_V2_Forensic_Audit"],
+      "quantitative_gate": {
+        "crystal_cl_from_selected_mpn_verified": true,
+        "max_effective_cl_error_pct": 15.0,
+        "recommended_cl_error_pct": 10.0,
+        "load_cap_dielectric": "C0G_NP0",
+        "min_gm_startup_gain_margin": 5.0
+      },
+      "check_entrypoint": "scripts/pcb_calc.py crystal-cl",
+      "rationale": "SmartParking V2 paired a 20 pF crystal (C2682774 X32258MSB4SI) with habit-chosen 18 pF caps, yielding only 13.5 pF effective CL (-32.5% error) instead of 30-33 pF C0G/NP0."
+    },
+    {
+      "id": "SCH-POLARITY-001",
+      "domain": "schematic",
+      "title": "Semantic pin-name binding (A/K, +/-, B/E/C) and Symbol-Datasheet-Footprint Pin-1 polarity triple check",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["Hubei_KENTO_KT0603R_C2286", "SmartParking_V1_V2_Forensic_Audit"],
+      "quantitative_gate": {
+        "blind_geometric_top_bot_pin_wiring_allowed": false,
+        "reverse_biased_led_or_series_diode_count": 0,
+        "symbol_vs_datasheet_pin1_polarity_verified": true,
+        "footprint_cathode_silk_and_cpl_verified": true
+      },
+      "check_entrypoint": "scripts/sch_auditor.py",
+      "rationale": "LCSC libraries can invert SMD LED pin numbers relative to manufacturer datasheets (e.g. C2286 KT-0603R symbol Pin1=A/Pin2=K vs datasheet Pin1=K/Pin2=A); blind coordinate wiring and unverified Pin-1 swaps cause silent PCBA reverse assembly."
+    },
+    {
+      "id": "SCH-PARITY-001",
+      "domain": "schematic",
+      "title": "Single-Source-of-Truth Schematic-to-PCB netlist parity (strictly prohibit patching PCB pad nets directly)",
+      "severity": "P0_BLOCK",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["SmartParking_V1_V2_SW2_SW3_Audit"],
+      "quantitative_gate": {
+        "direct_pcb_pad_net_override_allowed": false,
+        "sch_to_pcb_net_topology_diffs": 0,
+        "tactile_4pin_switch_split_nets": 0
+      },
+      "check_entrypoint": "scripts/sch_auditor.py",
+      "rationale": "Patching PCB pad nets directly (e.g. overriding $2N211/$2N217 to KEY1/KEY2 on PCB) breaks single-source-of-truth and silently re-breaks the board on any future schematic-to-PCB forward sync."
     }
   ]
 }

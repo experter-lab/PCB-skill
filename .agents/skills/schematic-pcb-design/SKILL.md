@@ -41,8 +41,8 @@ description: >-
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.2.0` / **54 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
-  - 多格式原理图架构、BOM/降额与电路陷阱审查器（支持 KiCad 5–9 `.kicad_sch`/`.sch` 与嘉立创EDA `.esch2`/`.epro2`）：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `4.3.0` / **58 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 多格式原理图架构、电路物理（`EN` 绝对耐压/晶振 $C_L$/极性反转/4 脚开关分网）、BOM/降额与 SCH↔PCB 一致性审查器（支持 KiCad 5–9 `.kicad_sch`/`.sch` 与嘉立创EDA `.esch2`/`.epro2`）：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
   - 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（KiCad `.kicad_pcb` 板边定向/螺丝应力/Mark/TP）：[scripts/dfa_auditor.py](./scripts/dfa_auditor.py)（单测：[scripts/test_dfa_auditor.py](./scripts/test_dfa_auditor.py)）；
   - 多格式坐标级走线审查器（支持 KiCad 5–9 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epro2` 与 `board.json`）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
   - 净空验证几何拐角试改器（90°→45° 斜切、微碎折消除、共线归并）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
@@ -80,9 +80,11 @@ description: >-
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py snubber-rc --f0-mhz 80 --vbus-v 48 --fsw-khz 40 --f1-mhz 40 --c-test-pf 1500
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py precharge-rc --vbus-v 48 --cbus-uf 2200 --r-pre-ohm 47
    python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py battery-life --capacity-mah 1000 --vbat-v 3.7 --r-div-top-kohm 1000 --r-div-bot-kohm 1000
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py crystal-cl --cl-pf 20 --cstray-pf 4.5 --c1-pf 30 --c2-pf 30
+   python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py pin-absmax --vin-nom 12 --vin-max 24.4 --pin-absmax 7.0 --r-top-kohm 100 --r-bot-kohm 22 --v-en-on 1.22
    ```
-3. 为所有电气器件绑定 100% 封装、完整 MPN/立创编号与降额规格（电容耐压/介质 `C0G/X7R`、电阻功率/耐压、电感 $I_{\text{sat}}$、TVS $V_C < V_{\text{AbsMax}}$），未用引脚显式放 NC，跨磁珠供电补 `PWR_FLAG`。
-4. **三重阶段门禁**：① EDA 原生 ERC 0 Error；② 运行 `scripts/sch_auditor.py <root.kicad_sch|root.sch|project.epro2>` 退出码 `0`（`p0_count == 0`、无二端穿体短路、无 `TXB010x` 接 I2C 等陷阱）；③ 逐项签核 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 原理图项（含隔离器/`YC124`/RJ45/FPC 逐脚功能网表核对）。
+3. 为所有电气器件绑定 100% 封装、完整 MPN/立创编号与降额规格（电容耐压/介质 `C0G/X7R`、晶振标称 `CL`、电阻功率/耐压、电感 $I_{\text{sat}}$、TVS $V_C < V_{\text{AbsMax}}$），未用引脚显式放 NC，跨磁珠供电补 `PWR_FLAG`；脚本/手工连线严格按符号真实引脚名（`A/K`、`+/-`、`EN`）绑定，严禁盲用几何位置，严禁后续在 PCB 直接手改焊盘网络。
+4. **四重阶段门禁**：① EDA 原生 ERC 0 Error；② 运行 `scripts/sch_auditor.py <root.kicad_sch|root.sch|project.epro2> [--pcb-board board.json]` 退出码 `0`（`p0_count == 0`、0 `EN` 超压、0 晶振 $C_L$ 失配、0 反接/穿体短路、0 SCH↔PCB 漂移）；③ 逐模块框放大目视检查零文字压线/端口撞件；④ 逐项签核 [resources/design-review-checklist.md](./resources/design-review-checklist.md) 原理图项（含隔离器/`YC124`/RJ45/FPC 及极性三方脚号核对）。
 
 ### 阶段 2：机械约束与功能分区布局（Floorplan & Placement）
 1. 导入板框，优先锁定固定结构件（安装孔、外部接插件、开关、显示/传感器、天线净空区）。

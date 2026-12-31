@@ -359,3 +359,36 @@
   3. **升级 [`references/dfm-manufacturing-jlcpcb.md`](./dfm-manufacturing-jlcpcb.md)（第六章量产 DFA/DFT 专章）**并渲染视觉质检高清图 [`figures/v42_dfa_mlcc_panel_guide.png`](./figures/v42_dfa_mlcc_panel_guide.png)；
   4. **新增 4 条量产 DFA 硬规则**（`DFA-MLCC-001`、`DFA-PANEL-001`、`DFA-STENCIL-001`、`DFA-ICT-001`），规则总数达 **`54`** 条（Schema `4.2.0`）。
 - **迭代验证**：`validate_rules.py`（54 条）、`test_sch_auditor.py`（10/10）、`test_route_tools.py`（13/13）、`test_dfa_auditor.py`（4/4）、`pcb_calc.py self-test`（全 17 类核算）与全目录 Markdown/图片/CSV 链接 0 断链全绿通过，并自动同步双 GitHub 仓库。**全 8 大领域 × 原理图/布局/走线/信号完整/电源完整/安规隔离/软硬结合/量产 DFA 全栈专家级 Skill 圆满封版！**
+
+---
+
+### v4.3 — 2026-12-31 | 原理图反复出错深度根因复盘与“电路物理 + 语义绑定 + 零漂移”工作流硬重构
+
+- **触发原因（用户直指核心痛点）**：在完成 `SmartParking_6Slot_4L_V2`（4 层 `S-G-G-S`，PCB 走线已达官方 DRC `0` 违例、`route_auditor.py` `free90=0 / L18=100%`、`gerber_gate.py passed=True`）后，用户指出**“在原理上反复出错，需回头重新审核工作经验与工作流程，寻找问题、严谨改进”**。随即对 `SmartParking V1 / V2` 与 `AD8231` 开展零留情逐脚法医级自审，果真在已通过原生 ERC 且被旧版 `sch_auditor.py` 打出虚假 `100/100 (A+)` 的 V2 原理图中，当场揪出 **2 项 P0 真实电路原理缺陷 + 1 项 P1 贴片极性陷阱 + 2 项流程违规 + 多处逐框视觉碰撞**！
+- **实测证据来源**：
+  - 嘉立创 EDA 实时导出 `v2_sch_ground_truth.json`（JSON 网表 + 全部 304 脚真实符号 `Pin Name`）与 `v2_board_phase4.json` 逐脚比对；
+  - TI `TPS54302` Datasheet §7.1（`EN` 绝对最大耐压 `7 V`）、YXC `X32258MSB4SI`（`C2682774`）手册（标称 $C_L = 20\text{ pF}$）、Hubei KENTO `KT-0603R`（`C2286`）手册（原厂 `Pin 1=K, Pin 2=A` vs 立创库符号 `Pin 1=A, Pin 2=K`）；
+  - V2 原理图 3 页实拍渲染图（`1_PWR`/`2_MCU`/`3_SENS_COMM`）逐框放大复检。
+- **跨 V1 / AD8231 / V2 暴露的 7 类反复出错模式与真实根因**：
+  1. **`[P0 致命 — 习惯照抄未查控制脚 AbsMax]`**：`SmartParking V1 → V2` 连续两版将 `U1 (TPS54302)` 的 `EN` 脚经**单颗** `R3 = 100 kΩ` 直拉至 `VIN_12V`（常态 `12 V`、经 `SMBJ15A` 浪涌钳位可达 `24.4 V`），却**没有下分压接地电阻**；原厂手册明确规定 `EN` 脚绝对最大耐压仅 **`7 V`**（内置上拉电流源，悬空即开启，超 `7 V` 必配上下双电阻 UVLO 分压）。同类习惯病也曾导致 `AD8231` 环外串 `R34 = 100 Ω` 击穿 `< 1 Ω` `REF` 铁律。→ **根因**：“Datasheet-First”仅停留在口号，Phase 0 缺少**逐脚 AbsMax + 浪涌钳位核算表**与自动化代码守卫。
+  2. **`[P0 致命 — 凭经验配无源器件不查所选 MPN 实参]`**：`SmartParking V2` 选定 `Y1 = C2682774 (X32258MSB4SI)`（手册实测 $C_L = 20\text{ pF}$，且该参数已存在于 `.epro2` 器件属性中），却凭“STM32 8 MHz 习惯用 18 pF”盲配 `C15 = C16 = 18 pF`，导致实效负载电容仅 $C_{L,\text{eff}} = 9 + 4.5 = 13.5\text{ pF}$（偏差 **`-32.5%`**，正确应为 `30–33 pF C0G/NP0`）；另 `C5/C6 (C12891)` 与 `C2/C9/C11 (C440198)` 为 `X5R (85°C)` 而非 `X7R (125°C)`。→ **根因**：Phase 0 仅检查了“立创号存在 + 封装匹配”，未强制对所选 MPN 的实测电气参数（$C_L$、介质、ESR、$V_C$）跑数学方程验收。
+  3. **`[P0/P1 极性陷阱 — 盲用几何坐标连线 & 库脚号反转]`**：脚本采用 `tbPins().top/bot` 几何顺序连线而非语义 `Pin Name`（`A`/`K`）绑定；V1 出现 `BZ1` 坐标 Y 轴反相、V2 `LED5 (C2286 / KT-0603R)` 立创库符号定义为 `Pin 1=A / Pin 2=K`，与原厂 KENTO 手册及同板 `LED1–LED4 (Pin 1=K / Pin 2=A)` 完全相反，存在高危 SMT 贴反隐患。→ **根因**：未强制语义引脚绑定，未建立「符号引脚名 ↔ 原厂手册脚号 ↔ PCB 封装阴极丝印/CPL 旋转角」三方核对门禁。
+  4. **`[P0 流程违规 — 重复踩同一坑且直接手改 PCB 焊盘网络]`**：v1.1 已复盘 `SW2/SW3` 四脚轻触开关分网 Bug，V2 首版 `2_MCU` 却再次复现（`$2N211/$2N217`），更曾通过 `v2_pcb_fix_key_nets_and_catalog.js` 直接调用 `eda.pcb_PrimitivePad.modify()` 强改 PCB 焊盘网络来掩盖原理图故障（所幸后续补修了原理图才未留最终差异）。→ **根因**：缺乏禁止手改 PCB 焊盘网络的刚性铁律与自动化 SCH↔PCB 拓扑一致性机检器。
+  5. **`[P0 工具盲区 — 卫生分 100/100 制造虚假安全感]`**：旧版 `sch_auditor.py v4.0` 只测封装/MPN/孤儿页/二端短路，未解析 EasyEDA 符号的 `Pin Number` / `Pin Name` 真实网图，导致含 `TPS54302 EN` 超压与 `Y1` 晶振 `-32.5%` 失配的 V2 仍拿到虚假 **`100/100 (A+)`**，且把已删除的 2 个 3 行墓碑 `SCH_PAGE` 误计为 `sheets=5`。
+  6. **`[P1 视觉漏检 — 缩略图宏观扫视替代逐框放大审查]`**：V2 原理图宏观浏览时漏掉 4 处真实图面瑕疵：`2_MCU` Box 1 `OSC_OUT` 端口撞入 `R4 10K`、Box 3 `KEY1` 端口压住 `R8` 竖线、`3_SENS_COMM` Box 1 `J6–J10` `PWR_5V` 标牌压在上级 `GND` 导线、Box 2 `U4.6 (A)`/`U4.7 (B)` 出线交叉且 `RS485_P/N` 视觉视觉引线不清。
+  7. **`[P1 器件局部细节未立契约]`**：`STM32F103 PC13 (LED3)` 属 `VBAT` 供电开关域，手册限流 `≤ 3 mA`（本板 `1.5 kΩ` 约 `0.87 mA` 虽安全，但未在原理图注记防后续改阻值超流）。
+- **反向固化到 Skill 的刚性改动（`v4.3` 全栈代码 + 规则 + 工作流落地）**：
+  1. **计算器升级（[`scripts/pcb_calc.py`](../scripts/pcb_calc.py)，新增 2 项 → 19 类自测全绿）**：
+     - 新增 `crystal-cl`（按 ST AN2867 核验所选 MPN $C_L$ vs `C1/C2` 偏差 `<= ±10%/15%` 与 $g_m/g_{m,\text{crit}} \ge 5$）；
+     - 新增 `pin-absmax`（核验控制/使能脚在常态 + TVS 浪涌钳位最坏工况下的电压，**直接将单颗上拉无下分压阻断判 `FAIL`**）。
+  2. **原理图审查引擎质变升级（[`scripts/sch_auditor.py`](../scripts/sch_auditor.py) `v4.3.0` + [`scripts/test_sch_auditor.py`](../scripts/test_sch_auditor.py) `14/14` 单测全绿）**：
+     - 过滤已删除空墓碑 `SCH_PAGE`（`sheets=5 → 3` 精确）；
+     - 自动识别 EasyEDA 原生 Y-down (`-rot`) 与 Y-up (`+rot`) 坐标约定，精确解析全部符号 `Pin Number`/`Pin Name` 与全页真实网络拓扑；
+     - 新增 5 大真机检电路物理与一致性守卫：`SCH-ABSMAX-001`（自动拦截 `TPS54302` 等低耐压 `EN` 单电阻直拉高压母线）、`SCH-XTAL-001`（直接读取 `.epro2` 晶振属性 $C_L$ 并核算负载电容偏差，偏差 `>15%` 判 P0）、`SCH-POLARITY-001`（拦截反接 LED 并自动告警 `Pin 1=A / Pin 2=K` 反转库如 `C2286`）、`SCH-PINFUNC-001`（拦截 4 脚开关分网）与 `--pcb-board <board.json>` 强制 `SCH-PARITY-001` 拓扑零漂移核验；
+     - 重新校准评分：P0 电路物理违例直扣 20 分、P1 物理隐患扣 6 分，杜绝虚假 `100/100`！
+  3. **规则与签核表升级（Schema `4.3.0`，54 → `58` 条可机检硬规则）**：
+     - [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 新增 `SCH-ABSMAX-001`、`SCH-XTAL-001`、`SCH-POLARITY-001`、`SCH-PARITY-001`；
+     - 同步收紧 [`AGENTS.md`](../../../../AGENTS.md)、[`.agents/rules/schematic-pcb-design.md`](../../../rules/schematic-pcb-design.md)、[`SKILL.md`](../SKILL.md)、[`references/schematic-standards.md`](./schematic-standards.md) 与 [`resources/design-review-checklist.md`](../resources/design-review-checklist.md)。
+- **实板反向验证战绩（零误报、100% 精准命中）**：
+  - 用升级后的 `sch_auditor.py v4.3.0` 重新扫描原 `SmartParking_6Slot_4L_V2.epro2 --pcb-board v2_board_phase4.json`：虚假的 `100/100 (A+)` 立即被拉下马为 **`54/100 (D), EXIT=1`**，精准捕获全部 3 项真实电路隐患（`U1 TPS54302 EN` P0、`Y1 20pF vs 18pF` P0、`LED5 C2286 Pin1=A` P1）且 **`SCH-PARITY-001 = 0 误报`**！
+  - `SmartParking_6Slot_4L_V2` 自身待按本轮发现做一次 **V2.1 原理图-PCB 同步勘误**（修复 `U1 EN` 分压/悬空、`C15/C16` 改 `30–33 pF C0G`、复核 `LED5` 贴片旋转角及 4 处原理图文字避让）后再投板下单！

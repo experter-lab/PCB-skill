@@ -841,6 +841,158 @@ def calc_panel_util(
     }
 
 
+def calc_crystal_cl(
+    cl_pf: float,
+    cstray_pf: float = 4.5,
+    c1_pf: float | None = None,
+    c2_pf: float | None = None,
+    freq_mhz: float | None = None,
+    esr_ohm: float | None = None,
+    c0_pf: float = 3.0,
+    gm_ma_v: float | None = None,
+) -> dict[str, Any]:
+    """Verify ST AN2867 crystal load capacitance C_L1/C_L2 & optional gm_crit startup gain margin."""
+    if cl_pf <= 0 or cstray_pf < 0:
+        raise ValueError("cl_pf must be positive and cstray_pf non-negative")
+    req_each = max(0.0, 2.0 * (cl_pf - cstray_pf))
+    e12_pf = [4.7, 5.6, 6.8, 8.2, 10.0, 12.0, 15.0, 18.0, 20.0, 22.0, 27.0, 30.0, 33.0, 39.0, 47.0]
+    nearest_std = min(e12_pf, key=lambda x: abs(x - req_each))
+
+    res: dict[str, Any] = {
+        "rated_CL_pF": cl_pf,
+        "assumed_Cstray_pF": cstray_pf,
+        "ideal_C1_C2_each_pF": round(req_each, 2),
+        "recommended_C0G_pF": nearest_std,
+    }
+    status = "PASS"
+    notes: list[str] = []
+
+    if c1_pf is not None:
+        c2_val = c1_pf if c2_pf is None else c2_pf
+        if c1_pf <= 0 or c2_val <= 0:
+            raise ValueError("c1_pf and c2_pf must be positive")
+        cl_eff = (c1_pf * c2_val) / (c1_pf + c2_val) + cstray_pf
+        err_pct = 100.0 * (cl_eff - cl_pf) / cl_pf
+        res["chosen_C1_C2_pF"] = f"{c1_pf} / {c2_val}"
+        res["effective_CL_pF"] = round(cl_eff, 2)
+        res["cl_error_pct"] = round(err_pct, 1)
+        if abs(err_pct) > 15.0:
+            status = "FAIL"
+            notes.append(
+                f"实测有效负载电容 {cl_eff:.2f} pF 与晶振标称 CL={cl_pf} pF 偏差 {err_pct:+.1f}%（超 ±15% 红线）！"
+                f"频偏过大且存在起振隐患，请按所选 MPN 手册 CL 改为 {nearest_std:.0f} pF C0G/NP0！"
+            )
+        elif abs(err_pct) > 10.0:
+            status = "WARN"
+            notes.append(
+                f"有效负载电容 {cl_eff:.2f} pF 偏差 {err_pct:+.1f}%（建议控制在 ±10% 内，优选 {nearest_std:.0f} pF C0G/NP0）。"
+            )
+        else:
+            notes.append(f"有效负载电容 {cl_eff:.2f} pF 与 CL={cl_pf} pF 匹配良好（偏差 {err_pct:+.1f}%），必须选用 C0G/NP0 介质。")
+    else:
+        notes.append(f"推荐选用 2× {nearest_std:.0f} pF (50V C0G/NP0) 紧贴晶振两脚放置，严禁凭经验混用 18pF/22pF 而不查晶振实测 CL。")
+
+    if freq_mhz is not None and esr_ohm is not None:
+        if freq_mhz <= 0 or esr_ohm <= 0:
+            raise ValueError("freq_mhz and esr_ohm must be positive")
+        f_hz = freq_mhz * 1e6
+        c_tot_f = (c0_pf + cl_pf) * 1e-12
+        gm_crit_ma_v = 4.0 * esr_ohm * ((2.0 * math.pi * f_hz) ** 2) * (c_tot_f ** 2) * 1e3
+        res["gm_crit_mA_per_V"] = round(gm_crit_ma_v, 3)
+        if gm_ma_v is not None and gm_ma_v > 0:
+            margin = gm_ma_v / max(gm_crit_ma_v, 1e-9)
+            res["gain_margin_gm_ratio"] = round(margin, 2)
+            if margin < 5.0:
+                status = "FAIL"
+                notes.append(f"起振裕度 gm/gm_crit = {margin:.2f} < 5.0（ST AN2867 最低要求），请换低 ESR / 低 CL 晶振！")
+            else:
+                notes.append(f"起振裕度 gm/gm_crit = {margin:.2f} >= 5.0（ST AN2867 PASS）。")
+
+    res["status"] = status
+    res["notes"] = notes
+    return res
+
+
+def calc_pin_absmax(
+    vin_nom: float,
+    vin_max: float,
+    pin_absmax: float,
+    r_top_kohm: float = 0.0,
+    r_bot_kohm: float = 0.0,
+    i_pullup_ua: float = 0.0,
+    v_en_on: float | None = None,
+) -> dict[str, Any]:
+    """Verify IC control/EN/UVLO/sense pin voltage against datasheet Absolute Maximum Rating under nominal & surge."""
+    if vin_nom < 0 or vin_max < vin_nom or pin_absmax <= 0:
+        raise ValueError("Require 0 <= vin_nom <= vin_max and pin_absmax > 0")
+    if r_top_kohm < 0 or r_bot_kohm < 0:
+        raise ValueError("resistor values must be non-negative")
+
+    if r_bot_kohm <= 0.0:
+        # Direct connection or single pull-up resistor to VIN with NO lower divider resistor!
+        v_pin_nom = vin_nom
+        v_pin_max = vin_max
+        topology = "direct_or_single_pullup_no_divider"
+    elif r_top_kohm <= 0.0:
+        v_pin_nom = vin_nom
+        v_pin_max = vin_max
+        topology = "direct_vin"
+    else:
+        ratio = r_bot_kohm / (r_top_kohm + r_bot_kohm)
+        r_par_kohm = (r_top_kohm * r_bot_kohm) / (r_top_kohm + r_bot_kohm)
+        v_pu = (i_pullup_ua * 1e-6) * (r_par_kohm * 1e3)
+        v_pin_nom = vin_nom * ratio + v_pu
+        v_pin_max = vin_max * ratio + v_pu
+        topology = "resistive_divider"
+
+    safe_ceiling = 0.85 * pin_absmax
+    notes: list[str] = []
+    status = "PASS"
+
+    if v_pin_max > pin_absmax:
+        status = "FAIL"
+        if topology == "direct_or_single_pullup_no_divider" and r_top_kohm > 0:
+            notes.append(
+                f"P0 阻断：单颗上拉电阻 ({r_top_kohm} kΩ) 无下分压接地电阻时无法分压！"
+                f"引脚在常态承受 {v_pin_nom:.2f} V、浪涌/钳位承受 {v_pin_max:.2f} V，严重超过芯片引脚绝对最大耐压 {pin_absmax:.2f} V！"
+                f"（若芯片内置 EN 上拉如 TPS54302，请直接悬空使能或改用上下双电阻分压确保 Vpin_max <= {safe_ceiling:.2f} V）。"
+            )
+        else:
+            notes.append(
+                f"P0 阻断：最坏工况引脚电压 {v_pin_max:.2f} V 超过绝对最大耐压 {pin_absmax:.2f} V！请调小下分压比或增加钳位保护。"
+            )
+    elif v_pin_max > safe_ceiling:
+        status = "WARN"
+        notes.append(
+            f"引脚最高电压 {v_pin_max:.2f} V 虽低于绝对耐压 {pin_absmax:.2f} V，但不足 15% 安全降额（安全上限 {safe_ceiling:.2f} V）。"
+        )
+    else:
+        notes.append(
+            f"引脚电压常态 {v_pin_nom:.2f} V / 最坏浪涌 {v_pin_max:.2f} V <= 安全上限 {safe_ceiling:.2f} V（AbsMax {pin_absmax:.2f} V），降额充足。"
+        )
+
+    if v_en_on is not None:
+        if v_pin_nom < v_en_on * 1.15:
+            status = "FAIL" if v_pin_nom < v_en_on else ("WARN" if status == "PASS" else status)
+            notes.append(f"常态开启电压 {v_pin_nom:.2f} V 低于/过于接近使能阈值 {v_en_on:.2f} V，低温或电阻公差下可能无法起机！")
+        else:
+            notes.append(f"常态开启电压 {v_pin_nom:.2f} V 显著高于使能阈值 {v_en_on:.2f} V。")
+
+    return {
+        "topology": topology,
+        "vin_nom_V": vin_nom,
+        "vin_max_or_tvs_clamp_V": vin_max,
+        "pin_absmax_V": pin_absmax,
+        "safe_85pct_ceiling_V": round(safe_ceiling, 2),
+        "r_top_kOhm": r_top_kohm,
+        "r_bot_kOhm": r_bot_kohm,
+        "v_pin_nom_V": round(v_pin_nom, 3),
+        "v_pin_max_V": round(v_pin_max, 3),
+        "status": status,
+        "notes": notes,
+    }
+
+
 def check_dfm(
     layers: int,
     tier: str,
@@ -1108,7 +1260,18 @@ def run_self_test() -> int:
     pn_big = calc_panel_util(160.0, 160.0, 2, 2, "mouse_bite", 5.0, 2)  # >300mm -> FAIL
     assert pn_big["status"] == "FAIL", f"Expected oversize panel FAIL: {pn_big}"
 
-    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, pdn-ztarget, snubber-rc, precharge-rc, battery-life, stencil-ratio, panel-util, and 2L/4L JLCPCB DFM checks all verified.")
+    # 13. v4.3 Schematic Electrical-Principle Guards: Crystal CL (ST AN2867) & Control-Pin AbsMax (TPS54302 EN 7V)
+    xtal_bad = calc_crystal_cl(cl_pf=20.0, cstray_pf=4.5, c1_pf=18.0, c2_pf=18.0)  # X32258MSB4SI 20pF w/ 18pF -> 13.5pF (-32.5%) -> FAIL!
+    assert xtal_bad["status"] == "FAIL" and 13.4 <= xtal_bad["effective_CL_pF"] <= 13.6 and xtal_bad["recommended_C0G_pF"] == 30.0, f"Unexpected xtal_bad: {xtal_bad}"
+    xtal_ok = calc_crystal_cl(cl_pf=20.0, cstray_pf=4.5, c1_pf=30.0, c2_pf=30.0, freq_mhz=8.0, esr_ohm=60.0, c0_pf=3.0, gm_ma_v=25.0)
+    assert xtal_ok["status"] == "PASS" and xtal_ok["gain_margin_gm_ratio"] >= 5.0, f"Unexpected xtal_ok: {xtal_ok}"
+
+    en_bad = calc_pin_absmax(vin_nom=12.0, vin_max=24.4, pin_absmax=7.0, r_top_kohm=100.0, r_bot_kohm=0.0)  # TPS54302 EN single pull-up -> FAIL!
+    assert en_bad["status"] == "FAIL" and en_bad["v_pin_max_V"] == 24.4, f"Unexpected en_bad: {en_bad}"
+    en_ok = calc_pin_absmax(vin_nom=12.0, vin_max=24.4, pin_absmax=7.0, r_top_kohm=100.0, r_bot_kohm=22.0, i_pullup_ua=1.6, v_en_on=1.22)
+    assert en_ok["status"] == "PASS" and en_ok["v_pin_max_V"] < 5.0 and en_ok["v_pin_nom_V"] > 2.0, f"Unexpected en_ok: {en_ok}"
+
+    print("SELF-TEST PASSED: trace, via, via-pitch, clearance, ref-cmrr, mounting-hole, i2c-pullup, buck-inductor, xcap-bleeder, diff-cmrr, sar-rc, pdn-ztarget, snubber-rc, precharge-rc, battery-life, stencil-ratio, panel-util, crystal-cl, pin-absmax, and 2L/4L JLCPCB DFM checks all verified.")
     return 0
 
 
@@ -1253,6 +1416,27 @@ def main(argv: list[str] | None = None) -> int:
     p_pn.add_argument("--rail-sides", type=int, choices=[0, 2, 4], default=2)
     p_pn.add_argument("--json", action="store_true")
 
+    p_xt = sub.add_parser("crystal-cl", help="Verify ST AN2867 crystal load capacitance CL vs C1/C2 and gain margin")
+    p_xt.add_argument("--cl-pf", type=float, required=True, help="Crystal datasheet rated load capacitance CL (pF)")
+    p_xt.add_argument("--cstray-pf", type=float, default=4.5, help="PCB + MCU pin stray capacitance (pF)")
+    p_xt.add_argument("--c1-pf", type=float, default=None, help="Chosen load cap C1 (pF)")
+    p_xt.add_argument("--c2-pf", type=float, default=None, help="Chosen load cap C2 (pF, defaults to C1)")
+    p_xt.add_argument("--freq-mhz", type=float, default=None, help="Crystal frequency (MHz) for gm_crit")
+    p_xt.add_argument("--esr-ohm", type=float, default=None, help="Crystal max ESR (ohm) for gm_crit")
+    p_xt.add_argument("--c0-pf", type=float, default=3.0, help="Crystal shunt capacitance C0 (pF)")
+    p_xt.add_argument("--gm-ma-v", type=float, default=None, help="MCU oscillator transconductance gm (mA/V)")
+    p_xt.add_argument("--json", action="store_true")
+
+    p_am = sub.add_parser("pin-absmax", help="Verify IC EN/UVLO/control pin voltage vs datasheet AbsMax under nominal & surge")
+    p_am.add_argument("--vin-nom", type=float, required=True, help="Nominal supply/source rail voltage (V)")
+    p_am.add_argument("--vin-max", type=float, required=True, help="Max input or TVS clamping voltage (V)")
+    p_am.add_argument("--pin-absmax", type=float, required=True, help="Target pin datasheet AbsMax voltage (V)")
+    p_am.add_argument("--r-top-kohm", type=float, default=0.0, help="Top pull-up/divider resistor (kOhm)")
+    p_am.add_argument("--r-bot-kohm", type=float, default=0.0, help="Bottom divider resistor to GND (kOhm; 0=none)")
+    p_am.add_argument("--i-pullup-ua", type=float, default=0.0, help="Pin internal pull-up current source (uA)")
+    p_am.add_argument("--v-en-on", type=float, default=None, help="Optional enable rising threshold (V)")
+    p_am.add_argument("--json", action="store_true")
+
     p_dfm = sub.add_parser("dfm-check", help="Validate design rules against JLCPCB capabilities")
     p_dfm.add_argument("--layers", type=int, choices=[2, 4], required=True)
     p_dfm.add_argument("--tier", choices=["free", "standard"], default="free")
@@ -1346,6 +1530,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if res["status"] == "FAIL" else 0
     if args.command == "panel-util":
         res = calc_panel_util(args.board_w_mm, args.board_h_mm, args.nx, args.ny, args.method, args.rail_mm, args.rail_sides)
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
+    if args.command == "crystal-cl":
+        res = calc_crystal_cl(args.cl_pf, args.cstray_pf, args.c1_pf, args.c2_pf, args.freq_mhz, args.esr_ohm, args.c0_pf, args.gm_ma_v)
+        _print_result(res, args.json)
+        return 1 if res["status"] == "FAIL" else 0
+    if args.command == "pin-absmax":
+        res = calc_pin_absmax(args.vin_nom, args.vin_max, args.pin_absmax, args.r_top_kohm, args.r_bot_kohm, args.i_pullup_ua, args.v_en_on)
         _print_result(res, args.json)
         return 1 if res["status"] == "FAIL" else 0
     if args.command == "dfm-check":
