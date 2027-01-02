@@ -328,6 +328,61 @@ class TestRouteTools(unittest.TestCase):
         self.assertEqual(pc_bad["fb_issues"], 1)
         self.assertLess(pc_bad["score"], 50)
 
+    def test_v50_m3_bus_corridor_planner_and_route_aesthetics(self):
+        import bus_corridor_planner as bcp
+        # 1. Pin-swap ordering eliminates crossings monotonically
+        src = [{"id": "PA0", "x": 46.0, "y": 40.0}, {"id": "PA1", "x": 42.0, "y": 40.0}, {"id": "PA2", "x": 44.0, "y": 40.0}]
+        dst = [{"id": "J1", "x": 20.0, "y": 65.0}, {"id": "J3", "x": 60.0, "y": 65.0}, {"id": "J2", "x": 40.0, "y": 65.0}]
+        assigned = bcp.plan_pin_swap_order(src, dst, sort_axis="x")
+        self.assertEqual([(s["id"], d["id"]) for s, d in assigned], [("PA1", "J1"), ("PA2", "J2"), ("PA0", "J3")])
+
+        # 2. River bundle produces 0-clearance-violation parallel 45-deg traces scoring >=95 in audit_route_aesthetics!
+        pairs = [
+            {"net": f"BUS_{i}", "start": (30.0 + i * 1.2, 10.0), "end": (45.0 + i * 4.0, 34.0)}
+            for i in range(6)
+        ]
+        rv_segs = bcp.plan_river_bundle(pairs, trunk_coord=22.0, trunk_axis="H", pitch_mm=0.55, width_mm=0.20, layer="F.Cu")
+        ok, viols = bcp.verify_bundle_clearance(rv_segs, min_clearance_mm=0.18)
+        self.assertTrue(ok, f"River bundle must have 0 clearance violations, got {viols}")
+        rv_pads = []
+        for p in pairs:
+            rv_pads.append({"ref": "U1", "pad": p["net"], "net": p["net"], "layer": "F.Cu", "type": "SMD", "x": p["start"][0], "y": p["start"][1], "w": 0.4, "h": 0.8})
+            rv_pads.append({"ref": "J1", "pad": p["net"], "net": p["net"], "layer": "F.Cu", "type": "THT", "x": p["end"][0], "y": p["end"][1], "w": 1.4, "h": 1.4})
+        rv_vias = bcp.plan_aligned_via_row([p["net"] for p in pairs], (20.0, 20.0), axis="H", pitch_mm=0.90)
+        rep_good = ra.audit_board(make_board(rv_segs, pads=rv_pads, vias=rv_vias))
+        aes_good = rep_good["summary"]["route_aesthetics"]
+        self.assertEqual(rep_good["summary"]["free_space_right_angles"], 0)
+        self.assertGreaterEqual(aes_good["bus_parallel_pct"], 70.0)
+        self.assertLessEqual(aes_good["detour_p90"], 1.30)
+        self.assertEqual(aes_good["via_align_pct"], 100.0)
+        self.assertGreaterEqual(aes_good["score"], 95)
+
+        # 3. Star backbone + channel cloning preserves 0% channel skew
+        star = bcp.plan_star_backbone("VREF_2V5", (75.0, 30.0), [(15.0, 20.0), (35.0, 20.0), (55.0, 20.0)], spine_axis="H", spine_coord=25.0)
+        self.assertTrue(len(star) >= 5)
+        cl_s, cl_v = bcp.clone_channel_routes(rv_segs[:4], rv_vias[:2], dx_mm=20.0, dy_mm=0.0, net_map={"BUS_0": "CH2_BUS_0"})
+        self.assertEqual(cl_s[0]["net"], "CH2_BUS_0")
+        self.assertAlmostEqual(cl_s[0]["x1"] - rv_segs[0]["x1"], 20.0, places=4)
+
+        # 4. Boxy high-detour A* maze (95% orthogonal, 2.5x detour) must score < 75 and flag RT-TOPO-001 & RT-TOPO-002!
+        bad_segs = []
+        bad_pads = []
+        for k in range(6):
+            net = f"BAD_{k}"
+            y0 = k * 8.0
+            # Pad at (0, y0) and (10, y0), routed via huge 100% orthogonal box detour up to y0+15 (len=40mm vs MST=10mm -> 4.0x!)
+            bad_pads.append({"ref": "U1", "pad": str(k), "net": net, "layer": "F.Cu", "type": "SMD", "x": 0.0, "y": y0, "w": 0.5, "h": 0.5})
+            bad_pads.append({"ref": "J1", "pad": str(k), "net": net, "layer": "F.Cu", "type": "SMD", "x": 10.0, "y": y0, "w": 0.5, "h": 0.5})
+            pts = [(0.0, y0), (0.0, y0 + 14.0), (1.0, y0 + 15.0), (9.0, y0 + 15.0), (10.0, y0 + 14.0), (10.0, y0)]
+            for m in range(len(pts) - 1):
+                bad_segs.append({"id": f"b{k}_{m}", "net": net, "layer": "F.Cu", "x1": pts[m][0], "y1": pts[m][1], "x2": pts[m + 1][0], "y2": pts[m + 1][1], "width": 0.2})
+        rep_bad = ra.audit_board(make_board(bad_segs, pads=bad_pads))
+        aes_bad = rep_bad["summary"]["route_aesthetics"]
+        rids = {f["rule_id"] for f in rep_bad["findings"]["route_aesthetics"]}
+        self.assertIn("RT-TOPO-001", rids)
+        self.assertIn("RT-TOPO-002", rids)
+        self.assertLess(aes_bad["score"], 75)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

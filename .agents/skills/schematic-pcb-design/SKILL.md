@@ -33,6 +33,7 @@ description: >-
 - **真实大师板与官方 EVM 视觉拆解图鉴（跨领域母本总览）**：需要对比原厂实板铜皮、过孔阵、外层留白与识别反例时，阅读 [references/reference-board-teardowns.md](./references/reference-board-teardowns.md)。
 - **整板布局学、空间均衡与 Pin-Swap 平面化专著（v5.0 Module 1）**：查阅 Feranec/Altium/Henry Ott/IPC-7351B/ST AN2867 五大布局铁律、12 块商业板 vs 2 块 70 分板全量化实测对标及 `FLR-*` 正向门禁，阅读 [references/floorplan-architecture-mastery.md](./references/floorplan-architecture-mastery.md)。
 - **功率电源铜皮造型学与低阻抗回流配方手册（v5.0 Module 2）**：查阅 TI `SLVA773`/`AN-1028`/ADI `AN-136`/MPS `AN045` 铜皮铁律、12 块商业电源板 vs 2 基线板实测对标、5 大 Buck/LDO 铜岛造型配方及 `PWR-POLY-*` 自动检测，阅读 [references/power-polygon-cookbook.md](./references/power-polygon-cookbook.md)。
+- **商业级拓扑走线美学与总线编队算法手册（v5.0 Module 3）**：查阅 12 块商业大师板 vs 2 块 A\* 板的正向走线美学实测（`DetP90`/`BusPar`/`Orth` 盒状比/`ViaAln`）、四步河流编队走廊算法与 `RT-TOPO-*` 硬门禁，阅读 [references/topological-bus-routing-playbook.md](./references/topological-bus-routing-playbook.md)。
 - **工程级布局与走线几何范式图谱（Layout Patterns Cookbook）**：动手布局和走线前，按模块直接查表套用经实板验证的 8 大几何配方，阅读 [references/layout-patterns-cookbook.md](./references/layout-patterns-cookbook.md)。
 - **高精度模拟、仪表放大器（AD8231/INA）、有源滤波与 LFCSP 工艺**：阅读 [references/precision-analog-inamp-layout.md](./references/precision-analog-inamp-layout.md)。
 - **学习平台与成长路径**：当用户询问去哪学画原理图/PCB 走线或需要学习路线时，阅读 [references/learning-platforms.md](./references/learning-platforms.md)。
@@ -44,13 +45,14 @@ description: >-
 - **嘉立创 EDA V4.1.x 安全原语与防返工工作流手册**：实测验证的 API 签名、`NO_POURS` 禁铜、Phase 1 3D 预检与底面独立渲染规范，见 [references/easyeda-pro-workflow-kit.md](./references/easyeda-pro-workflow-kit.md)。
 - **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `5.0.0-m2` / **68 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `5.0.0-m3` / **72 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
   - 多格式原理图架构、跨 EDA 电路物理（KiCad 6–9 + 嘉立创EDA 均覆盖 `EN` 绝对耐压/晶振 $C_L$/SPDT 电源开关防短路/仪表放大器 `REF` 开环与 `C0G` 介质/极性反转/4 脚开关分网）、BOM/降额与 SCH↔PCB 一致性审查器：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
   - 跨 EDA 正向整板布局与 Pin-Swap 平面化质量审查器（原生支持 KiCad 5–10 `.kicad_pcb` 与嘉立创EDA `.epro2`/`.epru`，0–100 正向打分，卡板边接插件/排针插队/空间密度均衡/规模归一化飞线交叉/真贴脚去耦/晶振-SMPS 异侧隔离/孤立大电容）：[scripts/placement_auditor.py](./scripts/placement_auditor.py)（单测：[scripts/test_placement_auditor.py](./scripts/test_placement_auditor.py)）；
   - 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（支持 KiCad `.kicad_pcb` 与嘉立创EDA `.epro2`/`.epru` 板边定向/螺丝应力/Mark/TP/丝印朝向）：[scripts/dfa_auditor.py](./scripts/dfa_auditor.py)（单测：[scripts/test_dfa_auditor.py](./scripts/test_dfa_auditor.py)）；
-  - 多格式坐标级走线、功率电源铜皮岛（`PWR-POLY-001/002/003`）与内层禁铜硬门禁审查器（原生支持 KiCad 5–10 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epru/.epro2` 与 `board.json`，硬卡 `free90=0 / acute=0 / dangling=0 / ncTH=0 / frags<=30% / short_jogs<=10%` 并输出 0–100 `power_copper` 评分）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
+  - 多格式坐标级走线、正向拓扑走线美学（`RT-TOPO-001..004`）、功率电源铜皮岛（`PWR-POLY-001/002/003`）与内层禁铜硬门禁审查器（原生支持 KiCad 5–10 `.kicad_pcb`、嘉立创EDA `.epcb/.epcb2/.epru/.epro2` 与 `board.json`，输出 `route_aesthetics` 与 `power_copper` 0–100 评分）：[scripts/route_auditor.py](./scripts/route_auditor.py)；
+  - 商业级河流总线编队、单调 Pin-Swap、激光对齐过孔列阵与通道克隆规划器（彻底取代盲目逐网 A\* 迷宫，支持净距预检与嘉立创 JS 直出）：[scripts/bus_corridor_planner.py](./scripts/bus_corridor_planner.py)；
   - 净空验证几何拐角与八方向阶梯去碎线试改器（共线归并、焊盘/过孔狗腿对齐、多段阶梯化简、微折消除、`90°→45°` 斜切、`RT-11B` 长斜线约束）：[scripts/route_surgeon.py](./scripts/route_surgeon.py)；
-  - 嘉立创 EDA 复用工作流工具（一键 `audit-all` 四合一签收 `SCH+PLACE+ROUTE+DFA`、`plan-nc-keepouts` 自动生成 `NO_POURS` 代码、`render-layer` 独立渲染并校验底面哈希）：[scripts/lceda_workflow_helper.py](./scripts/lceda_workflow_helper.py)；
+  - 嘉立创 EDA 复用工作流工具（一键 `audit-all` 六维总签收 `SCH+PLACE+ROUTE+AESTH+POWER+DFA`、`plan-nc-keepouts` 自动生成 `NO_POURS` 代码、`render-layer` 独立渲染并校验底面哈希）：[scripts/lceda_workflow_helper.py](./scripts/lceda_workflow_helper.py)；
   - 自动化回归单元测试：[scripts/test_route_tools.py](./scripts/test_route_tools.py)；
   - 工程计算、原理图电路核算（含 `ldo-thermal` 线性稳压器热耗结温）与 DFM 自动化校核脚本：[scripts/pcb_calc.py](./scripts/pcb_calc.py)。
 

@@ -472,3 +472,18 @@
   1. 升级 [`scripts/route_auditor.py`](../scripts/route_auditor.py) 至 `v5.0.0-m2`：新增 KiCad 5–10 含 `(net "...")` / `Top` / `Bottom` 与 EasyEDA `.epru` `POUR/FILL` 外层多边形提取、`audit_power_copper()` 引擎（0–100 `power_copper` 评分 + `PWR-POLY-001/002/003` 自动检测），并接入 [`scripts/lceda_workflow_helper.py`](../scripts/lceda_workflow_helper.py) `audit-all` 面板；[`scripts/test_route_tools.py`](../scripts/test_route_tools.py) 扩至 `16/16` 单测全绿；
   2. 新增实战配方手册 [`references/power-polygon-cookbook.md`](./power-polygon-cookbook.md)（含 5 大 Buck/LDO/大流/基准铜岛配方及我方两板 Module 5 铜岛重塑蓝图）；
   3. [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 Schema `5.0.0-m2`，原地量化升级 `PWR-POLY-001` 并新增 `PWR-POLY-002`、`PWR-POLY-003`（规则总数 **`66 → 68`** 条）。
+
+---
+
+### v5.0-m3 — 2027-01-02 | Module 3：商业级拓扑走线美学审计与河流总线编队算法闭环（72 条规则）
+
+- **研究范围与 14 块真实 PCB 坐标取证（12 商业大师板 vs 2 块 A\* 基线板）**：
+  - 结合 Robert Feranec (FEDEVEL)、Phil's Lab、Altium Multi-Route/River-Routing 与 VLSI 拓扑编队算法，对 12 块跨领域大师板（`RP2040-Minimal/VGA`、`STM32F4_REV2`、`BenchPod_Analog`、`LibreSolar_BMS/MPPT`、`PocketPD_100W`、`LibreVNA`、`Pandore_Audio`、`Antmicro_CM4`、`OpenCOVG_DAQ`、`CM4IOv5`）与我方 2 块基线板执行统一坐标级拓扑美学实测（数据集 [`measurements/v50_module3_routing_benchmarks.csv`](./measurements/v50_module3_routing_benchmarks.csv) 与四联图 [`figures/v50_module3_routing_aesthetics.png`](./figures/v50_module3_routing_aesthetics.png)）。
+- **首次实证“商业大师走线 vs A\* 方盒布线”的四大硬数学指纹**：
+  1. **多焊盘 MST 绕行（`RT-TOPO-001`）**：全 12 块商业参考 `P90` 均仅 **`1.11–1.75×`**（同类单板 `1.11–1.46×`、`>1.5× <= 9.5%`），而我方两板双双垫底——`SmartParking V2` 达 **`1.86×` / `28.3% > 1.5×`**（`US3_TRIG 2.32× / 4 孔`、`US2_ECHO 2.10×`），`AD8231 V2` 达 **`1.91×`**（17 焊盘 `VREF_1V65` 绕行 **`287.1 mm = 2.28×`** 且纵切全部三路模拟输入前端！）。
+  2. **正交盒状比（`RT-TOPO-002`）**：**12/12 商业大师板正交占比严格落在 `56.0% – 71.5%`**（用顺滑平行 `45°` 河流走廊直达目标），而我方 A\* 网格布线飙至 **`88.7%`** 与 **`84.2%`**；同时 `AD8231 V2` 平行河流凝聚度 **`BusPar = 39.8%` 全场 14 板垫底**（商板 `51.2%–95.6%`）。
+  3. **正向美学总分精准区分**：11/12 商业大师板获 **`92–100 (A/A+)`**，我方两板诚实落于 **`62 (D)`** 与 **`55 (D)`**，彻底打破“0 DRC 即高分”的虚假繁荣！
+- **反向固化到 Skill 的代码、算法与规则升级**：
+  1. 升级 [`scripts/route_auditor.py`](../scripts/route_auditor.py) 至 `v5.0.0-m3`：新增 `audit_route_aesthetics()`（0–100 正向美学打分 + `RT-TOPO-001..004` 检测）并接入 [`scripts/lceda_workflow_helper.py`](../scripts/lceda_workflow_helper.py) 升级为**六维全景签收（`SCH + PLACE + ROUTE + AESTH + POWER + DFA`）**；
+  2. 新增零依赖商业级总线走廊规划引擎 [`scripts/bus_corridor_planner.py`](../scripts/bus_corridor_planner.py)（提供 `plan_pin_swap_order`、`plan_river_bundle`、`plan_aligned_via_row`、`plan_star_backbone`、`clone_channel_routes`、`verify_bundle_clearance` 与 `emit_easyeda_js`），[`scripts/test_route_tools.py`](../scripts/test_route_tools.py) 扩至 `17/17` 单测全绿；
+  3. 新增专著 [`references/topological-bus-routing-playbook.md`](./topological-bus-routing-playbook.md)，[`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 Schema `5.0.0-m3` 新增 `RT-TOPO-001..004`（规则总数 **`68 → 72`** 条）。

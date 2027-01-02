@@ -21,7 +21,7 @@ import re
 import sys
 import zipfile
 
-RULES_VERSION = "5.0.0-m2"
+RULES_VERSION = "5.0.0-m3"
 MIL_TO_MM = 0.0254
 OUTER_LAYER_NAMES = {"F.Cu", "B.Cu", "*.Cu", "Top", "Bottom", "Top Layer", "Bottom Layer", "TopLayer", "BottomLayer"}
 
@@ -1215,6 +1215,295 @@ def audit_power_copper(board: dict) -> dict:
     }
 
 
+def _oct_mst_length(pts: list) -> float:
+    n = len(pts)
+    if n < 2:
+        return 0.0
+    in_t = [False] * n
+    in_t[0] = True
+    tot = 0.0
+    for _ in range(n - 1):
+        best = 1e18
+        bj = -1
+        for i in range(n):
+            if not in_t[i]:
+                continue
+            for j in range(n):
+                if in_t[j]:
+                    continue
+                d = octilinear_baseline(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1])
+                if d < best:
+                    best = d
+                    bj = j
+        if bj < 0:
+            break
+        in_t[bj] = True
+        tot += best
+    return tot
+
+
+def audit_route_aesthetics(
+    board: dict,
+    frag_pct: float = 0.0,
+    short_jogs_pct: float = 0.0,
+    free90: int = 0,
+    dangling: int = 0,
+) -> dict:
+    """
+    Cross-EDA Module 3 Positive Routing Aesthetics & Topological Bus Quality Auditor (RT-TOPO-001..004).
+    Measures multi-pad octilinear MST detour (P50/P90/%>1.5x), river-routing parallel bus cohesion,
+    orthogonal A*-boxiness ratio, layer-hopping restraint, via-array alignment, and trace smoothness.
+    """
+    segs = board.get("segments", [])
+    arcs = board.get("arcs", [])
+    vias = board.get("vias", [])
+    pads = board.get("pads", [])
+
+    net_len = collections.defaultdict(float)
+    net_pads = collections.defaultdict(list)
+    net_vias = collections.defaultdict(list)
+    by_layer_len = collections.defaultdict(float)
+
+    for p in pads:
+        if p.get("net"):
+            net_pads[p["net"]].append((p["x"], p["y"]))
+    for v in vias:
+        if v.get("net"):
+            net_vias[v["net"]].append(v)
+
+    non_gnd_segs = []
+    non_gnd_len = 0.0
+    orth_len = 0.0
+    buckets = collections.defaultdict(list)
+    tot_long_outer_len = 0.0
+
+    for sg in segs:
+        L = math.hypot(sg["x2"] - sg["x1"], sg["y2"] - sg["y1"])
+        by_layer_len[sg["layer"]] += L
+        if sg.get("net"):
+            net_len[sg["net"]] += L
+            if _is_power_net_v5(sg["net"]) != "GND":
+                non_gnd_segs.append(sg)
+                non_gnd_len += L
+                dx, dy = sg["x2"] - sg["x1"], sg["y2"] - sg["y1"]
+                ang_abs = math.degrees(math.atan2(abs(dy), abs(dx)))
+                if ang_abs <= 2.0 or ang_abs >= 88.0:
+                    orth_len += L
+                if _canon_outer_side(sg["layer"]) and L >= 2.0:
+                    tot_long_outer_len += L
+                    ang = math.degrees(math.atan2(dy, dx)) % 180.0
+                    u = None
+                    b = -1
+                    if ang < 2.0 or ang > 178.0:
+                        b, u = 0, (1.0, 0.0)
+                    elif abs(ang - 90.0) < 2.0:
+                        b, u = 90, (0.0, 1.0)
+                    elif abs(ang - 45.0) < 2.0:
+                        inv = 1.0 / math.sqrt(2.0)
+                        b, u = 45, (inv, inv)
+                    elif abs(ang - 135.0) < 2.0:
+                        inv = 1.0 / math.sqrt(2.0)
+                        b, u = 135, (-inv, inv)
+                    if u is not None:
+                        nv = (-u[1], u[0])
+                        t1 = sg["x1"] * u[0] + sg["y1"] * u[1]
+                        t2 = sg["x2"] * u[0] + sg["y2"] * u[1]
+                        p_coord = sg["x1"] * nv[0] + sg["y1"] * nv[1]
+                        buckets[(sg["layer"], b)].append((min(t1, t2), max(t1, t2), p_coord, sg["net"], L))
+
+    for ar in arcs:
+        by_layer_len[ar["layer"]] += ar["length"]
+        if ar.get("net"):
+            net_len[ar["net"]] += ar["length"]
+
+    # 1. Multi-pad Octilinear MST Detour (2..24 pads, MST >= 3.0 mm) across SIGNAL + REF nets
+    detours = []
+    worst_detours = []
+    vias_per_net_vals = []
+    multi_via_nets = 0
+    for net, rlen in net_len.items():
+        cls = _is_power_net_v5(net)
+        if cls in ("GND", "NC"):
+            continue
+        is_ref = "REF" in net.upper()
+        if cls == "POWER" and not is_ref:
+            continue
+        uniq = []
+        for px, py in net_pads.get(net, []):
+            if not any(math.hypot(px - ux, py - uy) < 0.2 for ux, uy in uniq):
+                uniq.append((px, py))
+        nv = len(net_vias.get(net, []))
+        if len(uniq) >= 2:
+            vias_per_net_vals.append(nv)
+            if nv >= 3:
+                multi_via_nets += 1
+        if 2 <= len(uniq) <= 24:
+            mst = _oct_mst_length(uniq)
+            if mst >= 3.0:
+                ratio = rlen / mst
+                detours.append(ratio)
+                if ratio > 1.50:
+                    worst_detours.append({
+                        "net": net, "detour": round(ratio, 2),
+                        "len_mm": round(rlen, 1), "mst_mm": round(mst, 1),
+                        "vias": nv, "pads": len(uniq),
+                    })
+
+    detours.sort()
+    worst_detours.sort(key=lambda d: -d["detour"])
+    det_p50 = round(detours[len(detours) // 2], 3) if detours else 1.0
+    det_p90 = round(detours[int(0.90 * (len(detours) - 1))], 3) if detours else 1.0
+    det_gt150_pct = round(100.0 * sum(1 for d in detours if d > 1.50) / len(detours), 1) if detours else 0.0
+    avg_vias_sig = round(sum(vias_per_net_vals) / len(vias_per_net_vals), 2) if vias_per_net_vals else 0.0
+    multi_via_pct = round(100.0 * multi_via_nets / len(vias_per_net_vals), 1) if vias_per_net_vals else 0.0
+
+    # 2. Parallel River-Routing Cohesion %
+    parallel_len = 0.0
+    for items in buckets.values():
+        items.sort(key=lambda it: it[2])
+        n_it = len(items)
+        for i in range(n_it):
+            t1i, t2i, pi, ni, li = items[i]
+            matched = False
+            for j in range(i + 1, n_it):
+                dp = items[j][2] - pi
+                if dp > 2.50:
+                    break
+                if dp >= 0.18 and items[j][3] != ni and (min(t2i, items[j][1]) - max(t1i, items[j][0])) >= 1.5:
+                    matched = True
+                    break
+            if not matched:
+                for j in range(i - 1, -1, -1):
+                    dp = pi - items[j][2]
+                    if dp > 2.50:
+                        break
+                    if dp >= 0.18 and items[j][3] != ni and (min(t2i, items[j][1]) - max(t1i, items[j][0])) >= 1.5:
+                        matched = True
+                        break
+            if matched:
+                parallel_len += li
+    bus_parallel_pct = round(100.0 * parallel_len / tot_long_outer_len, 1) if tot_long_outer_len > 0 else 100.0
+
+    # 3. Via Array Alignment %
+    sig_vias = [v for v in vias if v.get("net") and _is_power_net_v5(v["net"]) != "GND"]
+    aligned_sig = 0
+    for i, vi in enumerate(sig_vias):
+        for j, vj in enumerate(sig_vias):
+            if i == j:
+                continue
+            d = math.hypot(vi["x"] - vj["x"], vi["y"] - vj["y"])
+            if 0.35 <= d <= 6.0 and (abs(vi["x"] - vj["x"]) <= 0.15 or abs(vi["y"] - vj["y"]) <= 0.15):
+                aligned_sig += 1
+                break
+    via_align_pct = round(100.0 * aligned_sig / len(sig_vias), 1) if sig_vias else 100.0
+
+    # 4. Orthogonal Ratio (A* boxiness detector) & Smoothness
+    orth_pct = round(100.0 * orth_len / non_gnd_len, 1) if non_gnd_len > 0 else 0.0
+    segs_per_10mm = round(10.0 * len(non_gnd_segs) / non_gnd_len, 2) if non_gnd_len > 0 else 0.0
+    tot_ly_len = sum(by_layer_len.values()) or 1.0
+    primary_layer_pct = round(100.0 * max(by_layer_len.values(), default=0.0) / tot_ly_len, 1)
+    is_complex_multilayer = (len(segs) >= 3000)
+
+    # --- Positive 0-100 Routing Aesthetics Score (Calibrated against 12 Commercial Masters) ---
+    findings = []
+    score = 100.0
+    if len(segs) >= 20:
+        # RT-TOPO-001: Multi-pad Octilinear MST Detour Discipline (28 pts weight)
+        p90_warn = 1.65 if is_complex_multilayer else 1.50
+        p90_fail = 1.80 if is_complex_multilayer else 1.72
+        if det_p90 > p90_fail or det_gt150_pct > 22.0:
+            pen = 14.0 if det_p90 > p90_fail else 0.0
+            if det_gt150_pct > 22.0:
+                pen += 8.0
+            score -= min(24.0, pen)
+            findings.append({
+                "severity": "P1", "rule_id": "RT-TOPO-001",
+                "message": f"Excessive trace detours (P90={det_p90}x MST, {det_gt150_pct}% of nets >1.5x; commercial peers 1.11-1.46x / <=10%): worst={[(w['net'], w['detour']) for w in worst_detours[:4]]}",
+            })
+        elif det_p90 > p90_warn or det_gt150_pct > 14.0:
+            score -= 7.0
+            findings.append({
+                "severity": "P2", "rule_id": "RT-TOPO-001",
+                "message": f"Elevated trace detours (P90={det_p90}x MST, {det_gt150_pct}% >1.5x): worst={[(w['net'], w['detour']) for w in worst_detours[:3]]}",
+            })
+
+        # RT-TOPO-002: Parallel River Cohesion & Anti-A* Boxiness (24 pts weight)
+        if tot_long_outer_len >= 60.0 and bus_parallel_pct < 48.0:
+            score -= 12.0
+            findings.append({
+                "severity": "P1", "rule_id": "RT-TOPO-002",
+                "message": f"Low parallel river-routing cohesion ({bus_parallel_pct}% vs commercial 51-96%) — bundle related signals into shared parallel corridors using bus_corridor_planner.py!",
+            })
+        if non_gnd_len >= 100.0 and orth_pct > 80.0:
+            score -= 10.0
+            findings.append({
+                "severity": "P1", "rule_id": "RT-TOPO-002",
+                "message": f"Boxy A*-style Manhattan routing ({orth_pct}% orthogonal vs ALL 12 commercial masters at 56-72%) — use purposeful 45 deg diagonal river transitions instead of boxy staircases!",
+            })
+        elif non_gnd_len >= 100.0 and orth_pct > 75.0:
+            score -= 4.0
+            findings.append({
+                "severity": "P2", "rule_id": "RT-TOPO-002",
+                "message": f"Slightly boxy orthogonal ratio ({orth_pct}%, commercial sweet spot 56-72%).",
+            })
+
+        # RT-TOPO-003: Layer-Hopping Restraint & Via Alignment (24 pts weight)
+        if not is_complex_multilayer and multi_via_pct > 10.0 and len(vias_per_net_vals) >= 15:
+            score -= 6.0
+            findings.append({
+                "severity": "P2", "rule_id": "RT-TOPO-003",
+                "message": f"{multi_via_pct}% of signal nets use >=3 vias (avg={avg_vias_sig}/net) — keep signals on primary layer via Pin-Swap & river corridors.",
+            })
+        if len(sig_vias) >= 25 and via_align_pct < 45.0:
+            score -= 5.0
+            findings.append({
+                "severity": "P2", "rule_id": "RT-TOPO-003",
+                "message": f"Scattered signal vias: only {via_align_pct}% aligned on X/Y rows/columns (commercial multi-via target >=55-93%).",
+            })
+
+        # RT-TOPO-004: Trace Smoothness & Anti-Choppy Craftsmanship (negative free90/dangling stay in gate_passed)
+        if segs_per_10mm > 5.2 and not is_complex_multilayer:
+            score -= 6.0
+            findings.append({
+                "severity": "P2", "rule_id": "RT-TOPO-004",
+                "message": f"Choppy high segment density ({segs_per_10mm} segs/10mm; commercial smooth routing 2.7-4.9 segs/10mm).",
+            })
+        if frag_pct > 30.0 and not is_complex_multilayer:
+            score -= 8.0
+            findings.append({
+                "severity": "P1", "rule_id": "RT-TOPO-004",
+                "message": f"High micro-fragment ratio ({frag_pct}% <0.5 mm segments; single-board target <=25%).",
+            })
+        elif frag_pct > 24.0 and not is_complex_multilayer:
+            score -= 3.0
+            findings.append({
+                "severity": "P2", "rule_id": "RT-TOPO-004",
+                "message": f"Slightly elevated <0.5 mm micro-fragments ({frag_pct}%; commercial smooth target <=24%).",
+            })
+
+    score = max(0, min(100, round(score)))
+    grade = "A+" if score >= 95 else ("A" if score >= 88 else ("B" if score >= 78 else ("C" if score >= 65 else "D")))
+    p1_cnt = sum(1 for f in findings if f["severity"] == "P1")
+
+    return {
+        "detour_p50": det_p50,
+        "detour_p90": det_p90,
+        "detour_gt150_pct": det_gt150_pct,
+        "bus_parallel_pct": bus_parallel_pct,
+        "orth_ratio_pct": orth_pct,
+        "vias_per_sig_net": avg_vias_sig,
+        "multi_via_sig_nets_pct": multi_via_pct,
+        "via_align_pct": via_align_pct,
+        "segs_per_10mm": segs_per_10mm,
+        "primary_layer_pct": primary_layer_pct,
+        "score": score,
+        "grade": grade,
+        "p1_count": p1_cnt,
+        "findings": findings,
+        "worst_detours": worst_detours[:8],
+    }
+
+
 def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 0.05) -> dict:
     segs = board["segments"]
     arcs = board.get("arcs", [])
@@ -1513,6 +1802,13 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
         gate_failures.append(f"short_jogs_pct={short_jogs_pct}% (>10.0%)")
 
     pwr_rep = audit_power_copper(board)
+    aes_rep = audit_route_aesthetics(
+        board,
+        frag_pct=frag_pct,
+        short_jogs_pct=short_jogs_pct,
+        free90=len(right_free),
+        dangling=len(dangling_stubs),
+    )
 
     summary = {
         "rules_version": RULES_VERSION,
@@ -1570,6 +1866,21 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "pwr_track_median_mm": pwr_rep["pwr_track_median_mm"],
             "p1_count": pwr_rep["p1_count"],
         },
+        "route_aesthetics": {
+            "score": aes_rep["score"],
+            "grade": aes_rep["grade"],
+            "detour_p50": aes_rep["detour_p50"],
+            "detour_p90": aes_rep["detour_p90"],
+            "detour_gt150_pct": aes_rep["detour_gt150_pct"],
+            "bus_parallel_pct": aes_rep["bus_parallel_pct"],
+            "orth_ratio_pct": aes_rep["orth_ratio_pct"],
+            "vias_per_sig_net": aes_rep["vias_per_sig_net"],
+            "multi_via_sig_nets_pct": aes_rep["multi_via_sig_nets_pct"],
+            "via_align_pct": aes_rep["via_align_pct"],
+            "segs_per_10mm": aes_rep["segs_per_10mm"],
+            "primary_layer_pct": aes_rep["primary_layer_pct"],
+            "p1_count": aes_rep["p1_count"],
+        },
         "gate_failures": gate_failures,
         "gate_passed": (len(gate_failures) == 0),
     }
@@ -1587,10 +1898,14 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "detour_or_many_vias": detour_findings,
             "unprotected_nc_th_pads": unprotected_nc_th,
             "power_copper": pwr_rep["findings"],
+            "route_aesthetics": aes_rep["findings"],
         },
         "power_copper_details": {
             "sw_details": pwr_rep["sw_details"],
             "regulator_details": pwr_rep["regulator_details"],
+        },
+        "route_aesthetics_details": {
+            "worst_detours": aes_rep["worst_detours"],
         },
         "nets": net_summary,
     }

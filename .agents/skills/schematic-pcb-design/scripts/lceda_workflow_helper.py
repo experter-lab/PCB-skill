@@ -83,6 +83,12 @@ def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bo
             "power_copper_grade": route_rep["summary"]["power_copper"]["grade"],
             "outer_power_polygons": route_rep["summary"]["power_copper"]["outer_power_polygons"],
             "unpoured_skinny_pwr_trunk_pct": route_rep["summary"]["power_copper"]["unpoured_skinny_pwr_trunk_pct"],
+            "route_aesthetics_score": route_rep["summary"]["route_aesthetics"]["score"],
+            "route_aesthetics_grade": route_rep["summary"]["route_aesthetics"]["grade"],
+            "detour_p90": route_rep["summary"]["route_aesthetics"]["detour_p90"],
+            "bus_parallel_pct": route_rep["summary"]["route_aesthetics"]["bus_parallel_pct"],
+            "orth_ratio_pct": route_rep["summary"]["route_aesthetics"]["orth_ratio_pct"],
+            "via_align_pct": route_rep["summary"]["route_aesthetics"]["via_align_pct"],
             "gate_failures": route_rep["summary"]["gate_failures"],
         },
         "dfa": {
@@ -106,6 +112,7 @@ def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bo
         pl = summary["placement"]
         print(f"  PLACE : {'PASS' if place_ok else 'FAIL'} | {pl['score']}/100 ({pl['grade']}) | EdgeConn={pl['connector_edge_pct']}% Int={pl['intruding_headers']} ColMax={pl['max_col_share_pct']}% XingN={pl['crossing_density_norm']} Decap={pl['decap_le_4p5mm_pct']}% P0={pl['p0']} P1={pl['p1']}")
         print(f"  ROUTE : {'PASS' if route_ok else 'FAIL'} | segs={summary['routing']['total_segments']} frags={summary['routing']['fragments_lt_0_5mm_pct']}% jogs={summary['routing']['short_jogs_pct']}% free90={summary['routing']['free_90']} dangling={summary['routing']['dangling_stubs']} ncTH={summary['routing']['unprotected_nc_th_pads']}")
+        print(f"  AESTH : {summary['routing']['route_aesthetics_score']}/100 ({summary['routing']['route_aesthetics_grade']}) | DetP90={summary['routing']['detour_p90']}x BusPar={summary['routing']['bus_parallel_pct']}% Orth={summary['routing']['orth_ratio_pct']}% ViaAln={summary['routing']['via_align_pct']}%")
         print(f"  POWER : {summary['routing']['power_copper_score']}/100 ({summary['routing']['power_copper_grade']}) | OuterPolys={summary['routing']['outer_power_polygons']} UnpouredSkinnyPwr={summary['routing']['unpoured_skinny_pwr_trunk_pct']}%")
         if summary["routing"]["gate_failures"]:
             print(f"          failures={summary['routing']['gate_failures']}")

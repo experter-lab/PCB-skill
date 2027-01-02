@@ -1,8 +1,8 @@
 {
-  "schema_version": "5.0.0-m2",
-  "skill_version": "v5.0-m2",
-  "updated_at": "2026-12-31",
-  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), polygon-first power copper islands & return stitching (PWR-POLY-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
+  "schema_version": "5.0.0-m3",
+  "skill_version": "v5.0-m3",
+  "updated_at": "2027-01-02",
+  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), polygon-first power copper islands & return stitching (PWR-POLY-*), commercial topological river/bus routing aesthetics (RT-TOPO-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -1187,6 +1187,73 @@
       },
       "check_entrypoint": "scripts/route_auditor.py",
       "rationale": "Commercial switchers stitch PGND with 4-16 vias within 3.5 mm (Antmicro 12.8, USB_PD_JB 12.0, STM32F4 8.0), while ADI AN-136 / MPS AN045 ban polygon pours on high-Z FB pins and require <=12 mm FB traces (automatically catching TPS5430_Buck_5V 17.45 mm FB anti-pattern)."
+    },
+    {
+      "id": "RT-TOPO-001",
+      "domain": "routing_geometry",
+      "title": "Multi-pad octilinear MST detour discipline (single-board P90 <=1.50x commercial / <=1.72x P1, <=10-22% nets >1.5x)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["PhilsLab_STM32F4_REV2", "RPi_RP2040_VGA", "BenchPod_Analog", "v50_Module3_12Board_Routing_Benchmark"],
+      "quantitative_gate": {
+        "single_board_detour_p90_commercial_max": 1.50,
+        "single_board_detour_p90_p1_max": 1.72,
+        "single_board_detour_gt150_commercial_max_pct": 10.0,
+        "single_board_detour_gt150_p1_max_pct": 22.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "All 12 commercial benchmark boards achieve lower P90 MST detour (1.11-1.75x) than our A*-routed baselines (SmartParking 1.86x / 28.3% >1.5x; AD8231 1.91x with VREF_1V65 detouring 287 mm / 2.28x)."
+    },
+    {
+      "id": "RT-TOPO-002",
+      "domain": "routing_geometry",
+      "title": "Parallel river-routing bus cohesion (>=51% commercial, <48% P1) and purposeful 45 deg diagonal flow (ban >80% boxy A* Manhattan)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["Feranec_Altium_MultiRoute", "v50_Module3_12Board_Routing_Benchmark", "LibreSolar_BMS", "Antmicro_CM4"],
+      "quantitative_gate": {
+        "min_parallel_bus_cohesion_p1_pct": 48.0,
+        "commercial_parallel_bus_cohesion_target_pct": 65.0,
+        "commercial_orthogonal_ratio_sweet_spot_pct": [56.0, 72.0],
+        "max_orthogonal_boxiness_p1_pct": 80.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "12/12 commercial boards maintain 56-72% orthogonal share (using purposeful 45 deg parallel rivers) and 51-96% parallel bus cohesion, cleanly separating them from boxy A* Manhattan routing (SmartParking 88.7%, AD8231 84.2% orth & 39.8% cohesion)."
+    },
+    {
+      "id": "RT-TOPO-003",
+      "domain": "routing_geometry",
+      "title": "Layer-hopping restraint (<=10% signal nets with >=3 vias on 2-4L single boards) and collinear X/Y via-array alignment (>=45-55%)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["Feranec_Via_Fanout_Arrays", "PhilsLab_STM32F4_REV2", "LibreSolar_BMS", "v50_Module3_12Board_Routing_Benchmark"],
+      "quantitative_gate": {
+        "max_multi_via_ge3_sig_nets_2to4l_pct": 10.0,
+        "min_collinear_via_alignment_when_ge25_vias_pct": 45.0,
+        "commercial_via_alignment_target_pct": 60.0
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Single-MCU commercial boards keep primary-layer dominance high (STM32F4 98.1% / 0.07 via/net, RP2040-VGA 84.4% / 0.15 via/net) and align multi-via transitions into neat rows/columns (LibreSolar BMS 93.5%, Antmicro 83.0%)."
+    },
+    {
+      "id": "RT-TOPO-004",
+      "domain": "routing_geometry",
+      "title": "Smooth trace craftsmanship (<=5.2 segs/10mm, <=24% <0.5mm fragments) via corridor planning rather than grid staircases",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["v50_Module3_12Board_Routing_Benchmark", "bus_corridor_planner"],
+      "quantitative_gate": {
+        "max_segments_per_10mm_single_board": 5.2,
+        "commercial_segments_per_10mm_range": [2.7, 4.9],
+        "smooth_fragments_lt_0p5mm_target_pct": 24.0,
+        "min_route_aesthetics_score_commercial": 85
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Replacing blind per-net A* staircases with corridor-bundled river routing via bus_corridor_planner.py eliminates choppy 5.4-6.8 segs/10mm micro-steps and raises route_aesthetics_score from 55-62 (D) to >=95 (A+)."
     }
   ]
 }
