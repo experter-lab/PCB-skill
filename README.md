@@ -19,7 +19,7 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── rules/
-            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 5.0.0，76 条带证据等级与量化门禁）
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 5.0.1，78 条带证据等级与量化门禁）
             ├── references/
             │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
             │   ├── domain-02-smps-power-integrity-10cases.md # 领域 2：开关电源与电源完整性 10/10 经典实板专著 + 图集
@@ -43,24 +43,24 @@
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B/7525、MLCC 防弯裂纹、拼板、阶梯钢网、ICT DFT 与嘉立创 DFM
             │   ├── easyeda-pro-workflow-kit.md          # 嘉立创 EDA V4.1.x 实测安全 API 原语与 Phase 0-4 防返工标准清单
-            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已正式发布 v5.0.0，76 条规则 + 双板 100/100 A+ 实证）
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已正式发布 v5.0.1，78 条规则 + 双板 100/100 A+ 实证与实战复盘反哺）
             │   ├── measurements/                        # SHA-256 校验的原始工程来源、48 板原理图审计、逐网坐标量测与试改 CSV 数据库
             │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/
             │   └── design-review-checklist.md           # 三阶段（原理图 / PCB / DFM）P0/P1 评审签核表
             └── scripts/
-                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（76 条规则）
+                ├── validate_rules.py                    # 规则库 JSON Schema 校验器（78 条规则）
                 ├── sch_auditor.py                       # 跨 EDA 原理图架构/电路物理/BOM/降额/SCH↔PCB 审查器（KiCad 5-9 & EasyEDA .esch2/.epru/.epro2）
                 ├── test_sch_auditor.py                  # 原理图审查器自动化回归单元测试（17 项单测）
-                ├── placement_auditor.py                 # 跨 EDA 正向整板布局、Pin-Swap 平面化与 ESD 第一防线审查器（KiCad 5-10 & EasyEDA .epro2/.epru）
-                ├── test_placement_auditor.py            # 正向布局审查器自动化回归单元测试（8 项单测）
+                ├── placement_auditor.py                 # 跨 EDA 正向整板布局、2D 外框/Mark 阻焊圈（FLR-COURT-001）、Pin-Swap 与 ESD 第一防线审查器（含 DeviceName 回退）
+                ├── test_placement_auditor.py            # 正向布局审查器自动化回归单元测试（9 项单测）
                 ├── dfa_auditor.py                       # 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（KiCad .kicad_pcb + EasyEDA .epro2/.epru）
                 ├── test_dfa_auditor.py                  # 量产 DFA 审查器自动化回归单元测试（5 项单测）
-                ├── route_auditor.py                     # 多格式坐标级走线、正向走线美学（RT-TOPO-*）、功率铜皮岛（PWR-POLY-*）、品类守卫（ANA-ARCH-*）与内层禁铜审查器
-                ├── bus_corridor_planner.py              # 商业级河流总线编队、单调 Pin-Swap、激光过孔列阵与通道克隆规划器（零依赖，直出 EasyEDA JS）
+                ├── route_auditor.py                     # 多格式坐标级走线、离线铜距预检、异网 SMD 穿体（RT-33）、正向美学（RT-TOPO-*）、功率铜皮岛、品类守卫与内层禁铜审查器
+                ├── bus_corridor_planner.py              # 商业级河流总线编队、单调 Pin-Swap、细间距直出扇出、分支保护倒角、L18 自动回流地孔与通道克隆规划器
                 ├── route_surgeon.py                     # 净空验证几何拐角与八方向阶梯去碎线试改器（90°→45°、焊盘狗腿对齐、阶梯化简）
-                ├── test_route_tools.py                  # 规则、走线美学、总线走廊、功率铜皮与品类守卫自动化回归单元测试（18 项单测）
-                ├── lceda_workflow_helper.py             # 嘉立创 EDA 复用工作流助手（audit-all --strict-commercial 全栈总分签收 / plan-nc-keepouts / render-layer）
+                ├── test_route_tools.py                  # 规则、离线预检、走线美学、总线走廊、功率铜皮与品类守卫自动化回归单元测试（19 项单测）
+                ├── lceda_workflow_helper.py             # 嘉立创 EDA 复用工作流助手（preflight / audit-all --strict-commercial / plan-nc-keepouts / render-layer）
                 └── pcb_calc.py                          # 零依赖 Python 电路/晶振CL/AbsMax/LDO结温/PDN/DFA 核算与嘉立创 DFM 校核工具（20 类）
 ```
 
@@ -77,7 +77,7 @@
 ### 3. 独立运行工程计算与 DFM 校核脚本（Python 3，零第三方依赖）
 
 ```bash
-# 校验规则库 Schema（76 条）+ 四大引擎 48 项单元测试 + 20 类计算器自测
+# 校验规则库 Schema（78 条）+ 四大引擎 50 项单元测试 + 20 类计算器自测
 python .agents/skills/schematic-pcb-design/scripts/validate_rules.py
 python .agents/skills/schematic-pcb-design/scripts/test_sch_auditor.py
 python .agents/skills/schematic-pcb-design/scripts/test_placement_auditor.py
@@ -85,10 +85,11 @@ python .agents/skills/schematic-pcb-design/scripts/test_route_tools.py
 python .agents/skills/schematic-pcb-design/scripts/test_dfa_auditor.py
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py self-test
 
-# 跨 EDA 正向整板布局、Pin-Swap 平面化与 ESD 第一防线门禁（KiCad 5-10 / EasyEDA .epro2，商业级 >=85）
+# 跨 EDA 正向整板布局、2D 外框/Mark 阻焊圈（FLR-COURT-001）与 ESD 第一防线门禁（商业级 >=85）
 python .agents/skills/schematic-pcb-design/scripts/placement_auditor.py board.epro2 --min-score 85
 
-# 嘉立创 EDA 全栈商业就绪一键验收（SCH+PLACE+ROUTE+AESTH+POWER+ARCH+DFA 综合分 >=88）与 LDO 结温核算
+# 0.2s 离线铜距/非45°/异网SMD穿体预检（RT-FANOUT-001）+ 全栈商业就绪一键验收（--strict-commercial >=88）
+python .agents/skills/schematic-pcb-design/scripts/lceda_workflow_helper.py preflight board.epro2
 python .agents/skills/schematic-pcb-design/scripts/lceda_workflow_helper.py audit-all board.epro2 --strict-commercial
 python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py ldo-thermal --vin 9 --vout 5 --iout-ma 80 --package TO-252 --v-dropout 2.0
 

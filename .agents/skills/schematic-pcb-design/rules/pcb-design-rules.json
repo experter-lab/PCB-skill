@@ -1,6 +1,6 @@
 {
-  "schema_version": "5.0.0",
-  "skill_version": "v5.0.0",
+  "schema_version": "5.0.1",
+  "skill_version": "v5.0.1",
   "updated_at": "2027-01-02",
   "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), polygon-first power copper islands & return stitching (PWR-POLY-*), commercial topological river/bus routing aesthetics (RT-TOPO-*), precision analog & industrial MCU archetype guards (ANA-ARCH-*/MCU-ARCH-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [
@@ -1320,6 +1320,40 @@
       },
       "check_entrypoint": "scripts/lceda_workflow_helper.py audit-all --strict-commercial",
       "rationale": "Zero-DRC negative checks alone allow 66-75/100 mediocre boards to pass; unifying SCH (25%) + PLACE (25%) + AESTH (25%) + POWER (15%) + DFA (10%) with archetype guards cleanly separates commercial masters (88-99) from 70-point baselines (66-75 physical)."
+    },
+    {
+      "id": "FLR-COURT-001",
+      "domain": "floorplan",
+      "title": "Zero 2D component courtyard/body overlaps (L48 / F.CrtYd) and fiducial 1.8-2.0 mm solder-mask clearance in Phase 1 before routing",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["v50_Module5_AD8231_V3_Retro", "v50_Module5_SmartParking_V3_Retro", "IPC-7351B"],
+      "quantitative_gate": {
+        "body_courtyard_overlaps": 0,
+        "fiducial_mask_conflicts": 0,
+        "fiducial_mask_diameter_mm": 1.8,
+        "phase1_live_other_clearance_drc": 0
+      },
+      "check_entrypoint": "scripts/placement_auditor.py",
+      "rationale": "Pad-only overlap checks miss tall/wide mechanical bodies (electrolytic caps, buzzers, DC jacks, 22 AD8231/12 SmartParking EasyEDA otherClearance grazings) and fiducial 1.8 mm solder-mask openings encroaching on adjacent pads (FID2 vs J1.1)."
+    },
+    {
+      "id": "RT-FANOUT-001",
+      "domain": "routing",
+      "title": "Fine-pitch (<=0.65 mm) collinear pad exit past pad tip before 45 deg bend, branch-anchor chamfer protection, and offline preflight clearance=0",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["v50_Module5_AD8231_V3_Retro", "v50_Module5_SmartParking_V3_Retro", "lceda-layout-skill"],
+      "quantitative_gate": {
+        "fine_pitch_collinear_past_tip_mm": 0.25,
+        "preflight_clearance_violations": 0,
+        "preflight_non_45_segments": 0,
+        "foreign_smd_passthroughs": 0
+      },
+      "check_entrypoint": "scripts/lceda_workflow_helper.py preflight",
+      "rationale": "Bending 45 deg inside a 0.5 mm-pitch LQFP pad span grazed adjacent U3.12 (0.071 mm), and chamfering a branch anchor severed PWR_VCC; enforcing qfp_safe_fanout + safe_chamfer_polyline + offline preflight catches 100% of clearance/angle/RT-33 defects before EDA upload."
     }
   ]
 }

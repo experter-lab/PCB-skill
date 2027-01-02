@@ -21,7 +21,7 @@ import re
 import sys
 import zipfile
 
-RULES_VERSION = "5.0.0-m4"
+RULES_VERSION = "5.0.1"
 MIL_TO_MM = 0.0254
 OUTER_LAYER_NAMES = {"F.Cu", "B.Cu", "*.Cu", "Top", "Bottom", "Top Layer", "Bottom Layer", "TopLayer", "BottomLayer"}
 
@@ -722,7 +722,18 @@ def _parse_epru_lines(raw_lines: list, source_path: str, sha: str) -> dict:
             attrs = body.get("attrs", {}) if isinstance(body.get("attrs"), dict) else {}
             extra = comp_attr_map.get(cid, {})
             des = str(extra.get("Designator") or attrs.get("Designator", "") or "")
-            cval = str(extra.get("Name") or attrs.get("Name", "") or "")
+            cval = str(extra.get("Name") or attrs.get("Name") or extra.get("Value") or attrs.get("Value") or extra.get("Manufacturer Part") or attrs.get("Manufacturer Part") or "").strip()
+            if not cval:
+                dn = extra.get("DeviceName") or attrs.get("DeviceName") or ""
+                if isinstance(dn, dict):
+                    cval = str(dn.get("name", "") or "").strip()
+                elif isinstance(dn, str) and dn.strip().startswith("{"):
+                    try:
+                        cval = str((json.loads(dn) or {}).get("name", "") or "").strip()
+                    except Exception:
+                        cval = ""
+                elif isinstance(dn, str):
+                    cval = dn.strip()
             fp_uuid = str(extra.get("Footprint") or attrs.get("Footprint") or "")
             fp_title = fp_titles.get(fp_uuid, fp_uuid)
             cx_mil, cy_mil = float(body.get("x", 0.0)), float(body.get("y", 0.0))
@@ -1959,6 +1970,7 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
         dangling=len(dangling_stubs),
     )
     arch_rep = audit_archetype_guards(board)
+    smd_passthroughs = audit_smd_passthrough(board)
 
     summary = {
         "rules_version": RULES_VERSION,
@@ -1988,6 +2000,7 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
         "dangling_stubs": len(dangling_stubs),
         "detour_or_many_vias_nets": len(detour_findings),
         "unprotected_nc_th_pads": len(unprotected_nc_th),
+        "smd_foreign_passthroughs": len(smd_passthroughs),
         "smd_pad_exits": {
             "total": tot_ex,
             "axial_pct": round(100.0 * exit_orth / tot_ex, 1) if tot_ex else None,
@@ -2058,6 +2071,7 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "dangling_stubs": dangling_stubs,
             "detour_or_many_vias": detour_findings,
             "unprotected_nc_th_pads": unprotected_nc_th,
+            "smd_foreign_passthroughs": smd_passthroughs,
             "power_copper": pwr_rep["findings"],
             "route_aesthetics": aes_rep["findings"],
             "archetype_guards": arch_rep["findings"],
@@ -2074,6 +2088,189 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "channel_details": arch_rep["channel_details"],
         },
         "nets": net_summary,
+    }
+
+
+def audit_smd_passthrough(board: dict) -> list:
+    """
+    RT-PASS-001 (RT-33): Detect foreign-net traces passing directly between the two pads of a 2-pin SMD passive
+    on the same copper layer (ignores same-net bridges like SOT-223 Pin2<->Tab that cause route_score false positives!).
+    """
+    segs = board.get("segments", [])
+    pads = board.get("pads", [])
+    if not segs or not pads:
+        return []
+    by_ref = collections.defaultdict(list)
+    for p in pads:
+        ref = str(p.get("ref", "") or "").strip()
+        if ref and p.get("type") == "SMD":
+            by_ref[ref].append(p)
+    segs_by_side = collections.defaultdict(list)
+    for s in segs:
+        side = _canon_outer_side(s["layer"])
+        if side:
+            segs_by_side[side].append(s)
+
+    hits = []
+    for ref, plist in by_ref.items():
+        if len(plist) != 2:
+            continue
+        if not re.match(r'^(?:R|C|L|D|FB|F)\d+', ref.upper()):
+            continue
+        p1, p2 = plist[0], plist[1]
+        side = _canon_outer_side(p1.get("layer", ""))
+        if not side or side != _canon_outer_side(p2.get("layer", "")):
+            continue
+        dx, dy = p2["x"] - p1["x"], p2["y"] - p1["y"]
+        span = math.hypot(dx, dy)
+        if span < 0.7 or span > 5.0:
+            continue
+        cx, cy = 0.5 * (p1["x"] + p2["x"]), 0.5 * (p1["y"] + p2["y"])
+        own_nets = {p1.get("net", ""), p2.get("net", "")} - {""}
+        for s in segs_by_side.get(side, ()):
+            if s["net"] and s["net"] in own_nets:
+                continue
+            d_c = pt_seg_dist(cx, cy, s["x1"], s["y1"], s["x2"], s["y2"])
+            if d_c <= 0.32 + 0.5 * s["width"]:
+                # Ensure segment actually crosses/runs through the body center rather than grazing an outer pad end
+                # Project closest point of segment onto p1->p2 axis
+                sdx, sdy = s["x2"] - s["x1"], s["y2"] - s["y1"]
+                sl2 = sdx * sdx + sdy * sdy
+                t_s = max(0.0, min(1.0, ((cx - s["x1"]) * sdx + (cy - s["y1"]) * sdy) / sl2)) if sl2 > 1e-12 else 0.0
+                qx, qy = s["x1"] + t_s * sdx, s["y1"] + t_s * sdy
+                proj = ((qx - p1["x"]) * dx + (qy - p1["y"]) * dy) / (span * span)
+                if 0.22 <= proj <= 0.78:
+                    hits.append({
+                        "rule_id": "RT-33",
+                        "ref": ref,
+                        "layer": s["layer"],
+                        "net": s["net"],
+                        "center_dist_mm": round(d_c, 3),
+                        "at_mm": [round(cx, 2), round(cy, 2)],
+                    })
+                    break
+    return hits
+
+
+def preflight_clearance_check(
+    board: dict,
+    min_clr_mm: float = 0.145,
+    hole_clr_mm: float = 0.22,
+    check_non45: bool = True,
+) -> dict:
+    """
+    Fast offline pre-upload geometric clearance & fine-pitch fanout preflight check (v5.0.1).
+    Catches seg-seg, seg-pad, seg-via, via-via (copper + hole wall), via-pad, and non-45 deg issues BEFORE EasyEDA DRC!
+    """
+    segs = board.get("segments", [])
+    vias = board.get("vias", [])
+    pads = board.get("pads", [])
+    viols = []
+    non45 = []
+
+    if check_non45:
+        for s in segs:
+            dx, dy = abs(s["x2"] - s["x1"]), abs(s["y2"] - s["y1"])
+            if math.hypot(dx, dy) < 0.05:
+                continue
+            ang = math.degrees(math.atan2(dy, dx))
+            if min(ang, abs(45.0 - ang), abs(90.0 - ang)) > 1.5:
+                non45.append({"net": s["net"], "layer": s["layer"], "angle_deg": round(ang, 2), "p1": [round(s["x1"], 2), round(s["y1"], 2)], "p2": [round(s["x2"], 2), round(s["y2"], 2)]})
+
+    # Group segments by layer for fast O(N^2/L) exact clearance check
+    segs_by_ly = collections.defaultdict(list)
+    for s in segs:
+        segs_by_ly[s["layer"]].append(s)
+
+    for ly, slist in segs_by_ly.items():
+        n = len(slist)
+        for i in range(n):
+            a = slist[i]
+            ax0, ax1 = min(a["x1"], a["x2"]) - a["width"], max(a["x1"], a["x2"]) + a["width"]
+            ay0, ay1 = min(a["y1"], a["y2"]) - a["width"], max(a["y1"], a["y2"]) + a["width"]
+            for j in range(i + 1, n):
+                b = slist[j]
+                if a["net"] == b["net"]:
+                    continue
+                if max(b["x1"], b["x2"]) + b["width"] + min_clr_mm < ax0 or min(b["x1"], b["x2"]) - b["width"] - min_clr_mm > ax1:
+                    continue
+                if max(b["y1"], b["y2"]) + b["width"] + min_clr_mm < ay0 or min(b["y1"], b["y2"]) - b["width"] - min_clr_mm > ay1:
+                    continue
+                clr = seg_seg_dist(a["x1"], a["y1"], a["x2"], a["y2"], b["x1"], b["y1"], b["x2"], b["y2"]) - 0.5 * (a["width"] + b["width"])
+                if clr < min_clr_mm - 1e-4:
+                    viols.append({"kind": "seg-seg", "layer": ly, "a": a["net"], "b": b["net"], "clr_mm": round(clr, 4), "at": [round(a["x1"], 2), round(a["y1"], 2)]})
+
+    # Seg vs Pad (same layer or THT ALL) — catches fine-pitch QFP/QFN premature bend like RS485_DE vs U3.12!
+    for s in segs:
+        sw2 = 0.5 * s["width"]
+        sx0, sx1 = min(s["x1"], s["x2"]) - sw2 - min_clr_mm, max(s["x1"], s["x2"]) + sw2 + min_clr_mm
+        sy0, sy1 = min(s["y1"], s["y2"]) - sw2 - min_clr_mm, max(s["y1"], s["y2"]) + sw2 + min_clr_mm
+        s_side = _canon_outer_side(s["layer"])
+        for p in pads:
+            if p["net"] and p["net"] == s["net"]:
+                continue
+            p_side = _canon_outer_side(p.get("layer", ""))
+            if p.get("type") != "THT" and p.get("layer") != "ALL" and p.get("layer") != s["layer"] and (not s_side or s_side != p_side):
+                continue
+            pw, ph = float(p.get("w", 0.4)), float(p.get("h", 0.4))
+            if p["x"] + 0.5 * pw < sx0 or p["x"] - 0.5 * pw > sx1 or p["y"] + 0.5 * ph < sy0 or p["y"] - 0.5 * ph > sy1:
+                continue
+            if p.get("type") == "THT" and abs(pw - ph) < 0.05:
+                d = pt_seg_dist(p["x"], p["y"], s["x1"], s["y1"], s["x2"], s["y2"]) - 0.5 * pw - sw2
+            else:
+                d = seg_rect_dist(s["x1"], s["y1"], s["x2"], s["y2"], p["x"], p["y"], pw, ph) - sw2
+            if d < min_clr_mm - 1e-4:
+                viols.append({"kind": "seg-pad", "layer": s["layer"], "a": s["net"], "b": f"{p.get('ref','')}.{p.get('pad','')}({p.get('net','')})", "clr_mm": round(d, 4), "at": [round(p["x"], 2), round(p["y"], 2)]})
+
+    # Seg vs Via (all layers)
+    for s in segs:
+        sw2 = 0.5 * s["width"]
+        for v in vias:
+            if v["net"] == s["net"]:
+                continue
+            vr = 0.5 * float(v.get("diameter", 0.6))
+            d = pt_seg_dist(v["x"], v["y"], s["x1"], s["y1"], s["x2"], s["y2"]) - vr - sw2
+            if d < min_clr_mm - 1e-4:
+                viols.append({"kind": "seg-via", "layer": s["layer"], "a": s["net"], "b": f"VIA({v['net']})", "clr_mm": round(d, 4), "at": [round(v["x"], 2), round(v["y"], 2)]})
+
+    # Via vs Via (copper edge + hole wall)
+    nv = len(vias)
+    for i in range(nv):
+        a = vias[i]
+        ar, ahr = 0.5 * float(a.get("diameter", 0.6)), 0.5 * float(a.get("hole", 0.3))
+        for j in range(i + 1, nv):
+            b = vias[j]
+            if a["net"] == b["net"]:
+                continue
+            dist = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+            c_clr = dist - ar - 0.5 * float(b.get("diameter", 0.6))
+            h_clr = dist - ahr - 0.5 * float(b.get("hole", 0.3))
+            if c_clr < min_clr_mm - 1e-4 or h_clr < hole_clr_mm - 1e-4:
+                viols.append({"kind": "via-via", "layer": "ALL", "a": f"VIA({a['net']})", "b": f"VIA({b['net']})", "clr_mm": round(min(c_clr, h_clr), 4), "at": [round(a["x"], 2), round(a["y"], 2)]})
+
+    # Via vs Pad
+    for v in vias:
+        vr = 0.5 * float(v.get("diameter", 0.6))
+        for p in pads:
+            if p["net"] and p["net"] == v["net"]:
+                continue
+            pw, ph = float(p.get("w", 0.4)), float(p.get("h", 0.4))
+            if abs(v["x"] - p["x"]) > 0.5 * pw + vr + min_clr_mm + 0.5 or abs(v["y"] - p["y"]) > 0.5 * ph + vr + min_clr_mm + 0.5:
+                continue
+            if p.get("type") == "THT" and abs(pw - ph) < 0.05:
+                d = math.hypot(v["x"] - p["x"], v["y"] - p["y"]) - 0.5 * pw - vr
+            else:
+                d = pt_rect_dist(v["x"], v["y"], p["x"], p["y"], pw, ph) - vr
+            if d < min_clr_mm - 1e-4:
+                viols.append({"kind": "via-pad", "layer": p.get("layer", "ALL"), "a": f"VIA({v['net']})", "b": f"{p.get('ref','')}.{p.get('pad','')}({p.get('net','')})", "clr_mm": round(d, 4), "at": [round(v["x"], 2), round(v["y"], 2)]})
+
+    return {
+        "passed": (len(viols) == 0 and len(non45) == 0),
+        "min_clr_mm": min_clr_mm,
+        "clearance_violations": len(viols),
+        "non_45_segments": len(non45),
+        "violations": viols[:30],
+        "non_45_samples": non45[:20],
     }
 
 

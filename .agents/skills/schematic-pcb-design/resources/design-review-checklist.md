@@ -69,7 +69,7 @@
 - [ ] **防焊接缺陷**：普通工艺下 SMD 焊盘内无裸通孔；小阻容与大铜面连接启用热焊盘（Thermal Relief）防立碑；无丝印覆盖焊盘。
 - [ ] **全板逐颗位号丝印与 DFT 可测性**：**所有器件位号**逐一核对——无压焊盘/过孔（距盘 `>= 0.15 mm`）、无相互重叠或压在器件本体下、全板严格 **`0° / 90°` 双方向可读（无 180° 倒置）**；1 脚与极性焊后本体外可见；关键电源轨、基准源与模拟级间节点预留 **`>= 0.76 mm` 测试点（TP）与 GND 示波器测试环**。
 - [ ] **QFN/LFCSP 钢网窗格**：底部大散热盘钢网采用 50%–70% 窗格分割防浮高空洞，且密脚间阻焊桥 `>= 0.10 mm`。
-- [ ] **生产资料齐全且全栈商业就绪门禁通过（`MCU-ARCH-002`）**：Gerber、Excellon 钻孔（区分 PTH/NPTH）、BOM、CPL 坐标文件已生成；已基于完整工程包（如 `.epro2`）与 Gerber 包完成板框尺寸、钻孔命中总数、飞针器件清单及全部铜层文件一致性校验、跨 EDA `dfa_auditor.py` 与 **`lceda_workflow_helper.py audit-all <board.epro2> --strict-commercial` 退出码 `0`**（全栈综合分 `>= 88 A`、`PLACE/AESTH/POWER` 均 `>= 85`），并在**独立顶层 2D / 真实底层 2D（非顶层重复图）/ 3D 视图**确认无干涉与丝印遮挡。
+- [ ] **生产资料齐全且全栈商业就绪门禁通过（`MCU-ARCH-002` / `FLR-COURT-001` / `RT-FANOUT-001`）**：Gerber、Excellon 钻孔（区分 PTH/NPTH）、BOM、CPL 坐标文件已生成；上传 EDA 前已过 `lceda_workflow_helper.py preflight`（`ClearanceViols=0, Non45=0, ForeignSMDPassthrough=0`），Phase 1 已过 `placement_auditor.py`（`body_courtyard_overlaps=0, fiducial_mask_conflicts=0`）与实时外框 DRC `otherClearance=0`；已基于完整工程包（如 `.epro2`）与 Gerber 包完成板框尺寸、钻孔命中总数、飞针器件清单及全部铜层文件一致性校验、跨 EDA `dfa_auditor.py` 与 **`lceda_workflow_helper.py audit-all <board.epro2> --strict-commercial` 退出码 `0`**（全栈综合分 `>= 88 A`、`PLACE/AESTH/POWER` 均 `>= 85`），并在**独立顶层 2D / 真实底层 2D（非顶层重复图）/ 3D 视图**确认无干涉与丝印遮挡。
 
 ### P1 SMT 贴片、量产 DFA 与 ICT/飞针专项（`DFA-MLCC-001` / `DFA-PANEL-001` / `DFA-STENCIL-001` / `DFA-ICT-001`）
 - [ ] **MLCC 防弯曲裂纹（`dfa_auditor.py` 退出码 0）**：距板边/V-Cut `< 3.0 mm` 的 `>= 0603`（尤其 `0805/1206`）MLCC 长轴严格**平行**于板边且距 V-Cut `>= 2.0–3.0 mm`（`< 1.2 mm` 为 P0）；距 M3 螺丝孔中心 `>= 4.6 mm`；高压/直挂电池母线大封装 MLCC 选用软端头（Soft-Termination）或双颗串联防微裂短路起火。

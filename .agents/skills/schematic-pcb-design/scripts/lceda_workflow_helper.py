@@ -279,6 +279,30 @@ def cmd_render_layer(epro_path: str, layer: str, out_png: str, compare_top: str 
     return 0
 
 
+def cmd_preflight(board_path: str, min_clr_mm: float = 0.145, as_json: bool = False) -> int:
+    bd = ra.load_board(board_path)
+    pf = ra.preflight_clearance_check(bd, min_clr_mm=min_clr_mm)
+    pt = ra.audit_smd_passthrough(bd)
+    pf["smd_foreign_passthroughs"] = len(pt)
+    pf["smd_passthrough_samples"] = pt[:15]
+    if as_json:
+        print(json.dumps(pf, ensure_ascii=False, indent=2))
+    else:
+        status = "PASS" if pf["passed"] else "FAIL"
+        print(
+            f"[PREFLIGHT {status}] {os.path.basename(board_path)} (min_clr={min_clr_mm}mm) | "
+            f"ClearanceViols={pf['clearance_violations']} | Non45={pf['non_45_segments']} | "
+            f"ForeignSMDPassthrough={len(pt)}"
+        )
+        for v in pf["violations"][:12]:
+            print(f"  [CLR] {v['kind']} ({v['layer']}): {v['a']} vs {v['b']} clr={v['clr_mm']}mm @{v['at']}")
+        for n45 in pf["non_45_samples"][:8]:
+            print(f"  [NON45] {n45['net']} ({n45['layer']}) ang={n45['angle_deg']}deg {n45['p1']}->{n45['p2']}")
+        for h in pt[:8]:
+            print(f"  [RT-33] {h['ref']} ({h['layer']}): foreign net {h['net']} passes {h['center_dist_mm']}mm from center @{h['at_mm']}")
+    return 0 if pf["passed"] else 1
+
+
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -302,6 +326,11 @@ def main(argv=None) -> int:
     p3.add_argument("--out", required=True, help="Output PNG path")
     p3.add_argument("--compare-top", default=None, help="Optional Top PNG to verify distinct SHA-256")
 
+    p4 = sub.add_parser("preflight", help="Fast offline geometric copper-clearance, non-45 deg & foreign SMD passthrough preflight check")
+    p4.add_argument("board", help="Path to .epro2, .epru, .kicad_pcb, or board.json")
+    p4.add_argument("--min-clr-mm", type=float, default=0.145, help="Minimum copper edge-to-edge clearance in mm (default 0.145)")
+    p4.add_argument("--json", action="store_true")
+
     args = ap.parse_args(argv)
     if args.cmd == "audit-all":
         return cmd_audit_all(args.board, args.pcb_board, args.json, args.min_place_score, args.strict_commercial)
@@ -309,6 +338,8 @@ def main(argv=None) -> int:
         return cmd_plan_nc_keepouts(args.board, args.margin_mm)
     if args.cmd == "render-layer":
         return cmd_render_layer(args.board, args.layer, args.out, args.compare_top)
+    if args.cmd == "preflight":
+        return cmd_preflight(args.board, args.min_clr_mm, args.json)
     return 1
 
 

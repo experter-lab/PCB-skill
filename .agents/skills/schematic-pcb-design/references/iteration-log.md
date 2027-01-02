@@ -525,3 +525,19 @@
 - **反哺固化与 `v5.0.0` 正式发版**：
   - 将 V4.1.148 实测 3 条关键 API 铁律（`createPolygon(['R', x0, y1, w, h, 0, r])`、`NetPort` 删旧重建、`importChanges()` 后按位号动态建表）写入 [`references/easyeda-pro-workflow-kit.md`](./easyeda-pro-workflow-kit.md)；
   - [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 正式定版为 **`Schema 5.0.0 / v5.0.0`**（76 条验证规则），全部自动化回归（`validate_rules` + `48/48` 单元单测 + `20/20` 计算器自测 + 0 断链）全绿通过并双库同步推送。
+
+---
+
+### v5.0.1 — 2027-01-02 | Module 5 实盘深度复盘反哺（揪出 6 项隐蔽工程/工具缺口并全部代码化封堵，78 条规则）
+
+- **触发原因（完成双板 `100/100 A+` 后的主动反向复盘）**：即便两块 V3 实板已达成 `DRC=0` 与 `100/100 (A+)`，回看 Module 5 实盘过程中真实碰到的卡点与反查报告细节，当场揪出 **6 项必须反哺进代码、规则与工作流的真实缺口**：
+  1. **`[P0 审计器盲区 — EasyEDA importChanges() 清空 PCB Name 导致器件失明]`**：`SmartParking V3` 在原理图 `2_MCU` 做完 Pin-Swap 并执行 `importChanges()` 后，EasyEDA Pro V4.1.148 清空了 `D1 (SS34)` 与 `D2 (SMBJ15A)` 在 `.epru` `COMPONENT.attrs["Name"]` 的值，仅保留 `attrs["DeviceName"] = '{"name":"SMBJ15A",...}'`；此前 `placement_auditor.py`、`route_auditor.py`、`dfa_auditor.py` 均未解析 `DeviceName` JSON，导致 `D2` 悄悄掉出 `MCU-ARCH-001` 审计（`tvs_checked` 从 `2` 掉成 `1`）！
+  2. **`[P1 2D 外框与 Mark 阻焊圈盲区 — FLR-COURT-001]`**：两板初版分别触发 `22` 条（`AD8231 V3`）与 `12` 条（`SmartParking V3`）EasyEDA `otherClearance`（含 `C1`/`BZ1`/`CN1` 宽大本体及 `FID2 @(11.0, 4.5)` `1.8 mm` 阻焊开窗擦碰 `J1.1`），但此前 `placement_auditor.py` 只查焊盘重叠不查器件外框（`L48`/`F.CrtYd`）与 Mark 阻焊圈。
+  3. **`[P1 离线铜距/细间距扇出预检缺位 — RT-FANOUT-001]`**：Module 5 走线中 `RS485_DE` 在 `0.5 mm` 间距 `U3.11` 焊盘 X 跨度内提前折 45° 擦碰 `U3.12`（`0.071 mm`），且 `AD8231` 折线倒角切掉 `PWR_VCC` 分支顶点引发开路（后手工补连时残留 1 段 `35.72°` 非 45° 线段），均因缺少统一离线 `preflight` 预检与保护原语。
+  4. **`[P1 route_score 同网穿体误报 vs 真异网 RT-33 缺位]`**：核实 `SmartParking V3` 在 `route_score.py` 的 `passThrough=1` 为 `U2 (TLV1117)` Pin2↔Tab 同网 `$4N182` 内部桥接误报；而在 `route_auditor.py` 补齐**异网二端 SMD 穿体检测（`audit_smd_passthrough`）**后既精准拦真错又零误报。
+  5. **`[P1 bus_corridor_planner 实战原语缺口]`**：补齐真实画板反复手写的 3 个关键原语：`safe_chamfer_polyline()`（分支锚点保护倒角）、`qfp_safe_fanout()`（细间距焊盘先越端缘 `>=0.25 mm` 再折 45°）与 `plan_l18_return_vias()`（全避障 `NC` 焊盘/Mark 阻焊圈自动落回流地孔）。
+  6. **`[P2 EasyEDA V4.1.148 新陷阱 & RT-11B 口径统一]`**：沉淀 2D 截图黑屏防呆（`setLayerVisible + 1100 ms`）、`sch_Drc.check` vs `pcb_Drc.checkDetailed` 签名、Phase 4 DRC 前必先 `importChanges()`，并明确区分 `RT-TOPO-002` 平行编队 45° 河流干线（推荐）与 `RT-11B` 孤立长斜线（禁止）。
+- **反向固化与实测验真成果（`v5.0.1`）**：
+  - 修复全部 3 套 PCB 审计器 `.epru` `DeviceName` JSON 回退解析，并在 `placement_auditor.py` 实装 `L48`/`F.CrtYd` 外框与 `1.8 mm` Mark 阻焊圈门禁 `FLR-COURT-001`：**实测 `SmartParking V3` 立刻恢复 `TVS=100.0% (2/2)`（`D2+D3` 全命中）且 `BodyOvl=0, FidConf=0`，同时对旧版 `Phase1` 精准离线揪出 `FID2` 擦碰 `J1.1`！**
+  - 在 `route_auditor.py` 与 `lceda_workflow_helper.py` 新增 `preflight` 离线预检与 `audit_smd_passthrough`：**实测 `SmartParking V3` `ClearanceViols=0, Non45=0, ForeignSMDPassthrough=0` 全绿，并 0.2 秒精准检出 `AD8231 V3` 仅存的 1 段 `35.72°` `PWR_VCC` 补丁线段（记录归档，后续自动由 `safe_chamfer_polyline` + `preflight` 杜绝）！**
+  - 规则库 [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 **`Schema 5.0.1 / v5.0.1`**（新增 `FLR-COURT-001`、`RT-FANOUT-001`，规则总数 **`76 → 78`** 条），单元测试扩至 **`50/50`** 全绿（`test_sch 17 + test_place 9 + test_route 19 + test_dfa 5`）+ **`20/20`** 计算器自测全绿。

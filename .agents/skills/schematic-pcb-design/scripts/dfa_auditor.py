@@ -291,7 +291,18 @@ def _parse_easyeda_epru_dfa(pcb_path: str) -> tuple:
         attrs = body.get("attrs", {}) if isinstance(body.get("attrs"), dict) else {}
         extra = comp_attr_map.get(cid, {})
         ref = str(extra.get("Designator") or attrs.get("Designator", "") or "").strip()
-        val = str(extra.get("Name") or attrs.get("Name", "") or "").strip()
+        val = str(extra.get("Name") or attrs.get("Name") or extra.get("Value") or attrs.get("Value") or extra.get("Manufacturer Part") or attrs.get("Manufacturer Part") or "").strip()
+        if not val:
+            dn = extra.get("DeviceName") or attrs.get("DeviceName") or ""
+            if isinstance(dn, dict):
+                val = str(dn.get("name", "") or "").strip()
+            elif isinstance(dn, str) and dn.strip().startswith("{"):
+                try:
+                    val = str((json.loads(dn) or {}).get("name", "") or "").strip()
+                except Exception:
+                    val = ""
+            elif isinstance(dn, str):
+                val = dn.strip()
         fp_uuid = str(extra.get("Footprint") or attrs.get("Footprint", "") or "")
         fp_name = fp_titles.get(fp_uuid, fp_uuid)
         fx = float(body.get("x", 0.0)) * MIL_TO_MM

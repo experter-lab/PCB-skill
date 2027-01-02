@@ -234,6 +234,60 @@ class TestPlacementAuditor(unittest.TestCase):
         self.assertEqual(r_bad["summary"]["misplaced_tvs_count"], 1)
         self.assertTrue(any(f["rule_id"] == "MCU-ARCH-001" and f["severity"] == "P1" for f in r_bad["findings"]))
 
+    def test_09_device_name_json_fallback_and_courtyard_fiducial_mask_guard(self):
+        # 1. EasyEDA .epru where importChanges() cleared attrs['Name'] leaving only DeviceName JSON -> D2 SMBJ15A MUST still be audited!
+        #    Plus standalone FID2 at (10.5, 4.5) encroaching on J1.1 at (11.5, 4.5) MUST trigger FLR-COURT-001!
+        lines = [
+            '{"type":"DOCHEAD"}||{"docType":"FOOTPRINT","uuid":"fp-dc"}|',
+            '{"type":"META"}||{"title":"DC-IN-TH"}|',
+            '{"type":"PAD"}||{"num":"1","centerX":0,"centerY":0,"defaultPad":{"width":60,"height":60},"hole":{"width":35,"height":35}}|',
+            '{"type":"PAD"}||{"num":"2","centerX":100,"centerY":0,"defaultPad":{"width":60,"height":60},"hole":{"width":35,"height":35}}|',
+            '{"type":"DOCHEAD"}||{"docType":"FOOTPRINT","uuid":"fp-tvs"}|',
+            '{"type":"META"}||{"title":"SMB_L4.6-W3.6"}|',
+            '{"type":"PAD"}||{"num":"1","centerX":-80,"centerY":0,"defaultPad":{"width":60,"height":60},"hole":{"width":0,"height":0}}|',
+            '{"type":"PAD"}||{"num":"2","centerX":80,"centerY":0,"defaultPad":{"width":60,"height":60},"hole":{"width":0,"height":0}}|',
+            '{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"pcb-v501"}|',
+            '{"type":"POLY"}||{"layerId":11,"path":[0,0,"L",3000,0,"L",3000,2000,"L",0,2000,"L",0,0]}|',
+            '{"type":"PAD","id":"fid2"}||{"num":"FID2","layerId":1,"centerX":450,"centerY":200,"defaultPad":{"width":39.37,"height":39.37}}|',
+            '{"type":"COMPONENT","id":"c_cn1"}||{"x":400,"y":200,"angle":0,"layerId":1,"attrs":{"Designator":"CN1","Name":"DC-005","Footprint":"fp-dc"}}|',
+            '{"type":"COMPONENT","id":"c_d2"}||{"x":700,"y":200,"angle":0,"layerId":1,"attrs":{"Designator":"D2","Footprint":"fp-tvs","DeviceName":"{\\"name\\":\\"SMBJ15A\\",\\"uuid\\":\\"u1\\"}"}}|',
+            '{"type":"PAD_NET","id":"[\\"n\\",\\"c_cn1\\",\\"1\\"]"}||{"padNet":"VIN_12V"}|',
+            '{"type":"PAD_NET","id":"[\\"n\\",\\"c_cn1\\",\\"2\\"]"}||{"padNet":"GND"}|',
+            '{"type":"PAD_NET","id":"[\\"n\\",\\"c_d2\\",\\"1\\"]"}||{"padNet":"VIN_12V"}|',
+            '{"type":"PAD_NET","id":"[\\"n\\",\\"c_d2\\",\\"2\\"]"}||{"padNet":"GND"}|',
+        ]
+        p_ep = self._write_tmp("\n".join(lines) + "\n", ".epru")
+        rep = pa.audit_placement(p_ep)
+        self.assertEqual(rep["summary"]["tvs_checked"], 1)
+        self.assertEqual(rep["summary"]["tvs_first_in_line_pct"], 100.0)
+        self.assertGreaterEqual(rep["summary"]["fiducial_mask_conflicts"], 1)
+        self.assertTrue(any(f["rule_id"] == "FLR-COURT-001" for f in rep["findings"]))
+
+        # 2. KiCad F.CrtYd overlapping body boxes (no pad overlap, pure body collision!) MUST trigger FLR-COURT-001!
+        kc_fp1 = (
+            '(footprint "Cap:CP_Elec_8x10" (layer "F.Cu") (at 30 30)\n'
+            '  (fp_text reference "C1" (at 0 -5))\n'
+            '  (fp_text value "470uF" (at 0 5))\n'
+            '  (fp_rect (start -4 -4) (end 4 4) (layer "F.CrtYd"))\n'
+            '  (pad "1" thru_hole circle (at -1.5 0) (size 1.4 1.4) (drill 0.8) (net 1 "VIN"))\n'
+            '  (pad "2" thru_hole circle (at 1.5 0) (size 1.4 1.4) (drill 0.8) (net 2 "GND"))\n'
+            ')'
+        )
+        kc_fp2 = (
+            '(footprint "Inductor:L_7x7" (layer "F.Cu") (at 36 30)\n'
+            '  (fp_text reference "L1" (at 0 -5))\n'
+            '  (fp_text value "10uH" (at 0 5))\n'
+            '  (fp_rect (start -3.5 -3.5) (end 3.5 3.5) (layer "F.CrtYd"))\n'
+            '  (pad "1" smd rect (at -2.5 0) (size 1.2 2.0) (net 3 "SW"))\n'
+            '  (pad "2" smd rect (at 2.5 0) (size 1.2 2.0) (net 4 "VOUT"))\n'
+            ')'
+        )
+        p_kc = self._write_tmp(_make_kicad_board(kc_fp1 + "\n" + kc_fp2), ".kicad_pcb")
+        rep_kc = pa.audit_placement(p_kc)
+        self.assertEqual(rep_kc["summary"]["courtyard_overlaps"], 0)
+        self.assertEqual(rep_kc["summary"]["body_courtyard_overlaps"], 1)
+        self.assertTrue(any(f["rule_id"] == "FLR-COURT-001" for f in rep_kc["findings"]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

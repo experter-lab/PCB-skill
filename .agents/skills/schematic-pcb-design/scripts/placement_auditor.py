@@ -37,8 +37,31 @@ if SCRIPT_DIR not in sys.path:
 
 import route_auditor as ra
 
-AUDITOR_VERSION = "5.0.0-m4"
+AUDITOR_VERSION = "5.0.1"
 MIL_TO_MM = 0.0254
+
+
+def _extract_epru_value(extra: dict, attrs: dict) -> str:
+    """Resolve EasyEDA Pro component value even after importChanges() clears PCB attrs['Name'] (falls back to DeviceName JSON)."""
+    for src in (extra, attrs):
+        for k in ("Name", "Value", "Manufacturer Part"):
+            v = str(src.get(k, "") or "").strip()
+            if v:
+                return v
+    dn = extra.get("DeviceName") or attrs.get("DeviceName") or ""
+    if isinstance(dn, dict):
+        return str(dn.get("name", "") or "").strip()
+    if isinstance(dn, str) and dn.strip():
+        s = dn.strip()
+        if s.startswith("{"):
+            try:
+                obj = json.loads(s)
+                if isinstance(obj, dict) and obj.get("name"):
+                    return str(obj["name"]).strip()
+            except Exception:
+                pass
+        return s
+    return ""
 
 
 def _classify_net_v5(net: str) -> str:
@@ -285,15 +308,45 @@ def _load_kicad_placement(path: str) -> dict:
             x0, y0, x1, y1 = fx - 0.5, fy - 0.5, fx + 0.5, fy + 0.5
             cx_b, cy_b = fx, fy
 
+        # Extract real KiCad courtyard (F.CrtYd / B.CrtYd) bounding box when present
+        crtyd_pts = []
+        for cm in re.finditer(r'\(fp_(line|rect|circle)\b', blk):
+            cblk, _ = _extract_block(blk, cm.start())
+            if not re.search(r'\(layer\s+"?[FB]\.CrtYd"?\)', cblk):
+                continue
+            ctype = cm.group(1)
+            if ctype in ("line", "rect"):
+                ms = re.search(r'\(start\s+([-\d.]+)\s+([-\d.]+)\)', cblk)
+                me = re.search(r'\(end\s+([-\d.]+)\s+([-\d.]+)\)', cblk)
+                if ms and me:
+                    sx, sy = float(ms.group(1)), float(ms.group(2))
+                    ex, ey = float(me.group(1)), float(me.group(2))
+                    pts_loc = [(sx, sy), (ex, ey)] if ctype == "line" else [(sx, sy), (ex, sy), (ex, ey), (sx, ey)]
+                    for lx, ly in pts_loc:
+                        crtyd_pts.append((fx + lx * ca - ly * sa, fy + lx * sa + ly * ca))
+            elif ctype == "circle":
+                mc = re.search(r'\(center\s+([-\d.]+)\s+([-\d.]+)\)', cblk)
+                me = re.search(r'\(end\s+([-\d.]+)\s+([-\d.]+)\)', cblk)
+                if mc and me:
+                    cx0, cy0 = float(mc.group(1)), float(mc.group(2))
+                    r0 = math.hypot(float(me.group(1)) - cx0, float(me.group(2)) - cy0)
+                    wcx, wcy = fx + cx0 * ca - cy0 * sa, fy + cx0 * sa + cy0 * ca
+                    crtyd_pts.extend([(wcx - r0, wcy - r0), (wcx + r0, wcy + r0)])
+        crtyd_bbox = (
+            min(q[0] for q in crtyd_pts), min(q[1] for q in crtyd_pts),
+            max(q[0] for q in crtyd_pts), max(q[1] for q in crtyd_pts),
+        ) if len(crtyd_pts) >= 2 else None
+
         comps.append({
             "ref": ref, "value": val, "fp": fp_name, "side": side,
             "x": cx_b, "y": cy_b, "angle": frot % 360.0,
             "pads": pads, "bbox": (x0, y0, x1, y1),
+            "courtyard_bbox": crtyd_bbox,
             "area_mm2": max(0.25, (x1 - x0) * (y1 - y0)),
             "role": _classify_component(ref, val, fp_name, pads),
         })
 
-    return {"format": "kicad_pcb", "source_path": os.path.abspath(path), "sha256": sha256_file(path), "edges": edges, "components": comps}
+    return {"format": "kicad_pcb", "source_path": os.path.abspath(path), "sha256": sha256_file(path), "edges": edges, "components": comps, "fiducials": []}
 
 
 def _load_easyeda_epru_placement(path: str) -> dict:
@@ -341,12 +394,26 @@ def _load_easyeda_epru_placement(path: str) -> dict:
     comp_attr = {}
     pad_net = {}
     edges = []
+    fiducials = []
     for hdr, body in pcb["records"]:
         rt = hdr.get("type")
         if rt == "ATTR":
             pid, k = body.get("parentId"), body.get("key")
             if pid and k:
                 comp_attr.setdefault(str(pid), {})[str(k)] = "" if body.get("value") is None else str(body.get("value"))
+        elif rt == "PAD":
+            pnum = str(body.get("num", "") or "").strip()
+            if re.match(r'^(?:FID\d*|MARK\d*)$', pnum.upper()) or "FIDUCIAL" in pnum.upper():
+                dp = body.get("defaultPad") if isinstance(body.get("defaultPad"), dict) else {}
+                pod = max(float(dp.get("width", 0.0)), float(dp.get("height", 0.0))) * MIL_TO_MM
+                plid = int(body.get("layerId") or 1)
+                fiducials.append({
+                    "ref": pnum or "FID",
+                    "side": "B" if plid == 2 else "T",
+                    "x": float(body.get("centerX", 0.0)) * MIL_TO_MM,
+                    "y": float(body.get("centerY", 0.0)) * MIL_TO_MM,
+                    "mask_r": max(0.90, 0.5 * pod + 0.40),
+                })
         elif rt == "PAD_NET":
             try:
                 arr = json.loads(hdr.get("id", ""))
@@ -374,7 +441,7 @@ def _load_easyeda_epru_placement(path: str) -> dict:
         attrs = body.get("attrs", {}) if isinstance(body.get("attrs"), dict) else {}
         extra = comp_attr.get(cid, {})
         ref = str(extra.get("Designator") or attrs.get("Designator", "") or "").strip()
-        val = str(extra.get("Name") or attrs.get("Name", "") or "").strip()
+        val = _extract_epru_value(extra, attrs)
         fp_uuid = str(extra.get("Footprint") or attrs.get("Footprint", "") or "")
         fp_name = fp_titles.get(fp_uuid, fp_uuid)
         cx_mil, cy_mil = float(body.get("x", 0.0)), float(body.get("y", 0.0))
@@ -383,12 +450,21 @@ def _load_easyeda_epru_placement(path: str) -> dict:
         side = "B" if clayer == 2 else "T"
 
         pads = []
+        crtyd_pts = []
         fp_doc = fp_map.get(fp_uuid)
         if fp_doc:
             rad = math.radians(cang)
             ca, sa = math.cos(rad), math.sin(rad)
             for fh, fb in fp_doc["records"]:
-                if fh.get("type") != "PAD":
+                ft = fh.get("type")
+                if ft in ("POLY", "FILL") and int(fb.get("layerId", 0)) == 48:
+                    pts_l, _ = ra._epru_extract_poly_pts_and_bbox(fb.get("path", []) if isinstance(fb.get("path"), list) else [])
+                    for px_mm, py_mm in pts_l:
+                        px_m, py_m = px_mm / MIL_TO_MM, py_mm / MIL_TO_MM
+                        if clayer == 2:
+                            py_m = -py_m
+                        crtyd_pts.append(((cx_mil + px_m * ca - py_m * sa) * MIL_TO_MM, (cy_mil + px_m * sa + py_m * ca) * MIL_TO_MM))
+                if ft != "PAD":
                     continue
                 pnum = str(fb.get("num", ""))
                 px_m, py_m = float(fb.get("centerX", 0.0)), float(fb.get("centerY", 0.0))
@@ -421,15 +497,21 @@ def _load_easyeda_epru_placement(path: str) -> dict:
             cx_b, cy_b = cx_mil * MIL_TO_MM, cy_mil * MIL_TO_MM
             x0, y0, x1, y1 = cx_b - 0.5, cy_b - 0.5, cx_b + 0.5, cy_b + 0.5
 
+        crtyd_bbox = (
+            min(q[0] for q in crtyd_pts), min(q[1] for q in crtyd_pts),
+            max(q[0] for q in crtyd_pts), max(q[1] for q in crtyd_pts),
+        ) if len(crtyd_pts) >= 3 else None
+
         comps.append({
             "ref": ref, "value": val, "fp": fp_name, "side": side,
             "x": cx_b, "y": cy_b, "angle": cang % 360.0,
             "pads": pads, "bbox": (x0, y0, x1, y1),
+            "courtyard_bbox": crtyd_bbox,
             "area_mm2": max(0.25, (x1 - x0) * (y1 - y0)),
             "role": _classify_component(ref, val, fp_name, pads),
         })
 
-    return {"format": "easyeda_epru", "source_path": os.path.abspath(path), "sha256": sha256_file(path), "edges": edges, "components": comps}
+    return {"format": "easyeda_epru", "source_path": os.path.abspath(path), "sha256": sha256_file(path), "edges": edges, "components": comps, "fiducials": fiducials}
 
 
 def load_placement(path: str) -> dict:
@@ -772,6 +854,57 @@ def audit_placement(path: str, min_score: float = 75.0) -> dict:
                     if collided:
                         break
 
+    # 7b. Real 2D Courtyard/Body Overlap & Fiducial Solder-Mask Clearance Check (FLR-COURT-001)
+    # Catches EasyEDA 'otherClearance' body/silk collisions (e.g. C1/BZ1/CN1) and 1.8-2.0 mm fiducial mask grazings BEFORE upload!
+    body_overlaps = []
+    nest_kw = re.compile(r'(?:SHIELD|CAN|FRAME|SOCKET|MEZZ|CM4|MODULE|HEATSINK|LOGO|GRAPHIC|BRACKET)', re.I)
+    for side, clist in by_side.items():
+        with_cy = [c for c in clist if c.get("courtyard_bbox") and not nest_kw.search(f"{c['fp']} {c['value']}")]
+        for i in range(len(with_cy)):
+            a = with_cy[i]
+            ax0, ay0, ax1, ay1 = a["courtyard_bbox"]
+            for j in range(i + 1, len(with_cy)):
+                b = with_cy[j]
+                bx0_, by0_, bx1_, by1_ = b["courtyard_bbox"]
+                ox = min(ax1, bx1_) - max(ax0, bx0_)
+                oy = min(ay1, by1_) - max(ay0, by0_)
+                if ox > 0.25 and oy > 0.25 and (ox * oy) >= 0.25:
+                    # Skip already-recorded pad collisions to avoid double counting
+                    if any({o["a"], o["b"]} == {a["ref"], b["ref"]} for o in overlaps):
+                        continue
+                    # Skip small passives sitting inside an intentionally huge open-frame connector/shield outline (>12x area ratio)
+                    aa = max(0.1, (ax1 - ax0) * (ay1 - ay0))
+                    ba = max(0.1, (bx1_ - bx0_) * (by1_ - by0_))
+                    if max(aa, ba) / min(aa, ba) > 15.0 and min(ox, oy) < 0.8:
+                        continue
+                    body_overlaps.append({
+                        "side": side, "a": a["ref"], "b": b["ref"],
+                        "overlap_mm": [round(ox, 2), round(oy, 2)], "area_mm2": round(ox * oy, 2),
+                    })
+
+    fid_conflicts = []
+    all_fids = list(data.get("fiducials", []))
+    for c in comps:
+        if re.match(r'^FID\d*', c["ref"].upper()) or "FIDUCIAL" in c["fp"].upper():
+            all_fids.append({"ref": c["ref"], "side": c["side"], "x": c["x"], "y": c["y"], "mask_r": 0.90})
+    for fid in all_fids:
+        fx, fy, fr, fside = fid["x"], fid["y"], fid["mask_r"], fid["side"]
+        for c in elec_comps:
+            if c["ref"] == fid["ref"]:
+                continue
+            for p in c["pads"]:
+                if p["type"] == "SMD" and c["side"] != fside:
+                    continue
+                dx = max(0.0, abs(fx - p["x"]) - 0.5 * p["w"])
+                dy = max(0.0, abs(fy - p["y"]) - 0.5 * p["h"])
+                clr = math.hypot(dx, dy) - fr
+                if clr < 0.15:
+                    fid_conflicts.append({
+                        "fiducial": fid["ref"], "pad": f"{c['ref']}.{p['num']}",
+                        "mask_clearance_mm": round(clr, 3),
+                    })
+                    break
+
     # 8. 2-Pin SMD Passive Orthogonal Alignment
     smd_passives = [c for c in elec_comps if c["role"] in ("PASSIVE", "DECAP") and len(c["pads"]) == 2 and all(p["type"] == "SMD" for p in c["pads"])]
     orth_ok = 0
@@ -872,10 +1005,16 @@ def audit_placement(path: str, min_score: float = 75.0) -> dict:
             "message": f"{len(misplaced_tvs)}/{tvs_checked} TVS/ESD diode(s) sit behind protected IC or >15 mm from external connector (surge reaches IC before TVS!): {[(m['tvs'], m['connector'], m['dist_conn_mm'], m['dist_ic_conn_mm']) for m in misplaced_tvs[:4]]}",
         })
 
-    # (G) True Pad-to-Pad Collision (8 pts weight)
+    # (G) True Pad-to-Pad Collision & Courtyard / Fiducial Mask Check (8 pts weight)
     if overlaps:
         score -= min(16.0, 6.0 * len(overlaps))
         findings.append({"severity": "P0" if len(overlaps) >= 2 else "P1", "rule_id": "FLR-COL-001", "message": f"{len(overlaps)} same-side distinct-net pad-to-pad collision(s): {[(o['a'], o['b']) for o in overlaps[:5]]}"})
+    if body_overlaps:
+        score -= min(10.0, 3.0 * len(body_overlaps))
+        findings.append({"severity": "P1", "rule_id": "FLR-COURT-001", "message": f"{len(body_overlaps)} component body/courtyard overlap(s) (>0.25 mm, triggers EasyEDA otherClearance): {[(o['a'], o['b'], o['overlap_mm']) for o in body_overlaps[:5]]}"})
+    if fid_conflicts:
+        score -= min(8.0, 4.0 * len(fid_conflicts))
+        findings.append({"severity": "P1", "rule_id": "FLR-COURT-001", "message": f"{len(fid_conflicts)} fiducial solder-mask opening(s) (1.8 mm dia) encroach on adjacent pad (<0.15 mm): {[(f['fiducial'], f['pad'], f['mask_clearance_mm']) for f in fid_conflicts[:4]]}"})
 
     # (H) Passive Orthogonal Alignment
     if passive_orth_pct < 90.0:
@@ -929,6 +1068,8 @@ def audit_placement(path: str, min_score: float = 75.0) -> dict:
             "tvs_first_in_line_pct": tvs_first_in_line_pct,
             "misplaced_tvs_count": len(misplaced_tvs),
             "courtyard_overlaps": len(overlaps),
+            "body_courtyard_overlaps": len(body_overlaps),
+            "fiducial_mask_conflicts": len(fid_conflicts),
             "passive_orth_pct": passive_orth_pct,
             "score": score,
             "grade": grade,
@@ -945,6 +1086,8 @@ def audit_placement(path: str, min_score: float = 75.0) -> dict:
             "misplaced_tvs": misplaced_tvs,
             "far_decap_pins": far_decap_pins[:12],
             "overlaps": overlaps[:10],
+            "body_overlaps": body_overlaps[:10],
+            "fiducial_mask_conflicts": fid_conflicts[:10],
             "density_grid": cell_counts,
         },
     }

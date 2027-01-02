@@ -13,6 +13,10 @@
 | **创建外层/内层铜皮（Pour）** | 向 `pcb_MathPolygon.createPolygon` 传入 `['x0, y0, "L", ...']` 点列会抛 `Cannot read properties of undefined (reading 'primitiveId')` 导致 `0` 块铜皮 | 矩形/圆角功率铜岛必须用 `eda.pcb_MathPolygon.createPolygon(['R', x0_mil, y1_mil, w_mil, h_mil, 0, rCorner_mil])` 再传给 `eda.pcb_PrimitivePour.create(...)`，随后执行 `rebuildAllCopperRegions()` |
 | **原理图 Pin-Swap 修改网络端口** | 对已有 `Netport-BI` 调用 `c.setState_Net(newNet)` 会静默失效，不更新网表 | 必须先删除旧 `NetPort`，再调用 `eda.sch_PrimitiveComponent.createNetPort("BI", newNet, x, y, rot, false)` 重建，接着执行 `eda.sch_Drc.check(true, false, true)` 与 `eda.pcb_Document.importChanges(undefined, true)` 正向同步 PCB |
 | **正向同步后定位 PCB 器件** | 复用同步前缓存的 `primitiveId`（`importChanges()` 会刷新 ID 并在 V4.1.148 触发 `reading 'isAsync'` 异常） | 每次操作前动态调用 `await eda.pcb_PrimitiveComponent.getAll()` 并按 `getState_Designator()` 建映射索引 |
+| **同步后 PCB `Name` 字段消失** | `.epru` 解析只读 `attrs["Name"]`（`importChanges()` 会清空部分器件的 PCB `Name`，导致 TVS/稳压器在离线审计中隐身！） | 所有 `.epru` 解析器必须顺序回退读取 `Name → Value → Manufacturer Part → json.loads(attrs["DeviceName"])["name"]` |
+| **原理图 ERC 与 Phase 4 同步提示** | 误调不存在的 `eda.sch_Drc.checkDetailed()`；或改板后未跑 `importChanges()` 导致 Phase 4 DRC 残余 `Import Changes` 告警 | 原理图 ERC 调 `await eda.sch_Drc.check(true, false, true)`；Phase 4 终检 DRC 前必先执行 `await eda.pcb_Document.importChanges(undefined, true)` 并确认 0 差分 |
+| **2D 截图黑屏防呆** | 打开 PCB 标签后直接调 `getCurrentRenderedAreaImage()`（V4.1.148 偶发全黑 PNG） | 截 2D 图前先显式调用 `await eda.pcb_Layer.setLayerVisible([1, 2, 3, 15, 16])` + `selectLayer(1)` + `zoomToBoardOutline()` + `setTimeout(1100)`，并用 `render-layer` 独立出顶/底层校验图 |
+| **Mark 点（Fiducial）阻焊净空** | 按 1.0 mm 铜点半径算间距（`FID2` 1.8 mm 阻焊开窗直接擦碰邻近排针焊盘触发 DRC） | 离线布局与布线检查中一律按 **`1.8–2.0 mm` 阻焊开窗外径（`r >= 0.90 mm`）+ `0.15 mm` 净距** 避让 Mark 点 |
 | **原理图移件/改属性** | `SCH_SourcePrimitiveComponent.update()` 移件可能清空封装绑定 | 优先在建图阶段精确定位并绑定 LCSC `Device` UUID；改完后必跑 `sch_auditor.py` 核验 `FP=100%` |
 | **读取官方严格 DRC** | 仅看 `eda.pcb_Drc.check()` 数组长度（按二级分类聚合，会把 25 错报成 2 错） | 必读 `const d = await eda.pcb_Drc.checkDetailed(true, false, true);` 并强制门禁 `d.state === "passed" && d.totalCount === 0` |
 | **内层 `NC` 通孔防覆铜淹没** | 直接 `rebuildAllCopperRegions()`（嘉立创对 `net=""` 镀铜通孔不切反焊盘！） | 铺铜前用 `pcb_PrimitiveRegion.create(layerId, poly, [7], name, 6, false)` 在 `L2 (15)` / `L3 (16)` 加设 `NO_POURS`（`PROHIBIT COPPER`）禁铜区（边距 `>= 0.5 mm`），可用 `scripts/lceda_workflow_helper.py plan-nc-keepouts` 自动生成 |
@@ -43,8 +47,11 @@
 
 ### Phase 4：一键全门禁验收与独立底面渲染
 ```bash
-# 1. 一键运行原理图物理 + 走线几何/碎线/内层禁铜 + 跨 EDA 量产 DFA 三合一门禁
-python .agents/skills/schematic-pcb-design/scripts/lceda_workflow_helper.py audit-all <project.epro2> [--pcb-board board.json]
+# 0. 上传 EDA 跑正式 DRC 前先 0.2s 离线预检铜距/非45°/异网SMD穿体（RT-FANOUT-001）
+python .agents/skills/schematic-pcb-design/scripts/lceda_workflow_helper.py preflight <project.epro2|board.json>
+
+# 1. 一键运行原理图物理 + 正向布局/外框/Mark + 走线美学/铜皮岛/品类守卫 + 量产 DFA 全栈商业门禁
+python .agents/skills/schematic-pcb-design/scripts/lceda_workflow_helper.py audit-all <project.epro2> [--pcb-board board.json] --strict-commercial
 
 # 2. 独立生成真实底层 (L4) 铜箔检验图（与顶层图自动做 SHA-256 差异校验）
 python .agents/skills/schematic-pcb-design/scripts/lceda_workflow_helper.py render-layer <project.epro2> --layer bottom --out docs/2D_Bottom_L4.png --compare-top docs/2D_Top.png

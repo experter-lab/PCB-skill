@@ -437,6 +437,64 @@ class TestRouteTools(unittest.TestCase):
         self.assertIn("ANA-ARCH-001", rids)
         self.assertIn("ANA-ARCH-002", rids)
 
+    def test_v501_preflight_clearance_smd_passthrough_and_planner_primitives(self):
+        import bus_corridor_planner as bcp
+
+        # 1. audit_smd_passthrough: catches foreign-net pass-through under 2-pin R1, ignores own-net bridge under R2
+        pads = [
+            {"ref": "R1", "pad": "1", "net": "NET_A", "layer": "Top Layer", "type": "SMD", "x": 10.0, "y": 10.0, "w": 0.8, "h": 0.8},
+            {"ref": "R1", "pad": "2", "net": "NET_B", "layer": "Top Layer", "type": "SMD", "x": 11.6, "y": 10.0, "w": 0.8, "h": 0.8},
+            {"ref": "R2", "pad": "1", "net": "OWN",   "layer": "Top Layer", "type": "SMD", "x": 20.0, "y": 10.0, "w": 0.8, "h": 0.8},
+            {"ref": "R2", "pad": "2", "net": "OWN",   "layer": "Top Layer", "type": "SMD", "x": 21.6, "y": 10.0, "w": 0.8, "h": 0.8},
+            # Adjacent 0.5mm-pitch QFP pads to test fine-pitch preflight grazing
+            {"ref": "U3", "pad": "11", "net": "RS485_DE", "layer": "Top Layer", "type": "SMD", "x": 54.15, "y": 43.25, "w": 1.5, "h": 0.30},
+            {"ref": "U3", "pad": "12", "net": "RS485_TX", "layer": "Top Layer", "type": "SMD", "x": 54.15, "y": 43.75, "w": 1.5, "h": 0.30},
+        ]
+        segs = [
+            # Foreign net cutting right through R1 center (10.8, 10.0)
+            {"id": "pt1", "net": "SIG_X", "layer": "Top Layer", "x1": 10.8, "y1": 8.0, "x2": 10.8, "y2": 12.0, "width": 0.2},
+            # Own net connecting R2.1 -> R2.2 (must NOT trigger!)
+            {"id": "own1", "net": "OWN", "layer": "Top Layer", "x1": 20.0, "y1": 10.0, "x2": 21.6, "y2": 10.0, "width": 0.2},
+            # Premature bend inside U3.12 pad X-span (like our real SmartParking bug!)
+            {"id": "bad_qfp", "net": "RS485_DE", "layer": "Top Layer", "x1": 53.65, "y1": 43.25, "x2": 53.45, "y2": 43.45, "width": 0.203},
+            # Non-45 deg rogue segment (like AD8231 PWR_VCC 35.72 deg)
+            {"id": "bad_ang", "net": "PWR_VCC", "layer": "Bottom Layer", "x1": 77.05, "y1": 43.35, "x2": 79.55, "y2": 41.55, "width": 0.50},
+        ]
+        bd = make_board(segs, pads=pads)
+        pt_hits = ra.audit_smd_passthrough(bd)
+        self.assertEqual(len(pt_hits), 1)
+        self.assertEqual(pt_hits[0]["ref"], "R1")
+
+        pf = ra.preflight_clearance_check(bd, min_clr_mm=0.145)
+        self.assertFalse(pf["passed"])
+        self.assertGreaterEqual(pf["clearance_violations"], 1)
+        self.assertEqual(pf["non_45_segments"], 1)
+        self.assertTrue(any(v["kind"] == "seg-pad" and "U3.12" in v["b"] for v in pf["violations"]))
+
+        # 2. qfp_safe_fanout: exits straight PAST pad tip (x=53.40 -> 53.15) before 45 deg bend -> 0 violations!
+        fpts = bcp.qfp_safe_fanout((54.15, 43.25), exit_dir="W", pad_half_len_mm=0.75, tip_clearance_mm=0.25, bend_dir="N", bend_mm=0.20)
+        self.assertAlmostEqual(fpts[1][0], 53.15, places=2)
+        fsegs = bcp.safe_chamfer_polyline(fpts, net="RS485_DE", layer="Top Layer", width_mm=0.203, chamfer_mm=0.0)
+        pf_ok = ra.preflight_clearance_check(make_board(fsegs, pads=pads[4:]), min_clr_mm=0.145)
+        self.assertTrue(pf_ok["passed"], f"qfp_safe_fanout should have 0 clearance violations: {pf_ok}")
+
+        # 3. safe_chamfer_polyline: protects branch anchor vertex from being chamfered open!
+        pts_branch = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]
+        segs_prot = bcp.safe_chamfer_polyline(pts_branch, "PWR", "Bottom Layer", 0.5, chamfer_mm=0.5, protected_anchors=[(10.0, 0.0)])
+        self.assertEqual(len(segs_prot), 2)
+        self.assertEqual((segs_prot[0]["x2"], segs_prot[0]["y2"]), (10.0, 0.0))
+        segs_free = bcp.safe_chamfer_polyline(pts_branch, "PWR", "Bottom Layer", 0.5, chamfer_mm=0.5, protected_anchors=[])
+        self.assertEqual(len(segs_free), 3)  # chamfered cleanly!
+
+        # 4. plan_l18_return_vias: places <=1.0 mm companion GND via while dodging NC pad (East) & fiducial (West)!
+        sv = [{"id": "v1", "net": "SIG1", "x": 30.0, "y": 30.0, "diameter": 0.60, "hole": 0.30}]
+        nc_pad = [{"ref": "SW1", "pad": "3", "net": "", "layer": "ALL", "type": "THT", "x": 31.2, "y": 30.0, "w": 1.2, "h": 1.2}]
+        placed, unplaced = bcp.plan_l18_return_vias(sv, nc_pad, [], sv, fiducials=[{"x": 28.5, "y": 30.0, "mask_r": 0.90}])
+        self.assertEqual(len(placed), 1)
+        self.assertEqual(len(unplaced), 0)
+        self.assertLessEqual(math.hypot(placed[0]["x"] - 30.0, placed[0]["y"] - 30.0), 1.0)
+        self.assertGreaterEqual(ra.pt_rect_dist(placed[0]["x"], placed[0]["y"], 31.2, 30.0, 1.2, 1.2), 0.30 + 0.18 - 1e-3)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

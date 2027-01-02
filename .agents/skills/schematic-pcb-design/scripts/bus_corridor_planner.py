@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Commercial-Grade Topological Bus / River-Routing & Via-Array Planner (v5.0.0-m3).
+Commercial-Grade Topological Bus / River-Routing & Via-Array Planner (v5.0.1).
 Zero third-party dependencies.
 
 Replaces blind net-by-net A* grid spaghetti with deterministic human-master routing geometry:
@@ -10,8 +10,11 @@ Replaces blind net-by-net A* grid spaghetti with deterministic human-master rout
   3. `plan_aligned_via_row()`  : Collinear staggered/linear via arrays (100% ViaAln) with optional paired GND return vias
   4. `plan_star_backbone()`    : Clean central-corridor star distribution for VREF/power rails (zero front-end detours)
   5. `clone_channel_routes()`  : Pixel-exact Room-Copy route & via cloning across multi-channel analog/sensor arrays
-  6. `verify_bundle_clearance()`: Exact edge-to-edge clearance self-check using route_auditor.seg_seg_dist()
-  7. `emit_easyeda_js()`       : Emit EasyEDA Pro V4 `pcb_PrimitiveLine.create` / `pcb_PrimitiveVia.create` JS snippets
+  6. `safe_chamfer_polyline()` : 90->45 deg chamferer that protects branch/T-junction/via anchors against chamfer opens
+  7. `qfp_safe_fanout()`       : Fine-pitch (<=0.65 mm) QFP/QFN pad escape guaranteeing collinear exit past pad tip before 45 deg bend
+  8. `plan_l18_return_vias()`  : Clearance-verified L18 (<=1.0 mm) companion GND return via placer (respects NC pads & fiducial masks)
+  9. `verify_bundle_clearance()`: Exact edge-to-edge clearance self-check using route_auditor.seg_seg_dist()
+ 10. `emit_easyeda_js()`       : Emit EasyEDA Pro V4 `pcb_PrimitiveLine.create` / `pcb_PrimitiveVia.create` JS snippets
 """
 import math
 import os
@@ -312,6 +315,183 @@ def clone_channel_routes(segments: list, vias: list, dx_mm: float, dy_mm: float,
             "hole": v["hole"],
         })
     return c_segs, c_vias
+
+
+def safe_chamfer_polyline(
+    pts: list,
+    net: str,
+    layer: str,
+    width_mm: float = 0.20,
+    chamfer_mm: float = 0.40,
+    protected_anchors: list = None,
+    anchor_tol_mm: float = 0.08,
+) -> list:
+    """
+    Convert an orthogonal/octilinear polyline into clean segments while chamfering 90 deg bends ONLY on
+    unprotected interior vertices. Protects branch/T-junction/via/pad vertices in `protected_anchors` so
+    chamfering NEVER severs a connected branch (prevents Module 5 PWR_VCC chamfer-open bug!).
+    """
+    if not pts or len(pts) < 2:
+        return []
+    anchors = list(protected_anchors or [])
+    clean = [(round(pts[0][0], 4), round(pts[0][1], 4))]
+    for p in pts[1:]:
+        pr = (round(p[0], 4), round(p[1], 4))
+        if math.hypot(pr[0] - clean[-1][0], pr[1] - clean[-1][1]) < 0.015:
+            continue
+        if len(clean) >= 2:
+            ax, ay = clean[-1][0] - clean[-2][0], clean[-1][1] - clean[-2][1]
+            bx, by = pr[0] - clean[-1][0], pr[1] - clean[-1][1]
+            is_prot = any(math.hypot(clean[-1][0] - px, clean[-1][1] - py) <= anchor_tol_mm for px, py in anchors)
+            if not is_prot and abs(ax * by - ay * bx) < 1e-3 and (ax * bx + ay * by) >= 0:
+                clean[-1] = pr
+                continue
+        clean.append(pr)
+    if len(clean) < 2:
+        return []
+
+    out_pts = [clean[0]]
+    for i in range(1, len(clean) - 1):
+        a, b, c = clean[i - 1], clean[i], clean[i + 1]
+        is_prot = any(math.hypot(b[0] - px, b[1] - py) <= anchor_tol_mm for px, py in anchors)
+        v1x, v1y = b[0] - a[0], b[1] - a[1]
+        v2x, v2y = c[0] - b[0], c[1] - b[1]
+        l1, l2 = math.hypot(v1x, v1y), math.hypot(v2x, v2y)
+        if not is_prot and chamfer_mm > 0 and l1 > 0.12 and l2 > 0.12 and abs(v1x * v2x + v1y * v2y) / (l1 * l2) < 0.08:
+            ch = round(min(chamfer_mm, l1 * 0.42, l2 * 0.42), 4)
+            out_pts.append((round(b[0] - v1x / l1 * ch, 4), round(b[1] - v1y / l1 * ch, 4)))
+            out_pts.append((round(b[0] + v2x / l2 * ch, 4), round(b[1] + v2y / l2 * ch, 4)))
+        else:
+            out_pts.append(b)
+    out_pts.append(clean[-1])
+
+    segs = []
+    for i in range(len(out_pts) - 1):
+        _append_seg(segs, net, layer, out_pts[i], out_pts[i + 1], width_mm)
+    return segs
+
+
+def qfp_safe_fanout(
+    pad_xy: tuple,
+    exit_dir: str,
+    pad_half_len_mm: float = 0.75,
+    tip_clearance_mm: float = 0.25,
+    bend_dir: str = None,
+    bend_mm: float = 0.0,
+) -> list:
+    """
+    RT-FANOUT-001: Fine-pitch (<=0.65 mm) QFP/LQFP/QFN pad fanout polyline generator.
+    Enforces a straight collinear exit PAST the pad tip (`pad_half_len_mm + tip_clearance_mm`) BEFORE any 45 deg
+    bend, preventing diagonal grazings against neighboring fine-pitch pads (e.g. SmartParking RS485_DE vs U3.12).
+    exit_dir: 'N', 'S', 'E', 'W'
+    bend_dir: optional perpendicular shift direction ('N','S','E','W') for a 45 deg jog of length `bend_mm` on each axis.
+    """
+    dirs = {"N": (0.0, 1.0), "S": (0.0, -1.0), "E": (1.0, 0.0), "W": (-1.0, 0.0)}
+    ed = exit_dir.upper()
+    if ed not in dirs:
+        raise ValueError(f"exit_dir must be one of N/S/E/W, got {exit_dir}")
+    ex, ey = dirs[ed]
+    straight = max(0.25, pad_half_len_mm + tip_clearance_mm)
+    p0 = (round(pad_xy[0], 4), round(pad_xy[1], 4))
+    p1 = (round(p0[0] + ex * straight, 4), round(p0[1] + ey * straight, 4))
+    pts = [p0, p1]
+    if bend_dir and bend_mm > 0.01:
+        bd = bend_dir.upper()
+        if bd not in dirs or (dirs[bd][0] * ex + dirs[bd][1] * ey) != 0.0:
+            raise ValueError(f"bend_dir {bend_dir} must be perpendicular to exit_dir {exit_dir}")
+        bx, by = dirs[bd]
+        p2 = (round(p1[0] + (ex + bx) * bend_mm, 4), round(p1[1] + (ey + by) * bend_mm, 4))
+        pts.append(p2)
+    return pts
+
+
+def plan_l18_return_vias(
+    sig_vias: list,
+    pads: list,
+    segments: list,
+    existing_vias: list,
+    fiducials: list = None,
+    via_od: float = 0.60,
+    via_drill: float = 0.30,
+    min_clr_mm: float = 0.18,
+    hole_clr_mm: float = 0.254,
+    max_dist_mm: float = 0.96,
+    gnd_net: str = "GND",
+) -> tuple:
+    """
+    Automatically place L18 (<=1.0 mm) companion GND return vias beside non-GND signal vias with full
+    clearance verification against ALL pads (including NC pads!), segments, existing vias, and fiducial masks.
+    Returns (placed_gnd_vias, unplaced_sig_vias).
+    """
+    vr = 0.5 * via_od
+    hr = 0.5 * via_drill
+    all_vias = list(existing_vias)
+    gnd_pts = [(v["x"], v["y"]) for v in existing_vias if ra.classify_net(v.get("net", "")) == "GND"]
+    fids = list(fiducials or [])
+    placed = []
+    unplaced = []
+
+    def is_clear(cx: float, cy: float) -> bool:
+        # Check fiducials (1.8 mm mask opening)
+        for f in fids:
+            fr = float(f.get("mask_r", 0.90))
+            if math.hypot(cx - f["x"], cy - f["y"]) < vr + fr + 0.15:
+                return False
+        # Check ALL existing + newly placed vias (copper + hole wall)
+        for v in all_vias:
+            d = math.hypot(cx - v["x"], cy - v["y"])
+            if v.get("net", "") == gnd_net:
+                if d < via_od + 0.15:
+                    return False
+            else:
+                if d < vr + 0.5 * float(v.get("diameter", 0.60)) + min_clr_mm:
+                    return False
+                if d < hr + 0.5 * float(v.get("hole", 0.30)) + hole_clr_mm:
+                    return False
+        # Check ALL pads (including NC pads!)
+        for p in pads:
+            if p.get("net", "") == gnd_net:
+                continue
+            pw, ph = float(p.get("w", 0.4)), float(p.get("h", 0.4))
+            if abs(cx - p["x"]) > 0.5 * pw + vr + min_clr_mm + 0.3 or abs(cy - p["y"]) > 0.5 * ph + vr + min_clr_mm + 0.3:
+                continue
+            if ra.pt_rect_dist(cx, cy, p["x"], p["y"], pw, ph) < vr + min_clr_mm:
+                return False
+        # Check ALL foreign segments
+        for s in segments:
+            if s.get("net", "") == gnd_net:
+                continue
+            if ra.pt_seg_dist(cx, cy, s["x1"], s["y1"], s["x2"], s["y2"]) < vr + 0.5 * s["width"] + min_clr_mm:
+                return False
+        return True
+
+    r_min = via_od + min_clr_mm + 0.04
+    radii = [round(r, 3) for r in (r_min, min(max_dist_mm, r_min + 0.07), max_dist_mm)]
+    angles = [k * 22.5 for k in range(16)]
+
+    for sv in sig_vias:
+        if ra.classify_net(sv.get("net", "")) in ("GND", "NC"):
+            continue
+        if any(math.hypot(sv["x"] - gx, sv["y"] - gy) <= 1.0 for gx, gy in gnd_pts):
+            continue
+        found = None
+        for rad in radii:
+            for ang in angles:
+                cx = round(sv["x"] + rad * math.cos(math.radians(ang)), 3)
+                cy = round(sv["y"] + rad * math.sin(math.radians(ang)), 3)
+                if is_clear(cx, cy):
+                    found = (cx, cy)
+                    break
+            if found:
+                break
+        if found:
+            gv = {"id": f"l18_{len(placed)}", "net": gnd_net, "x": found[0], "y": found[1], "diameter": via_od, "hole": via_drill}
+            placed.append(gv)
+            all_vias.append(gv)
+            gnd_pts.append(found)
+        else:
+            unplaced.append(sv)
+    return placed, unplaced
 
 
 def verify_bundle_clearance(segments: list, min_clearance_mm: float = 0.15) -> tuple:
