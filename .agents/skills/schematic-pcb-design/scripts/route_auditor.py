@@ -21,7 +21,7 @@ import re
 import sys
 import zipfile
 
-RULES_VERSION = "5.0.0-m3"
+RULES_VERSION = "5.0.0-m4"
 MIL_TO_MM = 0.0254
 OUTER_LAYER_NAMES = {"F.Cu", "B.Cu", "*.Cu", "Top", "Bottom", "Top Layer", "Bottom Layer", "TopLayer", "BottomLayer"}
 
@@ -1504,6 +1504,155 @@ def audit_route_aesthetics(
     }
 
 
+def audit_archetype_guards(board: dict) -> dict:
+    """
+    Cross-EDA Module 4 Archetype Guards:
+      - ANA-ARCH-001: 2-hop microvolt analog front-end isolation (no digital/clock/switching or long VREF/PWR trunks crossing ±IN front-end).
+      - ANA-ARCH-002: Repeated multi-channel signal symmetry (max/min length ratio & per-group detour spread).
+    """
+    segs = board.get("segments", [])
+    pads = board.get("pads", [])
+    comps = board.get("components", [])
+
+    dig_re = re.compile(
+        r'(?:^|[_\-/\.])(A[0-2]_\d|CS_\d|SCK|SCLK|MOSI|MISO|SDA|SCL|MCLK|BCLK|LRCLK|DIN|DOUT|'
+        r'UART|TXD?|RXD?|CLK|SPI|I2C|USB|SWD|SWC|PWM|SIM_TX|SIM_RX|SW_5V|SW_NODE)(?:$|[_\-/\.0-9])',
+        re.I,
+    )
+
+    # 1. ANA-ARCH-001: Microvolt Analog Front-End 2-hop Crossing Guard
+    seed_nets = set()
+    for s in segs:
+        nu = (s.get("net") or "").upper()
+        if not nu or _is_power_net_v5(nu) in ("GND", "POWER", "NC") or "REF" in nu or "RST" in nu or dig_re.search(nu):
+            continue
+        if re.search(r'(?:^|[_\-/])(CH\d+_IN|AIN\d|IN\d?[PN]|IN\+|IN\-|VIN\+|VIN\-|LINE_IN|MIC_IN|SIG_IN)(?:$|[_\-/0-9])', nu):
+            seed_nets.add(s["net"])
+
+    for c in comps:
+        ru = str(c.get("ref", "")).upper()
+        is_conn = bool(re.match(r'^(?:J|CN|P|CON|X|H|TB|IN)\d*', ru)) and not re.match(r'^(?:JP|MH)', ru)
+        if not is_conn:
+            continue
+        val_ref = f"{c.get('value', '')} {c.get('ref', '')}"
+        if re.search(r'(?:CTRL|HDR|TEST|PWR|DBG|SWD|UART|JTAG|SPI|I2C|USB|CAN|485|DC|BAT|VIN)', val_ref, re.I):
+            continue
+        comb = val_ref + " " + " ".join(p.get("net", "") for p in c.get("pads", []))
+        if re.search(r'(?:CH\d+_IN|AIN|IN\+|IN\-|INP|INN|MIC|LINE|SIG_IN|SENSOR|PROBE)', comb, re.I):
+            for p in c.get("pads", []):
+                n = p.get("net", "")
+                if n and _is_power_net_v5(n) not in ("GND", "POWER", "NC") and "REF" not in n.upper() and not dig_re.search(n):
+                    seed_nets.add(n)
+
+    # Expand 2 passive hops from input connectors to reach In-Amp ±IN pins through EMI RC filters
+    fe_nets = set(seed_nets)
+    for _ in range(2):
+        nxt = set(fe_nets)
+        for c in comps:
+            ru = str(c.get("ref", "")).upper()
+            if len(c.get("pads", [])) <= 3 and re.match(r'^(?:R|C|L|FB)\d+', ru):
+                cn = {p.get("net", "") for p in c.get("pads", []) if p.get("net")}
+                if cn & fe_nets:
+                    for n in cn:
+                        if _is_power_net_v5(n) not in ("GND", "POWER", "NC") and "REF" not in n.upper() and "RST" not in n.upper() and not dig_re.search(n):
+                            nxt.add(n)
+        fe_nets = nxt
+
+    fe_segs = [s for s in segs if s.get("net") in fe_nets]
+    fe_dig_hits = set()
+    fe_pwr_hits = set()
+    if fe_segs:
+        for s in segs:
+            sn = s.get("net") or ""
+            if not sn or sn in fe_nets:
+                continue
+            L = math.hypot(s["x2"] - s["x1"], s["y2"] - s["y1"])
+            is_dig = bool(dig_re.search(sn)) and L >= 2.0
+            is_pwr = ("REF" in sn.upper() or _is_power_net_v5(sn) == "POWER") and L >= 8.0
+            if not (is_dig or is_pwr):
+                continue
+            for f in fe_segs:
+                if seg_seg_dist(s["x1"], s["y1"], s["x2"], s["y2"], f["x1"], f["y1"], f["x2"], f["y2"]) == 0.0:
+                    if is_dig:
+                        fe_dig_hits.add((sn, f["net"]))
+                    else:
+                        fe_pwr_hits.add((sn, f["net"]))
+
+    # 2. ANA-ARCH-002: Repeated Indexed Multi-Channel Signal Symmetry
+    net_len = collections.defaultdict(float)
+    net_pads = collections.defaultdict(list)
+    for s in segs:
+        if s.get("net"):
+            net_len[s["net"]] += math.hypot(s["x2"] - s["x1"], s["y2"] - s["y1"])
+    for p in pads:
+        if p.get("net"):
+            net_pads[p["net"]].append((p["x"], p["y"]))
+
+    groups = collections.defaultdict(list)
+    for net, L in net_len.items():
+        if L < 5.0 or _is_power_net_v5(net) in ("GND", "POWER", "NC"):
+            continue
+        m = re.search(r'(?:^|[_\-/])(?:CH|US|ADC|AIN|IN|OUT|CELL|PWM|ENC)[_\-]?(\d+)(?:$|[_\-/])', net.upper())
+        if m:
+            pat = net.upper()[:m.start(1)] + "#" + net.upper()[m.end(1):]
+            uniq = []
+            for px, py in net_pads.get(net, []):
+                if not any(math.hypot(px - ux, py - uy) < 0.2 for ux, uy in uniq):
+                    uniq.append((px, py))
+            mst = _oct_mst_length(uniq) if 2 <= len(uniq) <= 16 else 0.0
+            det = round(L / mst, 2) if mst >= 3.0 else 1.0
+            groups[pat].append({"net": net, "len_mm": round(L, 1), "detour": det})
+
+    ch_details = []
+    asym_groups = []
+    for pat, vals in groups.items():
+        if len(vals) >= 3:
+            ls = [v["len_mm"] for v in vals]
+            dets = [v["detour"] for v in vals]
+            raw_ratio = round(max(ls) / max(min(ls), 1.0), 2)
+            max_det = round(max(dets), 2)
+            rec = {"pattern": pat, "channels": len(vals), "min_mm": min(ls), "max_mm": max(ls), "raw_ratio": raw_ratio, "max_detour": max_det}
+            ch_details.append(rec)
+            if raw_ratio > 2.5 and max_det > 1.60:
+                asym_groups.append(rec)
+
+    ch_details.sort(key=lambda r: (-r["max_detour"], -r["raw_ratio"]))
+    worst_raw = max((r["raw_ratio"] for r in ch_details), default=None)
+    worst_det = max((r["max_detour"] for r in ch_details), default=None)
+
+    findings = []
+    if fe_dig_hits:
+        findings.append({
+            "severity": "P1", "rule_id": "ANA-ARCH-001",
+            "message": f"{len(fe_dig_hits)} digital/clock/switching trace crossing(s) over microvolt analog front-end inputs: {sorted(fe_dig_hits)[:5]}",
+        })
+    if fe_pwr_hits:
+        findings.append({
+            "severity": "P2", "rule_id": "ANA-ARCH-001",
+            "message": f"{len(fe_pwr_hits)} long (>=8 mm) VREF/power trunk crossing(s) over analog front-end inputs (route VREF via quiet mid-corridor star backbone): {sorted(fe_pwr_hits)[:5]}",
+        })
+    if asym_groups:
+        findings.append({
+            "severity": "P2", "rule_id": "ANA-ARCH-002",
+            "message": f"{len(asym_groups)} multi-channel signal bus group(s) suffer asymmetric length & detour inflation (>2.5x spread AND >1.6x detour — apply Pin-Swap & river bundling/Room Copy): {asym_groups[:3]}",
+        })
+
+    return {
+        "analog_fe_nets": len(fe_nets),
+        "fe_digital_crossings": len(fe_dig_hits),
+        "fe_power_ref_crossings": len(fe_pwr_hits),
+        "fe_total_crossings": len(fe_dig_hits) + len(fe_pwr_hits),
+        "channel_groups_checked": len(ch_details),
+        "worst_channel_raw_ratio": worst_raw,
+        "worst_channel_detour": worst_det,
+        "asymmetric_channel_groups": len(asym_groups),
+        "p1_count": sum(1 for f in findings if f["severity"] == "P1"),
+        "findings": findings,
+        "fe_examples": sorted(fe_dig_hits | fe_pwr_hits)[:6],
+        "channel_details": ch_details[:6],
+    }
+
+
 def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 0.05) -> dict:
     segs = board["segments"]
     arcs = board.get("arcs", [])
@@ -1809,6 +1958,7 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
         free90=len(right_free),
         dangling=len(dangling_stubs),
     )
+    arch_rep = audit_archetype_guards(board)
 
     summary = {
         "rules_version": RULES_VERSION,
@@ -1881,6 +2031,17 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "primary_layer_pct": aes_rep["primary_layer_pct"],
             "p1_count": aes_rep["p1_count"],
         },
+        "archetype_guards": {
+            "analog_fe_nets": arch_rep["analog_fe_nets"],
+            "fe_digital_crossings": arch_rep["fe_digital_crossings"],
+            "fe_power_ref_crossings": arch_rep["fe_power_ref_crossings"],
+            "fe_total_crossings": arch_rep["fe_total_crossings"],
+            "channel_groups_checked": arch_rep["channel_groups_checked"],
+            "worst_channel_raw_ratio": arch_rep["worst_channel_raw_ratio"],
+            "worst_channel_detour": arch_rep["worst_channel_detour"],
+            "asymmetric_channel_groups": arch_rep["asymmetric_channel_groups"],
+            "p1_count": arch_rep["p1_count"],
+        },
         "gate_failures": gate_failures,
         "gate_passed": (len(gate_failures) == 0),
     }
@@ -1899,6 +2060,7 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
             "unprotected_nc_th_pads": unprotected_nc_th,
             "power_copper": pwr_rep["findings"],
             "route_aesthetics": aes_rep["findings"],
+            "archetype_guards": arch_rep["findings"],
         },
         "power_copper_details": {
             "sw_details": pwr_rep["sw_details"],
@@ -1906,6 +2068,10 @@ def audit_board(board: dict, angle_tol_deg: float = 0.5, pad_exempt_mm: float = 
         },
         "route_aesthetics_details": {
             "worst_detours": aes_rep["worst_detours"],
+        },
+        "archetype_details": {
+            "fe_examples": arch_rep["fe_examples"],
+            "channel_details": arch_rep["channel_details"],
         },
         "nets": net_summary,
     }

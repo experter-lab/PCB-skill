@@ -1,8 +1,8 @@
 {
-  "schema_version": "5.0.0-m3",
-  "skill_version": "v5.0-m3",
+  "schema_version": "5.0.0-m4",
+  "skill_version": "v5.0-m4",
   "updated_at": "2027-01-02",
-  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), polygon-first power copper islands & return stitching (PWR-POLY-*), commercial topological river/bus routing aesthetics (RT-TOPO-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
+  "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), polygon-first power copper islands & return stitching (PWR-POLY-*), commercial topological river/bus routing aesthetics (RT-TOPO-*), precision analog & industrial MCU archetype guards (ANA-ARCH-*/MCU-ARCH-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [
     "1_project_safety_and_mechanical_constraints",
     "2_fab_house_process_capabilities_jlcpcb",
@@ -1254,6 +1254,72 @@
       },
       "check_entrypoint": "scripts/route_auditor.py",
       "rationale": "Replacing blind per-net A* staircases with corridor-bundled river routing via bus_corridor_planner.py eliminates choppy 5.4-6.8 segs/10mm micro-steps and raises route_aesthetics_score from 55-62 (D) to >=95 (A+)."
+    },
+    {
+      "id": "ANA-ARCH-001",
+      "domain": "domain01_precision_analog",
+      "title": "Precision analog 2-hop microvolt front-end isolation (0 digital/clock/switching crossings P1, 0 long >=8 mm VREF/power trunk crossings P2)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["ADI_MT031_Grounding", "Henry_Ott_MixedSignal_Zones", "OpenBCI_Ganglion_AntiPattern", "v50_Module4_18Board_Benchmark"],
+      "quantitative_gate": {
+        "max_digital_crossings_over_2hop_analog_fe": 0,
+        "max_long_power_or_vref_trunk_crossings_over_fe": 0,
+        "vref_mid_corridor_star_backbone_required": true
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "7/7 clean commercial analog benchmarks achieve 0 digital and 0 long power/VREF crossings over 2-hop microvolt inputs, whereas OpenBCI_Ganglion leaks 17 SPI/UART crossings across 1_IN+/2_IN+/3_IN+ and OUR_AD8231_V2 slashes 10 VREF trunks across its ±IN front-end."
+    },
+    {
+      "id": "ANA-ARCH-002",
+      "domain": "domain01_precision_analog",
+      "title": "Multi-channel Room-Copy topology cloning and repeated bus symmetry (<=1.25x cloned lanes; ban >2.5x raw spread with >1.60x channel detour)",
+      "severity": "P2_ADVISORY",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["OpenCOVG_DAQ_RoomCopy", "IMU_RC_Car_MultiChannel", "v50_Module4_18Board_Benchmark"],
+      "quantitative_gate": {
+        "parallel_cloned_analog_channel_max_min_ratio": 1.25,
+        "radial_bus_asym_raw_ratio_trigger": 2.5,
+        "radial_bus_asym_max_detour_trigger": 1.60
+      },
+      "check_entrypoint": "scripts/route_auditor.py",
+      "rationale": "Room-Copied channels keep internal signal lengths within 1.01-1.04x (OpenCOVG /ADC#/IN_P_LP 1.04x), while un-swapped radial buses suffer 4.20x length spread and 2.32x detour inflation (SmartParking US#_ECHO vs IMU_RC_Car 1.30x/1.27x)."
+    },
+    {
+      "id": "MCU-ARCH-001",
+      "domain": "domain06_hv_iso_emc",
+      "title": "First-in-line ESD/TVS placement at external I/O and power connectors (<=15 mm from connector AND closer than protected IC)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["TI_SLVA680_ESD_Layout", "BenchPod_Analog", "Pandore_Audio", "LibreSolar_BMS", "v50_Module4_18Board_Benchmark"],
+      "quantitative_gate": {
+        "min_tvs_first_in_line_pct": 100.0,
+        "max_tvs_to_external_connector_mm": 15.0,
+        "tvs_closer_than_protected_ic_tolerance_mm": 2.0
+      },
+      "check_entrypoint": "scripts/placement_auditor.py",
+      "rationale": "29/29 TVS diodes across 5 commercial boards (BenchPod 8/8, Pandore 12/12, LibreSolar_BMS 3/3, IronNode 3/3, TouCAN 3/3) achieve 100% first-in-line placement, while OUR_SmartParking_V2 misplaced SMBJ15A D2 at 17.2 mm behind U1 (14.6 mm from CN1)."
+    },
+    {
+      "id": "MCU-ARCH-002",
+      "domain": "floorplan",
+      "title": "Unified full-stack Commercial Readiness Gate (--strict-commercial: Composite >=88, PLACE/AESTH/POWER each >=85, 0 P0 hard-gate failures)",
+      "severity": "P1_GATE",
+      "status": "verified",
+      "evidence_level": "measured_pcb",
+      "source_refs": ["v50_Module4_18Board_Benchmark", "lceda_workflow_helper"],
+      "quantitative_gate": {
+        "min_commercial_composite_score": 88,
+        "min_commercial_place_score": 85,
+        "min_commercial_aesth_score": 85,
+        "min_commercial_power_score": 85,
+        "strict_commercial_cli_exit_code": 0
+      },
+      "check_entrypoint": "scripts/lceda_workflow_helper.py audit-all --strict-commercial",
+      "rationale": "Zero-DRC negative checks alone allow 66-75/100 mediocre boards to pass; unifying SCH (25%) + PLACE (25%) + AESTH (25%) + POWER (15%) + DFA (10%) with archetype guards cleanly separates commercial masters (88-99) from 70-point baselines (66-75 physical)."
     }
   ]
 }

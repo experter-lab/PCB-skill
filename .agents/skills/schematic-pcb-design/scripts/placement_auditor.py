@@ -37,7 +37,7 @@ if SCRIPT_DIR not in sys.path:
 
 import route_auditor as ra
 
-AUDITOR_VERSION = "5.0.0"
+AUDITOR_VERSION = "5.0.0-m4"
 MIL_TO_MM = 0.0254
 
 
@@ -701,6 +701,47 @@ def audit_placement(path: str, min_score: float = 75.0) -> dict:
                 if d_reg > 12.0:
                     stranded_bulk_caps.append({"cap": c["ref"], "regulator": r_near, "dist_mm": round(d_reg, 2), "nets": sorted(c_pwr_nets)})
 
+    # 6c. ESD / TVS First-in-Line Proximity (MCU-ARCH-001: TVS must intercept surge at external connector BEFORE IC!)
+    tvs_kw = re.compile(r'(?:SM712|USBLC6|PESD|SMBJ|SMAJ|TVS|ESD|SRV05|TPD\d|PRTR5|NUP\d|SP05|CDSOT)', re.I)
+    tp_kw = re.compile(r'(?:^|[_-])(TP|TEST|PWR_TP|PROBE|DBG_TP)(?:$|[_-]|[0-9])', re.I)
+    tvs_parts = [c for c in elec_comps if tvs_kw.search(f"{c['value']} {c['fp']}")]
+    ext_conns = [c for c in connectors if not tp_kw.search(f"{c['ref']} {c['value']}")]
+    # Build 2-pin series protection passive adjacency (Fuse/Schottky/Ferrite/Series-R: e.g. DC_IN -> F1 -> D1 -> VIN_12V)
+    ser_adj = collections.defaultdict(set)
+    for c in elec_comps:
+        if len(c["pads"]) == 2 and re.match(r'^(?:F|FB|D|L|R)\d+', c["ref"].upper()) and not tvs_kw.search(f"{c['value']} {c['fp']}"):
+            n0, n1 = c["pads"][0]["net"], c["pads"][1]["net"]
+            if n0 and n1 and n0 != n1 and _classify_net_v5(n0) != "GND" and _classify_net_v5(n1) != "GND":
+                ser_adj[n0].add(n1)
+                ser_adj[n1].add(n0)
+    tvs_checked = 0
+    tvs_ok = 0
+    misplaced_tvs = []
+    for tv in tvs_parts:
+        tv_nets = {p["net"] for p in tv["pads"] if p["net"] and _classify_net_v5(p["net"]) != "GND"}
+        reach = set(tv_nets)
+        for _ in range(2):
+            nxt = set(reach)
+            for n in reach:
+                nxt |= ser_adj.get(n, set())
+            reach = nxt
+        direct_conns = [c for c in ext_conns if any(p["net"] in tv_nets for p in c["pads"])]
+        shared_conns = direct_conns or [c for c in ext_conns if any(p["net"] in reach for p in c["pads"])]
+        shared_ics = [ic for ic in active_ics if any(p["net"] in tv_nets for p in ic["pads"])]
+        if not shared_conns:
+            continue
+        tvs_checked += 1
+        d_conn, near_c = min((math.hypot(tv["x"] - c["x"], tv["y"] - c["y"]), c) for c in shared_conns)
+        d_ic = min((math.hypot(ic["x"] - near_c["x"], ic["y"] - near_c["y"]) for ic in shared_ics), default=999.0)
+        if d_conn <= 15.0 and d_conn <= d_ic + 2.0:
+            tvs_ok += 1
+        else:
+            misplaced_tvs.append({
+                "tvs": tv["ref"], "value": tv["value"], "connector": near_c["ref"],
+                "dist_conn_mm": round(d_conn, 1), "dist_ic_conn_mm": round(d_ic, 1) if d_ic < 900 else None,
+            })
+    tvs_first_in_line_pct = round(100.0 * tvs_ok / tvs_checked, 1) if tvs_checked > 0 else None
+
     # 7. Same-side True Pad-to-Pad Collision Check (avoids false positives on QFP corner alcoves)
     overlaps = []
     by_side = {"T": [c for c in elec_comps if c["side"] == "T"], "B": [c for c in elec_comps if c["side"] == "B"]}
@@ -823,6 +864,14 @@ def audit_placement(path: str, min_score: float = 75.0) -> dict:
         score -= min(6.0, 4.0 * len(stranded_bulk_caps))
         findings.append({"severity": "P2", "rule_id": "FLR-ISO-001", "message": f"Stranded bulk power capacitor(s) >12 mm from regulator IC (inflates high-di/dt input loop): {[(b['cap'], b['regulator'], b['dist_mm']) for b in stranded_bulk_caps[:4]]}"})
 
+    # (F2) ESD / TVS First-in-Line Placement (MCU-ARCH-001)
+    if misplaced_tvs:
+        score -= min(12.0, 6.0 * len(misplaced_tvs))
+        findings.append({
+            "severity": "P1", "rule_id": "MCU-ARCH-001",
+            "message": f"{len(misplaced_tvs)}/{tvs_checked} TVS/ESD diode(s) sit behind protected IC or >15 mm from external connector (surge reaches IC before TVS!): {[(m['tvs'], m['connector'], m['dist_conn_mm'], m['dist_ic_conn_mm']) for m in misplaced_tvs[:4]]}",
+        })
+
     # (G) True Pad-to-Pad Collision (8 pts weight)
     if overlaps:
         score -= min(16.0, 6.0 * len(overlaps))
@@ -876,6 +925,9 @@ def audit_placement(path: str, min_score: float = 75.0) -> dict:
             "far_decap_pin_count": len(far_decap_pins),
             "xtal_smps_min_mm": xtal_smps_min,
             "stranded_bulk_caps": len(stranded_bulk_caps),
+            "tvs_checked": tvs_checked,
+            "tvs_first_in_line_pct": tvs_first_in_line_pct,
+            "misplaced_tvs_count": len(misplaced_tvs),
             "courtyard_overlaps": len(overlaps),
             "passive_orth_pct": passive_orth_pct,
             "score": score,
@@ -890,6 +942,7 @@ def audit_placement(path: str, min_score: float = 75.0) -> dict:
             "intruding_headers": intruding_headers,
             "xtal_smps_issues": xtal_smps_issues,
             "stranded_bulk_caps": stranded_bulk_caps,
+            "misplaced_tvs": misplaced_tvs,
             "far_decap_pins": far_decap_pins[:12],
             "overlaps": overlaps[:10],
             "density_grid": cell_counts,

@@ -487,3 +487,18 @@
   1. 升级 [`scripts/route_auditor.py`](../scripts/route_auditor.py) 至 `v5.0.0-m3`：新增 `audit_route_aesthetics()`（0–100 正向美学打分 + `RT-TOPO-001..004` 检测）并接入 [`scripts/lceda_workflow_helper.py`](../scripts/lceda_workflow_helper.py) 升级为**六维全景签收（`SCH + PLACE + ROUTE + AESTH + POWER + DFA`）**；
   2. 新增零依赖商业级总线走廊规划引擎 [`scripts/bus_corridor_planner.py`](../scripts/bus_corridor_planner.py)（提供 `plan_pin_swap_order`、`plan_river_bundle`、`plan_aligned_via_row`、`plan_star_backbone`、`clone_channel_routes`、`verify_bundle_clearance` 与 `emit_easyeda_js`），[`scripts/test_route_tools.py`](../scripts/test_route_tools.py) 扩至 `17/17` 单测全绿；
   3. 新增专著 [`references/topological-bus-routing-playbook.md`](./topological-bus-routing-playbook.md)，[`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 Schema `5.0.0-m3` 新增 `RT-TOPO-001..004`（规则总数 **`68 → 72`** 条）。
+
+---
+
+### v5.0-m4 — 2027-01-02 | Module 4：两大高频品类深度专著（18 块实板对标）、品类守卫与全栈商业就绪总分门禁（76 条规则）
+
+- **双赛道 18 块真实 PCB 全量化对标（完整数据 [`measurements/v50_module4_archetype_benchmarks.csv`](./measurements/v50_module4_archetype_benchmarks.csv) 与四联图 [`figures/v50_module4_archetype_mastery.png`](./figures/v50_module4_archetype_mastery.png)）**：
+  - **Track A（8 块商业精密模拟板 vs `OUR_AD8231_V2`）**：`uCurrent_Gold 92 (A)`、`BenchPod_Analog 90 (A)`、`Pandore_Audio 90 (A)`、`SGTL5000_Codec 89 (A)`、`OpenBCI_Ganglion 89 (A)`（反例被抓出 `17` 处数字穿越微伏前端！）、`JFE150 88 (A)`、`OpenCOVG_DAQ 85 (B)`（内部 `/ADC#/IN_P_LP = 1.04x`）、`GeoMCU 77 (C)`，而 **`OUR_AD8231_V2` 以物理综合分 `66 (C)`（全栈 `75 C`）在 9 板中垫底**，且被 `ANA-ARCH-001` 揪出 `10` 处长 `VREF` 干线穿越 2-hop 输入前端；
+  - **Track B（8 块商业工业 MCU 板 vs `OUR_SmartParking_V2`）**：`STM32F4_REV2 99 (A+)`、`LibreSolar_BMS_C1 98 (A+)`、`RP2040-VGA 96 (A+)`、`STRF 91 (A)`、`IMU_RC_Car 91 (A)`（通道对称 `1.30x/1.27x`）、`MPPT_2420 90 (A)`、`IronNode 81 (B)`、`TouCAN 81 (B)`，而 **`OUR_SmartParking_V2` 以物理综合分 `75 (C)`（全栈 `82 B`）在 9 板中垫底**——两板平均物理分 **`70.5/100`** 精准贴合人类专家 70 分直觉！
+- **品类守卫 100% 精准命中真实隐患且零误报**：
+  1. **`MCU-ARCH-001`（ESD 第一防线，合入 `placement_auditor.py v5.0.0-m4`）**：5 块商用板 `29/29` 颗 TVS（`BenchPod 8/8`、`Pandore 12/12`、`BMS 3/3`、`IronNode 3/3`、`TouCAN 3/3`）实现 **`100.0%` 零误报全过**，当场揪出 `OUR_SmartParking_V2` `D2 (SMBJ15A)` 距 `CN1` `17.2 mm > U1 14.6 mm`（浪涌先打芯片后到 TVS，`ESD=50%` P1）；
+  2. **`ANA-ARCH-001/002`（2-hop 微伏前端零穿越 + 多通道对称，合入 `route_auditor.py v5.0.0-m4`）**：7/7 干净商用模拟板实现 **`0` 数字穿越 / `0` 长电源基准穿越**，精准拦截 `OpenBCI_Ganglion` `17` 处 SPI/UART 穿越、`OUR_AD8231_V2` `10` 处 `VREF` 穿越与 `OUR_SmartParking_V2` `US#_ECHO` `4.20x / Det=2.32x` 失配（同步揭示 `U3` `0°` 未旋转且北面 Pin 25–28 反序打结的根因）；
+  3. **统一全栈商业就绪门禁（`MCU-ARCH-002`，合入 `lceda_workflow_helper.py audit-all --strict-commercial`）**：融合 `SCH(25%) + PLACE(25%) + AESTH(25%) + POWER(15%) + DFA(10%)` 与全部品类守卫，直接确立 Module 5 两板重构的 `95+ A+` 机检通关标准。
+- **核心交付**：
+  - 两大高频品类深度专著 + Module 5 完整重构坐标/Pin-Swap 蓝图：[`references/playbook-analog-multich.md`](./playbook-analog-multich.md) 与 [`references/playbook-mcu-multiio.md`](./playbook-mcu-multiio.md)；
+  - 规则库 [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 Schema `5.0.0-m4`，新增 `ANA-ARCH-001/002`、`MCU-ARCH-001/002`（规则总数 **`72 → 76`** 条）；单元回归测试扩至 **`48/48`** 项全绿（`test_sch 17 + test_place 8 + test_route 18 + test_dfa 5`）+ **`20/20`** 项计算器自测全绿。

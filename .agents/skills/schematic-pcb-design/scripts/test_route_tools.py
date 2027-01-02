@@ -383,6 +383,60 @@ class TestRouteTools(unittest.TestCase):
         self.assertIn("RT-TOPO-002", rids)
         self.assertLess(aes_bad["score"], 75)
 
+    def test_v50_m4_archetype_guards_frontend_crossing_and_channel_symmetry(self):
+        # 1. Clean 3-channel analog front-end: CH1_IN..CH3_IN clean, 0 crossings, symmetric ADC_1..3 (1.00x)
+        clean_segs = [
+            {"id": "a1", "net": "CH1_IN", "layer": "F.Cu", "x1": 5.0, "y1": 10.0, "x2": 15.0, "y2": 10.0, "width": 0.2},
+            {"id": "a2", "net": "CH2_IN", "layer": "F.Cu", "x1": 5.0, "y1": 25.0, "x2": 15.0, "y2": 25.0, "width": 0.2},
+            {"id": "a3", "net": "CH3_IN", "layer": "F.Cu", "x1": 5.0, "y1": 40.0, "x2": 15.0, "y2": 40.0, "width": 0.2},
+            {"id": "d1", "net": "SPI_SCK", "layer": "F.Cu", "x1": 40.0, "y1": 5.0, "x2": 40.0, "y2": 45.0, "width": 0.2},
+            {"id": "r1", "net": "VREF_1V65", "layer": "B.Cu", "x1": 25.0, "y1": 5.0, "x2": 25.0, "y2": 45.0, "width": 0.3},
+            {"id": "o1", "net": "ADC_1", "layer": "F.Cu", "x1": 30.0, "y1": 10.0, "x2": 45.0, "y2": 10.0, "width": 0.2},
+            {"id": "o2", "net": "ADC_2", "layer": "F.Cu", "x1": 30.0, "y1": 25.0, "x2": 45.0, "y2": 25.0, "width": 0.2},
+            {"id": "o3", "net": "ADC_3", "layer": "F.Cu", "x1": 30.0, "y1": 40.0, "x2": 45.0, "y2": 40.0, "width": 0.2},
+        ]
+        clean_pads = [
+            {"ref": "U1", "pad": str(i), "net": f"ADC_{i}", "layer": "F.Cu", "type": "SMD", "x": 30.0, "y": 10.0 + (i - 1) * 15.0, "w": 0.5, "h": 0.5}
+            for i in (1, 2, 3)
+        ] + [
+            {"ref": "H1", "pad": str(i), "net": f"ADC_{i}", "layer": "ALL", "type": "THT", "x": 45.0, "y": 10.0 + (i - 1) * 15.0, "w": 1.4, "h": 1.4}
+            for i in (1, 2, 3)
+        ]
+        ag_clean = ra.audit_archetype_guards(make_board(clean_segs, pads=clean_pads))
+        self.assertEqual(ag_clean["fe_digital_crossings"], 0)
+        self.assertEqual(ag_clean["fe_power_ref_crossings"], 0)
+        self.assertEqual(ag_clean["asymmetric_channel_groups"], 0)
+        self.assertEqual(ag_clean["worst_channel_raw_ratio"], 1.0)
+
+        # 2. Bad: SPI_SCK slashes directly across CH1_IN..CH3_IN + long VREF_1V65 crosses CH1_IN + US1..3_ECHO has 4.0x spread & 2.5x detour!
+        bad_segs = [
+            {"id": "a1", "net": "CH1_IN", "layer": "F.Cu", "x1": 5.0, "y1": 10.0, "x2": 20.0, "y2": 10.0, "width": 0.2},
+            {"id": "a2", "net": "CH2_IN", "layer": "F.Cu", "x1": 5.0, "y1": 25.0, "x2": 20.0, "y2": 25.0, "width": 0.2},
+            {"id": "d1", "net": "SPI_SCK", "layer": "B.Cu", "x1": 10.0, "y1": 5.0, "x2": 10.0, "y2": 30.0, "width": 0.2},
+            {"id": "r1", "net": "VREF_1V65", "layer": "B.Cu", "x1": 15.0, "y1": 5.0, "x2": 15.0, "y2": 30.0, "width": 0.3},
+            # Asymmetric US1..US3_ECHO (US1=10mm straight, US2=20mm straight, US3=45mm huge 3.0x box detour!)
+            {"id": "u1", "net": "US1_ECHO", "layer": "F.Cu", "x1": 40.0, "y1": 10.0, "x2": 50.0, "y2": 10.0, "width": 0.2},
+            {"id": "u2", "net": "US2_ECHO", "layer": "F.Cu", "x1": 40.0, "y1": 15.0, "x2": 60.0, "y2": 15.0, "width": 0.2},
+            {"id": "u3a", "net": "US3_ECHO", "layer": "F.Cu", "x1": 40.0, "y1": 20.0, "x2": 40.0, "y2": 35.0, "width": 0.2},
+            {"id": "u3b", "net": "US3_ECHO", "layer": "F.Cu", "x1": 40.0, "y1": 35.0, "x2": 55.0, "y2": 35.0, "width": 0.2},
+            {"id": "u3c", "net": "US3_ECHO", "layer": "F.Cu", "x1": 55.0, "y1": 35.0, "x2": 55.0, "y2": 20.0, "width": 0.2},
+        ]
+        bad_pads = [
+            {"ref": "U3", "pad": "1", "net": "US1_ECHO", "layer": "F.Cu", "type": "SMD", "x": 40.0, "y": 10.0, "w": 0.5, "h": 0.5},
+            {"ref": "J5", "pad": "1", "net": "US1_ECHO", "layer": "ALL", "type": "THT", "x": 50.0, "y": 10.0, "w": 1.4, "h": 1.4},
+            {"ref": "U3", "pad": "2", "net": "US2_ECHO", "layer": "F.Cu", "type": "SMD", "x": 40.0, "y": 15.0, "w": 0.5, "h": 0.5},
+            {"ref": "J6", "pad": "1", "net": "US2_ECHO", "layer": "ALL", "type": "THT", "x": 60.0, "y": 15.0, "w": 1.4, "h": 1.4},
+            {"ref": "U3", "pad": "3", "net": "US3_ECHO", "layer": "F.Cu", "type": "SMD", "x": 40.0, "y": 20.0, "w": 0.5, "h": 0.5},
+            {"ref": "J7", "pad": "1", "net": "US3_ECHO", "layer": "ALL", "type": "THT", "x": 55.0, "y": 20.0, "w": 1.4, "h": 1.4},
+        ]
+        ag_bad = ra.audit_archetype_guards(make_board(bad_segs, pads=bad_pads))
+        rids = {f["rule_id"] for f in ag_bad["findings"]}
+        self.assertEqual(ag_bad["fe_digital_crossings"], 2)
+        self.assertEqual(ag_bad["fe_power_ref_crossings"], 2)
+        self.assertEqual(ag_bad["asymmetric_channel_groups"], 1)
+        self.assertIn("ANA-ARCH-001", rids)
+        self.assertIn("ANA-ARCH-002", rids)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

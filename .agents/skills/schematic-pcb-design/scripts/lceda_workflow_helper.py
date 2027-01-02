@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Reusable EasyEDA Pro (.epro2 / .epru) engineering workflow helper (v5.0.0-m1).
+Reusable EasyEDA Pro (.epro2 / .epru) engineering workflow helper (v5.0.0-m4).
 Unifies battle-tested primitives distilled from real 4-layer boards:
-  1. `audit-all`        : Run sch_auditor + placement_auditor + route_auditor + dfa_auditor in one consolidated PASS/FAIL gate.
+  1. `audit-all`        : Run sch_auditor + placement_auditor + route_auditor + dfa_auditor + Archetype Guards
+                          with Unified Commercial Readiness Composite Score (0-100) & --strict-commercial gate.
   2. `plan-nc-keepouts` : Scan unconnected (NC) plated TH pads piercing inner planes & emit exact EasyEDA Pro
                           `pcb_PrimitiveRegion.create(..., [7])` JS snippet (Rule PLANE-NC-001).
   3. `render-layer`     : Render genuine independent Top/Bottom/Inner copper PNG directly from .epro2/.epru
@@ -33,9 +34,16 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bool = False, min_place_score: float = 75.0) -> int:
+def cmd_audit_all(
+    epro_path: str,
+    pcb_board_path: str | None = None,
+    as_json: bool = False,
+    min_place_score: float = 75.0,
+    strict_commercial: bool = False,
+) -> int:
     sch_rep = sa.audit_schematic(epro_path, pcb_board_path=pcb_board_path)
-    place_rep = pa.audit_placement(epro_path, min_score=min_place_score)
+    eff_min_place = max(min_place_score, 85.0) if strict_commercial else min_place_score
+    place_rep = pa.audit_placement(epro_path, min_score=eff_min_place)
     bd = ra.load_board(epro_path)
     route_rep = ra.audit_board(bd)
     dfa_rep = da.audit_dfa(epro_path)
@@ -44,11 +52,49 @@ def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bo
     place_ok = bool(place_rep["summary"]["passed"])
     route_ok = bool(route_rep["summary"]["gate_passed"])
     dfa_ok = dfa_rep["summary"]["p0_count"] == 0
-    overall = sch_ok and place_ok and route_ok and dfa_ok
+
+    sch_sc = float(sch_rep["summary"]["score"])
+    place_sc = float(place_rep["summary"]["score"])
+    aesth_sc = float(route_rep["summary"]["route_aesthetics"]["score"])
+    pwr_sc = float(route_rep["summary"]["power_copper"]["score"])
+    dfa_sc = float(max(0, 100 - 25 * dfa_rep["summary"]["p0_count"] - 8 * dfa_rep["summary"]["p1_count"]))
+
+    # Unified Commercial Readiness Score (Full-Stack 5-dim weighted + Physical 4-dim)
+    composite_full = round(0.25 * sch_sc + 0.25 * place_sc + 0.25 * aesth_sc + 0.15 * pwr_sc + 0.10 * dfa_sc)
+    composite_phys = round(0.35 * place_sc + 0.35 * aesth_sc + 0.20 * pwr_sc + 0.10 * dfa_sc)
+    grade_full = "A+" if composite_full >= 95 else ("A" if composite_full >= 88 else ("B" if composite_full >= 78 else ("C" if composite_full >= 65 else "D")))
+    grade_phys = "A+" if composite_phys >= 95 else ("A" if composite_phys >= 88 else ("B" if composite_phys >= 78 else ("C" if composite_phys >= 65 else "D")))
+
+    arch = route_rep["summary"]["archetype_guards"]
+    tvs_pct = place_rep["summary"].get("tvs_first_in_line_pct")
+    commercial_failures = []
+    if strict_commercial:
+        if place_sc < 85:
+            commercial_failures.append(f"placement_score={int(place_sc)} (<85)")
+        if aesth_sc < 85:
+            commercial_failures.append(f"route_aesthetics_score={int(aesth_sc)} (<85)")
+        if pwr_sc < 85:
+            commercial_failures.append(f"power_copper_score={int(pwr_sc)} (<85)")
+        if composite_full < 88:
+            commercial_failures.append(f"composite_score={composite_full} (<88)")
+        if arch["fe_digital_crossings"] > 0:
+            commercial_failures.append(f"fe_digital_crossings={arch['fe_digital_crossings']} (>0)")
+        if tvs_pct is not None and tvs_pct < 100.0:
+            commercial_failures.append(f"tvs_first_in_line_pct={tvs_pct}% (<100%)")
+
+    overall = sch_ok and place_ok and route_ok and dfa_ok and (len(commercial_failures) == 0)
 
     summary = {
         "source": os.path.abspath(epro_path),
         "overall_passed": overall,
+        "strict_commercial": strict_commercial,
+        "commercial_readiness": {
+            "composite_score": composite_full,
+            "composite_grade": grade_full,
+            "physical_score": composite_phys,
+            "physical_grade": grade_phys,
+            "commercial_failures": commercial_failures,
+        },
         "schematic": {
             "passed": sch_ok,
             "score": sch_rep["summary"]["score"],
@@ -67,6 +113,8 @@ def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bo
             "crossing_density_norm": place_rep["summary"]["crossing_density_norm"],
             "decap_le_4p5mm_pct": place_rep["summary"]["decap_le_4p5mm_pct"],
             "xtal_smps_min_mm": place_rep["summary"]["xtal_smps_min_mm"],
+            "tvs_checked": place_rep["summary"].get("tvs_checked", 0),
+            "tvs_first_in_line_pct": tvs_pct,
             "p0": place_rep["summary"]["p0_count"],
             "p1": place_rep["summary"]["p1_count"],
         },
@@ -91,8 +139,10 @@ def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bo
             "via_align_pct": route_rep["summary"]["route_aesthetics"]["via_align_pct"],
             "gate_failures": route_rep["summary"]["gate_failures"],
         },
+        "archetype_guards": arch,
         "dfa": {
             "passed": dfa_ok,
+            "score": int(dfa_sc),
             "footprints": dfa_rep["summary"]["footprints"],
             "mounting_holes": dfa_rep["summary"]["mounting_holes"],
             "fiducials": dfa_rep["summary"]["fiducials"],
@@ -107,16 +157,21 @@ def cmd_audit_all(epro_path: str, pcb_board_path: str | None = None, as_json: bo
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
         tag = "PASS" if overall else "FAIL"
-        print(f"[AUDIT-ALL {tag}] {os.path.basename(epro_path)}")
+        mode_s = " [STRICT-COMMERCIAL]" if strict_commercial else ""
+        print(f"[AUDIT-ALL {tag}{mode_s}] {os.path.basename(epro_path)} | Composite={composite_full}/100 ({grade_full}) | Physical={composite_phys}/100 ({grade_phys})")
         print(f"  SCH   : {'PASS' if sch_ok else 'FAIL'} | {summary['schematic']['score']}/100 ({summary['schematic']['grade']}) | P0={summary['schematic']['p0']} P1={summary['schematic']['p1']}")
         pl = summary["placement"]
-        print(f"  PLACE : {'PASS' if place_ok else 'FAIL'} | {pl['score']}/100 ({pl['grade']}) | EdgeConn={pl['connector_edge_pct']}% Int={pl['intruding_headers']} ColMax={pl['max_col_share_pct']}% XingN={pl['crossing_density_norm']} Decap={pl['decap_le_4p5mm_pct']}% P0={pl['p0']} P1={pl['p1']}")
+        esd_s = f"{pl['tvs_first_in_line_pct']}%({pl['tvs_checked']})" if pl["tvs_checked"] else "N/A"
+        print(f"  PLACE : {'PASS' if place_ok else 'FAIL'} | {pl['score']}/100 ({pl['grade']}) | EdgeConn={pl['connector_edge_pct']}% Int={pl['intruding_headers']} ColMax={pl['max_col_share_pct']}% XingN={pl['crossing_density_norm']} Decap={pl['decap_le_4p5mm_pct']}% ESD={esd_s} P0={pl['p0']} P1={pl['p1']}")
         print(f"  ROUTE : {'PASS' if route_ok else 'FAIL'} | segs={summary['routing']['total_segments']} frags={summary['routing']['fragments_lt_0_5mm_pct']}% jogs={summary['routing']['short_jogs_pct']}% free90={summary['routing']['free_90']} dangling={summary['routing']['dangling_stubs']} ncTH={summary['routing']['unprotected_nc_th_pads']}")
         print(f"  AESTH : {summary['routing']['route_aesthetics_score']}/100 ({summary['routing']['route_aesthetics_grade']}) | DetP90={summary['routing']['detour_p90']}x BusPar={summary['routing']['bus_parallel_pct']}% Orth={summary['routing']['orth_ratio_pct']}% ViaAln={summary['routing']['via_align_pct']}%")
         print(f"  POWER : {summary['routing']['power_copper_score']}/100 ({summary['routing']['power_copper_grade']}) | OuterPolys={summary['routing']['outer_power_polygons']} UnpouredSkinnyPwr={summary['routing']['unpoured_skinny_pwr_trunk_pct']}%")
+        print(f"  ARCH  : FE_DigXing={arch['fe_digital_crossings']} FE_PwrRefXing={arch['fe_power_ref_crossings']} | ChSpread={arch['worst_channel_raw_ratio']}x (MaxDet={arch['worst_channel_detour']}x Asym={arch['asymmetric_channel_groups']})")
         if summary["routing"]["gate_failures"]:
-            print(f"          failures={summary['routing']['gate_failures']}")
-        print(f"  DFA   : {'PASS' if dfa_ok else 'FAIL'} | FPs={summary['dfa']['footprints']} MHs={summary['dfa']['mounting_holes']} Fid={summary['dfa']['fiducials']} TP={summary['dfa']['test_points']} MLCC={summary['dfa']['mlcc_total']} P0={summary['dfa']['p0']} P1={summary['dfa']['p1']} InvSilk={summary['dfa']['inverted_silk_refs']}")
+            print(f"          route_failures={summary['routing']['gate_failures']}")
+        if commercial_failures:
+            print(f"          commercial_failures={commercial_failures}")
+        print(f"  DFA   : {'PASS' if dfa_ok else 'FAIL'} | {summary['dfa']['score']}/100 | FPs={summary['dfa']['footprints']} MHs={summary['dfa']['mounting_holes']} Fid={summary['dfa']['fiducials']} TP={summary['dfa']['test_points']} MLCC={summary['dfa']['mlcc_total']} P0={summary['dfa']['p0']} P1={summary['dfa']['p1']} InvSilk={summary['dfa']['inverted_silk_refs']}")
     return 0 if overall else 1
 
 
@@ -230,10 +285,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="EasyEDA Pro v4.5 reusable workflow helper")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p1 = sub.add_parser("audit-all", help="Run unified SCH + PLACE + ROUTE + DFA signoff gate on .epro2/.epru")
+    p1 = sub.add_parser("audit-all", help="Run unified SCH + PLACE + ROUTE + AESTH + POWER + ARCH + DFA signoff gate")
     p1.add_argument("board", help="Path to .epro2 or .epru")
     p1.add_argument("--pcb-board", default=None, help="Optional board.json for SCH-PARITY-001")
     p1.add_argument("--min-place-score", type=float, default=75.0, help="Minimum floorplan placement score (default 75, commercial target 85)")
+    p1.add_argument("--strict-commercial", action="store_true", help="Enforce commercial >=85 PLACE/AESTH/POWER, >=88 Composite, 0 FE digital crossings, 100% ESD first-in-line")
     p1.add_argument("--json", action="store_true")
 
     p2 = sub.add_parser("plan-nc-keepouts", help="Generate EasyEDA Pro NO_POURS JS for plated NC TH pads")
@@ -248,7 +304,7 @@ def main(argv=None) -> int:
 
     args = ap.parse_args(argv)
     if args.cmd == "audit-all":
-        return cmd_audit_all(args.board, args.pcb_board, args.json, args.min_place_score)
+        return cmd_audit_all(args.board, args.pcb_board, args.json, args.min_place_score, args.strict_commercial)
     if args.cmd == "plan-nc-keepouts":
         return cmd_plan_nc_keepouts(args.board, args.margin_mm)
     if args.cmd == "render-layer":

@@ -203,6 +203,37 @@ class TestPlacementAuditor(unittest.TestCase):
         self.assertEqual(rep["summary"]["connector_edge_pct"], 100.0)
         self.assertEqual(rep["summary"]["buried_connectors"], 0)
 
+    def test_08_esd_first_in_line_vs_behind_ic(self):
+        # 1. Good: CN1 -> F1 -> D2 (SMBJ15A @ 8 mm from CN1) -> U1 (Buck @ 22 mm from CN1) + J12 -> D3 (SM712 @ 5 mm) -> U4 (@ 18 mm)
+        fps_good = [
+            _fp("CN1", "DC-005", "DC-IN-TH", 8, 25, [("1", 0, -1, 1.5, 1.5, "DC_RAW", "thru_hole"), ("2", 0, 1, 1.5, 1.5, "GND", "thru_hole")]),
+            _fp("F1", "1.5A", "Fuse_1206", 12, 25, [("1", -1, 0, 0.8, 0.8, "DC_RAW", "smd"), ("2", 1, 0, 0.8, 0.8, "VIN_12V", "smd")]),
+            _fp("D2", "SMBJ15A", "SMB_TVS", 16, 25, [("1", -1.5, 0, 1.2, 1.2, "VIN_12V", "smd"), ("2", 1.5, 0, 1.2, 1.2, "GND", "smd")]),
+            _fp("U1", "TPS54302", "SOT-23-6", 30, 25, [("1", -1, 0, 0.6, 0.6, "VIN_12V", "smd"), ("2", 1, 0, 0.6, 0.6, "GND", "smd")]),
+            _fp("J12", "RS485", "TerminalBlock_1x03", 74, 30, [("1", 0, -2, 1.5, 1.5, "BUS_A", "thru_hole"), ("2", 0, 0, 1.5, 1.5, "BUS_B", "thru_hole"), ("3", 0, 2, 1.5, 1.5, "GND", "thru_hole")]),
+            _fp("D3", "SM712", "SOT-23-3", 69, 30, [("1", -1, -1, 0.6, 0.6, "BUS_A", "smd"), ("2", -1, 1, 0.6, 0.6, "BUS_B", "smd"), ("3", 1, 0, 0.6, 0.6, "GND", "smd")]),
+            _fp("U4", "THVD1450", "SOIC-8", 55, 30, [("6", 1, -1, 0.6, 0.6, "BUS_A", "smd"), ("7", 1, 1, 0.6, 0.6, "BUS_B", "smd"), ("5", -1, 0, 0.6, 0.6, "GND", "smd")]),
+        ]
+        p_good = self._write_tmp(_make_kicad_board("\n".join(fps_good)), ".kicad_pcb")
+        r_good = pa.audit_placement(p_good)
+        self.assertEqual(r_good["summary"]["tvs_checked"], 2)
+        self.assertEqual(r_good["summary"]["tvs_first_in_line_pct"], 100.0)
+        self.assertEqual(r_good["summary"]["misplaced_tvs_count"], 0)
+
+        # 2. Bad: D2 placed BEHIND U1 (28 mm from CN1 vs U1 at 14 mm from CN1) -> must flag MCU-ARCH-001 P1!
+        fps_bad = [
+            _fp("CN1", "DC-005", "DC-IN-TH", 8, 25, [("1", 0, -1, 1.5, 1.5, "DC_RAW", "thru_hole"), ("2", 0, 1, 1.5, 1.5, "GND", "thru_hole")]),
+            _fp("F1", "1.5A", "Fuse_1206", 12, 25, [("1", -1, 0, 0.8, 0.8, "DC_RAW", "smd"), ("2", 1, 0, 0.8, 0.8, "VIN_12V", "smd")]),
+            _fp("U1", "TPS54302", "SOT-23-6", 22, 25, [("1", -1, 0, 0.6, 0.6, "VIN_12V", "smd"), ("2", 1, 0, 0.6, 0.6, "GND", "smd")]),
+            _fp("D2", "SMBJ15A", "SMB_TVS", 36, 25, [("1", -1.5, 0, 1.2, 1.2, "VIN_12V", "smd"), ("2", 1.5, 0, 1.2, 1.2, "GND", "smd")]),
+        ]
+        p_bad = self._write_tmp(_make_kicad_board("\n".join(fps_bad)), ".kicad_pcb")
+        r_bad = pa.audit_placement(p_bad)
+        self.assertEqual(r_bad["summary"]["tvs_checked"], 1)
+        self.assertEqual(r_bad["summary"]["tvs_first_in_line_pct"], 0.0)
+        self.assertEqual(r_bad["summary"]["misplaced_tvs_count"], 1)
+        self.assertTrue(any(f["rule_id"] == "MCU-ARCH-001" and f["severity"] == "P1" for f in r_bad["findings"]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
