@@ -1,6 +1,6 @@
 # 嘉立创 EDA 专业版（EasyEDA Pro V4.1.x）工程级安全原语与标准化工作流手册
 
-> 本手册由 `SmartParking_6Slot_4L (V1→V2.1)` 与 `AD8231_3CH_2StageFilter (V1→V2.1)` 两轮完整 4 层板实战沉淀而成，将此前散落在临时脚本中的 API 陷阱、几何约束与验收流程固化为标准可复用范式，避免每次新板重踩同类坑。
+> 本手册由 `SmartParking_6Slot_4L (V1→V3)` 与 `AD8231_3CH_2StageFilter (V1→V3)` 三轮完整 4 层板实战沉淀而成，将此前散落在临时脚本中的 API 陷阱、几何约束与验收流程固化为标准可复用范式，避免每次新板重踩同类坑。
 
 ---
 
@@ -10,6 +10,9 @@
 | :--- | :--- | :--- |
 | **创建丝印文本** | 简略参数调用 `pcb_PrimitiveString.create(layer, x, y, txt)` 会静默忽略或乱字号 | 13 参完整签名：`eda.pcb_PrimitiveString.create(3, x_mil, y_mil, txt, 'default', h_mil, 6, 5, rot, false, 0, false, false)` |
 | **整理器件自带位号（RefDes）** | 隐藏原位号再手工画假丝印字符串（易与真实器件坐标脱节） | 直接遍历 `await eda.pcb_PrimitiveAttribute.getAll()`，过滤 `key === "Designator"`，用 `setState_X/Y/Rotation/FontSize/LineWidth/AlignMode` + `await a.done()` 全部摆正至 `0°/90°` |
+| **创建外层/内层铜皮（Pour）** | 向 `pcb_MathPolygon.createPolygon` 传入 `['x0, y0, "L", ...']` 点列会抛 `Cannot read properties of undefined (reading 'primitiveId')` 导致 `0` 块铜皮 | 矩形/圆角功率铜岛必须用 `eda.pcb_MathPolygon.createPolygon(['R', x0_mil, y1_mil, w_mil, h_mil, 0, rCorner_mil])` 再传给 `eda.pcb_PrimitivePour.create(...)`，随后执行 `rebuildAllCopperRegions()` |
+| **原理图 Pin-Swap 修改网络端口** | 对已有 `Netport-BI` 调用 `c.setState_Net(newNet)` 会静默失效，不更新网表 | 必须先删除旧 `NetPort`，再调用 `eda.sch_PrimitiveComponent.createNetPort("BI", newNet, x, y, rot, false)` 重建，接着执行 `eda.sch_Drc.check(true, false, true)` 与 `eda.pcb_Document.importChanges(undefined, true)` 正向同步 PCB |
+| **正向同步后定位 PCB 器件** | 复用同步前缓存的 `primitiveId`（`importChanges()` 会刷新 ID 并在 V4.1.148 触发 `reading 'isAsync'` 异常） | 每次操作前动态调用 `await eda.pcb_PrimitiveComponent.getAll()` 并按 `getState_Designator()` 建映射索引 |
 | **原理图移件/改属性** | `SCH_SourcePrimitiveComponent.update()` 移件可能清空封装绑定 | 优先在建图阶段精确定位并绑定 LCSC `Device` UUID；改完后必跑 `sch_auditor.py` 核验 `FP=100%` |
 | **读取官方严格 DRC** | 仅看 `eda.pcb_Drc.check()` 数组长度（按二级分类聚合，会把 25 错报成 2 错） | 必读 `const d = await eda.pcb_Drc.checkDetailed(true, false, true);` 并强制门禁 `d.state === "passed" && d.totalCount === 0` |
 | **内层 `NC` 通孔防覆铜淹没** | 直接 `rebuildAllCopperRegions()`（嘉立创对 `net=""` 镀铜通孔不切反焊盘！） | 铺铜前用 `pcb_PrimitiveRegion.create(layerId, poly, [7], name, 6, false)` 在 `L2 (15)` / `L3 (16)` 加设 `NO_POURS`（`PROHIBIT COPPER`）禁铜区（边距 `>= 0.5 mm`），可用 `scripts/lceda_workflow_helper.py plan-nc-keepouts` 自动生成 |

@@ -1,6 +1,6 @@
 {
-  "schema_version": "5.0.0-m4",
-  "skill_version": "v5.0-m4",
+  "schema_version": "5.0.0",
+  "skill_version": "v5.0.0",
   "updated_at": "2027-01-02",
   "description": "Machine-validated engineering rules for cross-EDA (KiCad 5-10 & EasyEDA Pro) hierarchical schematic architecture, per-pin AbsMax, crystal CL, LDO thermal derating, semantic polarity, SPDT power-switch & In-Amp REF/C0G physics, SCH-to-PCB parity, positive floorplan architecture & Pin-Swap planarity (FLR-*), polygon-first power copper islands & return stitching (PWR-POLY-*), commercial topological river/bus routing aesthetics (RT-TOPO-*), precision analog & industrial MCU archetype guards (ANA-ARCH-*/MCU-ARCH-*), EasyEDA inner-plane NC keepouts & Phase 1 3D shroud gates, BOM/derating, power sequencing, level translation, pin-function netlist audit, PDN target impedance/anti-resonance, snubber/pre-charge, multi-layer rigid-flex, Li-Ion NVDC power-path, stackup, micro-routing de-fragmentation & octilinear geometry, all 8 PCB domains, and cross-EDA mass-production DFA/MLCC flex-crack/panelization/step-stencil/ICT DFT signoff.",
   "source_priority": [

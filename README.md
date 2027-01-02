@@ -19,7 +19,7 @@
         └── schematic-pcb-design/
             ├── SKILL.md                                 # 主技能（六阶段门禁工作流 + 渐进式披露索引）
             ├── rules/
-            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 5.0.0-m4，76 条带证据等级与量化门禁）
+            │   └── pcb-design-rules.json                # 结构化可机检规则库（Schema 5.0.0，76 条带证据等级与量化门禁）
             ├── references/
             │   ├── domain-01-precision-analog-10cases.md# 领域 1：精密模拟 10/10 经典实板专著 + 微观走线实测 + 前后试改图集
             │   ├── domain-02-smps-power-integrity-10cases.md # 领域 2：开关电源与电源完整性 10/10 经典实板专著 + 图集
@@ -43,7 +43,7 @@
             │   ├── pcb-layout-routing.md                # 布局分区、4层 S-G-G-S vs S-G-P-S 叠构、外层铺铜误区、低电感去耦与手工工艺
             │   ├── dfm-manufacturing-jlcpcb.md          # IPC-2152/2221/7351B/7525、MLCC 防弯裂纹、拼板、阶梯钢网、ICT DFT 与嘉立创 DFM
             │   ├── easyeda-pro-workflow-kit.md          # 嘉立创 EDA V4.1.x 实测安全 API 原语与 Phase 0-4 防返工标准清单
-            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已迭代至 v5.0-m4，76 条规则）
+            │   ├── iteration-log.md                     # 实板反馈、踩坑复盘与 Skill 版本持续迭代日志（已正式发布 v5.0.0，76 条规则 + 双板 100/100 A+ 实证）
             │   ├── measurements/                        # SHA-256 校验的原始工程来源、48 板原理图审计、逐网坐标量测与试改 CSV 数据库
             │   └── figures/                             # 白底抗锯齿出版级实板走线图集与直角试改前后对照图
             ├── resources/
@@ -155,3 +155,16 @@ python .agents/skills/schematic-pcb-design/scripts/pcb_calc.py drc-template --la
 3. **关键回流不可破坏**：高速信号、时钟线、差分对下方必须保持连续参考平面，严禁跨分割；两层板优先保证底层完整 GND。
 4. **先电容后引脚**：供电路径须先经去耦电容焊盘再进芯片电源引脚，电容地孔紧靠焊盘就近入地。
 5. **全流程门禁与实板迭代闭环**：`架构与规则前置 → 原理图 ERC 0 Error → 机械与分区布局 → 关键网络优先布线 → 铺铜/丝印/DRC 0 Error → DFM 与 Gerber/BOM/CPL 复查 → 实板复盘反哺规则与脚本升级`。
+
+---
+
+## v5.0.0 实板闭环大考验证（70 分基线 → `100/100 A+` 商业级）
+
+两块 4 层 `S-G-G-S` 实板均在 **EasyEDA Pro V4.1.148** 中按本 Skill 规范完整重塑并导出全套 Gerber/BOM/CPL（详细实测见 [v50_module5_before_after.csv](.agents/skills/schematic-pcb-design/references/measurements/v50_module5_before_after.csv) 与 [v50_final_exam_before_after.png](.agents/skills/schematic-pcb-design/references/figures/v50_final_exam_before_after.png)）：
+
+| 实板项目 | 版本 | 官方严格 DRC | `SCH` | `PLACE` | `AESTH` | `POWER` | `DFA` | 物理四维分 | 全栈商业总分 | 关键物理指标跃升 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`AD8231_3CH_2StageFilter`** (3通道精密模拟, 135器件) | V2 基线 | `0` | `100` | `63 (D)` | `55 (D)` | `72 (C)` | `100` | `66 (C)` | `75 (C)` | `Int=2`, `ColMax=49.3%`, `Decap=75%`, `SkinnyPwr=69%`, `FE_Xing=10` |
+| **`AD8231_3CH_2StageFilter`** (`100×76mm 4L S-G-G-S`) | **V3 重塑** | **`0`** | **`100`** | **`100 (A+)`** | **`100 (A+)`** | **`100 (A+)`** | **`100`** | **`100 (A+)`** | **`100 (A+)`** | `Int=0`, `ColMax=26.1%`, `Decap=100%`, `Polys=8/Skinny=0%`, `FE_Xing=0`, `DetP90=1.28×` |
+| **`SmartParking_6Slot_4L`** (工业STM32+Buck+RS485, 108器件) | V2 基线 | `0` | `100` | `71 (C)` | `62 (D)` | `90 (A)` | `100` | `75 (C)` | `82 (B)` | `Edge=76.9%`, `XingN=0.858`, `Y1↔L1=18.1mm`, `ESD=50%`, `AsymCh=2`, `Orth=88.7%` |
+| **`SmartParking_6Slot_4L`** (`95×75mm 4L S-G-G-S`) | **V3 重塑** | **`0`** | **`100`** | **`100 (A+)`** | **`100 (A+)`** | **`100 (A+)`** | **`100`** | **`100 (A+)`** | **`100 (A+)`** | `Edge=100%`, `XingN=0.244`, `Y1↔L1=30.1mm`, `ESD=100%`, `Polys=8/Skinny=0.8%`, `AsymCh=0`, `DetP90=1.19×` |

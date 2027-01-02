@@ -502,3 +502,26 @@
 - **核心交付**：
   - 两大高频品类深度专著 + Module 5 完整重构坐标/Pin-Swap 蓝图：[`references/playbook-analog-multich.md`](./playbook-analog-multich.md) 与 [`references/playbook-mcu-multiio.md`](./playbook-mcu-multiio.md)；
   - 规则库 [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 升级至 Schema `5.0.0-m4`，新增 `ANA-ARCH-001/002`、`MCU-ARCH-001/002`（规则总数 **`72 → 76`** 条）；单元回归测试扩至 **`48/48`** 项全绿（`test_sch 17 + test_place 8 + test_route 18 + test_dfa 5`）+ **`20/20`** 项计算器自测全绿。
+
+---
+
+### v5.0.0 — 2027-01-02 | Module 5 终极大考收官：双 70 分板实盘重构双夺 `100/100 (A+)` 商业级满分（76 条规则全量验证）
+
+- **大考目标与无损对照原则**：保持两块 70 分 V2 基线原封不动（`hardware/AD8231_3CH_2StageFilter_V2/`、`graduation_project/hardware/v2/`），完全按照 Module 1–4 沉淀的硬规则与算法在 **EasyEDA Pro V4.1.148** 中独立重塑两块 4 层 `S-G-G-S` 生产板（`AD8231_3CH_2StageFilter_V3`、`SmartParking_6Slot_4L_V3`），全部通过官方严格 DRC `totalCount=0`、Gerber 一致性门禁、BOM/CPL 零缺号、全栈 `--strict-commercial` 商业就绪门禁与顶/底/3D 目视签核。完整 SHA-256 实测数据见 [`measurements/v50_module5_before_after.csv`](./measurements/v50_module5_before_after.csv)，出版级四联对比图见 [`figures/v50_final_exam_before_after.png`](./figures/v50_final_exam_before_after.png)。
+- **双板实盘重塑前后量化跃升（均由 `lceda_workflow_helper.py audit-all --strict-commercial` 自动复核）**：
+  - **`AD8231_3CH_2StageFilter`（`96×64` → `100×76 mm` 4L `S-G-G-S`，135 器件）**：
+    - 全栈总分 **`75 (C)` → `100/100 (A+)`（+25）**，物理四维分 **`66 (C)` → `100/100 (A+)`（+34）**；
+    - `PLACE 63 (D) → 100 (A+)`（数字排针 `H2/H3` 移至北边形成 `Int=0`、`EdgeConn 75% → 100%`、三通道 Room Copy 均匀展布使 `ColMax 49.3% → 26.1% / CV 0.593 → 0.253`、修正 QFN 去耦方向使 `Decap<=4.5mm 75% → 100%`）；
+    - `POWER 72 (C) → 100 (A+)`（外层实心功率铜岛 `0 → 8` 块、`UnpouredSkinnyPwr 69.0% → 0.0%`）；
+    - `AESTH 55 (D) → 100 (A+)`（五轨底面星形干线彻底清零前端穿越 `FE_PwrRefXing 10 → 0`，线段 `964 → 753`、碎线率 `25.21% → 13.28%`、`DetP90 1.908× → 1.280×`、`BusPar 39.8% → 52.5%`、`ViaAln 58.2% → 73.0%`）；
+    - 签收铁证：官方严格 DRC **`state=passed, totalCount=0`**，`gerber_gate passed=True`（135/135 器件、261/261 过孔），BOM `35` 行 `135` 颗零缺立创号，顶/底（SHA 独立校验）/3D 均无任何机械干涉。
+  - **`SmartParking_6Slot_4L`（`95×75 mm` 4L `S-G-P-S` → `S-G-G-S`，108 器件）**：
+    - 全栈总分 **`82 (B)` → `100/100 (A+)`（+18）**，物理四维分 **`75 (C)` → `100/100 (A+)`（+25）**；
+    - 原理图 `2_MCU` 通过真实 `Netport-BI` 删除重建完成 12 路超声波单调 Pin-Swap（`US6→US1` 严密对应旋转 `+90° CCW` 后 `U3` 北/西引脚序），正向 `importChanges()` 零漂移同步，彻底杜绝私改 PCB 焊盘网名；
+    - `PLACE 71 (C) → 100 (A+)`（四边连接器 100% 齐边 `EdgeConn 76.9% → 100%`、飞线交叉度 `XingN 0.858 → 0.244 (-71.6%)`、晶振 `Y1` 移至 `U3` 东侧距 Buck `L1` **`18.14 → 30.11 mm`**、`D2/D3` TVS 前置接口实现 **`ESD = 100%`**、`Phase 1 Courtyard DRC = 0`）；
+    - `POWER 90 (A) → 100 (A+)`（外层实心功率铜岛 `4 → 8` 块共 `304.9 mm²`，含紧凑 `SW_5V = 12.96 mm²` 与 `U2` 散热岛 `70.4 mm²`，`UnpouredSkinnyPwr 37.7% → 0.8%`）；
+    - `AESTH 62 (D) → 100 (A+)`（12 路超声波 0 过孔 0 交叉顶层河流直达 + 激光对齐底面 4 通道并排河流 + `U3` LQFP-48 腹下内向地/信号孔扇出，线段 `800 → 515 (-35.6%)`、`DetP90 1.865× → 1.186×`、`Orth 88.7% → 69.2%`、`AsymCh 2 → 0`、`MaxDet 2.32× → 1.09×`、`L18<=1mm = 86.4%`）；
+    - 签收铁证：官方严格 DRC **`state=passed, totalCount=0`**，`gerber_gate passed=True`（108/108 器件、161/161 过孔），BOM `59` 行 `108` 颗零缺立创号，顶/底（SHA 独立校验）/3D 均无任何机械干涉。
+- **反哺固化与 `v5.0.0` 正式发版**：
+  - 将 V4.1.148 实测 3 条关键 API 铁律（`createPolygon(['R', x0, y1, w, h, 0, r])`、`NetPort` 删旧重建、`importChanges()` 后按位号动态建表）写入 [`references/easyeda-pro-workflow-kit.md`](./easyeda-pro-workflow-kit.md)；
+  - [`rules/pcb-design-rules.json`](../rules/pcb-design-rules.json) 正式定版为 **`Schema 5.0.0 / v5.0.0`**（76 条验证规则），全部自动化回归（`validate_rules` + `48/48` 单元单测 + `20/20` 计算器自测 + 0 断链）全绿通过并双库同步推送。

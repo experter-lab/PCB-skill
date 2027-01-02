@@ -45,9 +45,9 @@ description: >-
 - **载流查表、IPC-2221 安规间隙、嘉立创 2/4 层工艺边界、量产 DFA（MLCC 防裂/拼板/阶梯钢网/ICT DFT）与投板输出**：阅读 [references/dfm-manufacturing-jlcpcb.md](./references/dfm-manufacturing-jlcpcb.md)。
 - **三阶段评审打勾清单模板**：评审原理图、PCB 或投板文件时使用 [resources/design-review-checklist.md](./resources/design-review-checklist.md)。
 - **嘉立创 EDA V4.1.x 安全原语与防返工工作流手册**：实测验证的 API 签名、`NO_POURS` 禁铜、Phase 1 3D 预检与底面独立渲染规范，见 [references/easyeda-pro-workflow-kit.md](./references/easyeda-pro-workflow-kit.md)。
-- **实板反馈与持续迭代日志**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)。
+- **实板反馈与持续迭代日志（含 `v5.0.0` 双板 70→100 A+ 实盘重构终极大考与四联图）**：记录每次画板/审板/打样踩坑与规则升级，见 [references/iteration-log.md](./references/iteration-log.md)（实测数据 [references/measurements/v50_module5_before_after.csv](./references/measurements/v50_module5_before_after.csv) 与四联对比图 [references/figures/v50_final_exam_before_after.png](./references/figures/v50_final_exam_before_after.png)）。
 - **结构化可机检规则库与自动化校验脚本**：
-  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `5.0.0-m4` / **76 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
+  - 规则 Schema（含证据等级、来源追溯与量化门禁，Schema `5.0.0` / **76 条规则**）：[rules/pcb-design-rules.json](./rules/pcb-design-rules.json)（运行 [scripts/validate_rules.py](./scripts/validate_rules.py) 校核）；
   - 多格式原理图架构、跨 EDA 电路物理（KiCad 6–9 + 嘉立创EDA 均覆盖 `EN` 绝对耐压/晶振 $C_L$/SPDT 电源开关防短路/仪表放大器 `REF` 开环与 `C0G` 介质/极性反转/4 脚开关分网）、BOM/降额与 SCH↔PCB 一致性审查器：[scripts/sch_auditor.py](./scripts/sch_auditor.py)（单测：[scripts/test_sch_auditor.py](./scripts/test_sch_auditor.py)）；
   - 跨 EDA 正向整板布局、Pin-Swap 平面化与 ESD 第一防线（`MCU-ARCH-001`）审查器（原生支持 KiCad 5–10 `.kicad_pcb` 与嘉立创EDA `.epro2`/`.epru`，0–100 正向打分）：[scripts/placement_auditor.py](./scripts/placement_auditor.py)（单测：[scripts/test_placement_auditor.py](./scripts/test_placement_auditor.py)）；
   - 跨 EDA 坐标级量产 DFA 与 MLCC 防弯曲裂纹审查器（支持 KiCad `.kicad_pcb` 与嘉立创EDA `.epro2`/`.epru` 板边定向/螺丝应力/Mark/TP/丝印朝向）：[scripts/dfa_auditor.py](./scripts/dfa_auditor.py)（单测：[scripts/test_dfa_auditor.py](./scripts/test_dfa_auditor.py)）；
